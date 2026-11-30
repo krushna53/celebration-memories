@@ -53,7 +53,13 @@ export default function SiteCard({ site, n, wide = false }) {
   const [cloth, shade, trim] = introColours(site);
   const f = site.form;
   const [pageName, pageNote] = PAGES[site.page] ?? [site.page, ""];
-  return <Link href={`/wedding/webpages/${site.slug}`} className={`${s.card} ${thumbHost} ${wide ? s.wide : ""}`}
+  // Royal Elephant is a standalone HTML invitation. Point straight to its
+  // public file so deploy previews do not route it through the marketplace's
+  // single-segment category fallback when the Next rewrite is unavailable.
+  const href = site.slug === "royal-elephant"
+    ? "/invites/royal-elephant/index.html"
+    : `/wedding/webpages/${site.slug}`;
+  return <Link href={href} className={`${s.card} ${thumbHost} ${wide ? s.wide : ""}`}
     onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
     <div className={s.art} style={{ background: `url("${photoFor(c, 2)}") center / cover` }}>
       {/* behind the opening, a glimpse of the page: hovering opens onto it */}
