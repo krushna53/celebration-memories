@@ -8,6 +8,13 @@ import type {
 } from "@/types/mailer";
 import { contactDisplayName } from "@/lib/mailer/email";
 import { formatMailerDate } from "@/lib/mailer/tokens";
+// Only used inside functions (lib/mailer/announcements.ts imports the date helpers from here).
+import {
+  defaultAnnouncementContent,
+  defaultAnnouncementOptions,
+  defaultAnnouncementSchedule,
+  isAnnouncementKind,
+} from "@/lib/mailer/announcements";
 
 /**
  * Birthday & work-anniversary automations — the pure rules, shared by mock
@@ -120,7 +127,9 @@ export function nextOccurrence(dateValue: string, fromDay: string): string | nul
 
 // --- settings -------------------------------------------------------------
 
-const DEFAULT_CONTENT: Record<AutomationKind, MailerEmailContent> = {
+type PersonalKind = Exclude<AutomationKind, "birthday_announcement" | "anniversary_announcement">;
+
+const DEFAULT_CONTENT: Record<PersonalKind, MailerEmailContent> = {
   birthday: {
     subject: "Happy Birthday, {{first_name}}! 🎂",
     preheader: "Wishing you a wonderful year ahead",
@@ -153,14 +162,25 @@ export function defaultAutomationSettings(): AutomationSettings {
       birthday: { enabled: false, content: { ...DEFAULT_CONTENT.birthday } },
       hr_birthday_reminder: { enabled: false, content: { ...DEFAULT_CONTENT.hr_birthday_reminder } },
       work_anniversary: { enabled: false, content: { ...DEFAULT_CONTENT.work_anniversary } },
+      birthday_announcement: {
+        enabled: false,
+        content: defaultAnnouncementContent("birthday_announcement"),
+        announcement: defaultAnnouncementOptions(),
+      },
+      anniversary_announcement: {
+        enabled: false,
+        content: defaultAnnouncementContent("anniversary_announcement"),
+        announcement: defaultAnnouncementOptions(),
+      },
     },
     senderId: null,
     senderName: "",
+    announcementSchedule: defaultAnnouncementSchedule(),
   };
 }
 
 export function defaultAutomationContent(kind: AutomationKind): MailerEmailContent {
-  return { ...DEFAULT_CONTENT[kind] };
+  return isAnnouncementKind(kind) ? defaultAnnouncementContent(kind) : { ...DEFAULT_CONTENT[kind] };
 }
 
 /** The saved settings, with defaults filled in for anything missing (older data, new rules). */
@@ -170,10 +190,16 @@ export function automationSettingsOf(data: Pick<MailerData, "automations">): Aut
   if (!saved) return base;
   for (const kind of Object.keys(base.rules) as AutomationKind[]) {
     const rule = saved.rules?.[kind];
-    if (rule) base.rules[kind] = { enabled: Boolean(rule.enabled), content: { ...base.rules[kind].content, ...rule.content } };
+    if (!rule) continue;
+    base.rules[kind] = { ...base.rules[kind], enabled: Boolean(rule.enabled), content: { ...base.rules[kind].content, ...rule.content } };
+    if (isAnnouncementKind(kind)) {
+      const a = { ...defaultAnnouncementOptions(), ...rule.announcement };
+      base.rules[kind].announcement = { ...a, audience: { ...defaultAnnouncementOptions().audience, ...a.audience } };
+    }
   }
   base.senderId = saved.senderId ?? null;
   base.senderName = saved.senderName ?? "";
+  base.announcementSchedule = { ...defaultAnnouncementSchedule(), ...saved.announcementSchedule };
   return base;
 }
 
@@ -275,6 +301,7 @@ export function applyAutomationTokens(content: MailerEmailContent, tokens: Recor
     body: fill(content.body),
     ctaLabel: fill(content.ctaLabel),
     ctaUrl: fill(content.ctaUrl),
+    ...(content.style ? { style: content.style } : {}),
   };
 }
 
@@ -321,4 +348,15 @@ export function upcomingOccasions(contacts: readonly MailerContact[], today: str
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Example values for previews and "Send test to me". */
+export function sampleAutomationTokens(): Record<AutomationToken, string> {
+  return {
+    celebrant_name: "Priya Sharma",
+    celebrant_first_name: "Priya",
+    birthday_date: formatMailerDate("2026-12-12"),
+    years: "3",
+    years_label: "3 years",
+  };
 }

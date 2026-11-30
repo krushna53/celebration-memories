@@ -64,6 +64,8 @@ export interface MailerContact {
   dateOfBirth: string;
   /** Calendar date YYYY-MM-DD, or "" when unknown — drives work-anniversary emails. */
   joiningDate: string;
+  /** Optional department/team, e.g. "Engineering" — {{department}} in team announcements. Older contacts: "". */
+  department?: string;
   /** Unsubscribed contacts stay in the address book but are never sent to. */
   subscribed: boolean;
   createdAt: string;
@@ -74,7 +76,7 @@ export type MailerContactInput = Pick<
   MailerContact,
   "firstName" | "lastName" | "email" | "company" | "phone" | "eventIds" | "roles" | "subscribed"
 > &
-  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate">>;
+  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department">>;
 
 export interface MailerList {
   id: string;
@@ -97,6 +99,14 @@ export const CAMPAIGN_KINDS: readonly { kind: CampaignKind; label: string; descr
 ];
 
 /** The email content shared by a template and a campaign. Body is plain text: blank lines split paragraphs. */
+/**
+ * How a simple-text email looks: "designed" = the themed card (header,
+ * colours, button); "personal" = a plain letter (white page, normal text, no
+ * header, images or branding) — reads like a person's email, which gives it
+ * a better chance of landing in Gmail's Primary tab.
+ */
+export type EmailStyle = "designed" | "personal";
+
 export interface MailerEmailContent {
   subject: string;
   preheader: string;
@@ -109,6 +119,8 @@ export interface MailerEmailContent {
    * text message in the built-in design.
    */
   html?: string;
+  /** Absent = "designed" (older templates and campaigns). */
+  style?: EmailStyle;
 }
 
 export interface MailerTemplate extends MailerEmailContent {
@@ -202,25 +214,58 @@ export type MailerCampaignInput = Pick<
   | "ctaLabel"
   | "ctaUrl"
 > &
-  Partial<Pick<MailerCampaign, "showLogo" | "html">>;
+  Partial<Pick<MailerCampaign, "showLogo" | "html" | "style">>;
 
 /**
  * Automatic emails driven by contact dates (lib/mailer/automations.ts):
  * - birthday: to the person, on their birthday
  * - hr_birthday_reminder: to everyone with the HR role, the day before someone's birthday
  * - work_anniversary: to the person, on each anniversary of their joining date (from year 1)
+ * - birthday_announcement / anniversary_announcement: to all employees (or a list), inviting
+ *   them to celebrate a colleague — one combined email per person per day (lib/mailer/announcements.ts)
  */
-export type AutomationKind = "birthday" | "hr_birthday_reminder" | "work_anniversary";
+export type AutomationKind = "birthday" | "hr_birthday_reminder" | "work_anniversary" | "birthday_announcement" | "anniversary_announcement";
 
 export const AUTOMATION_KINDS: readonly { kind: AutomationKind; label: string; description: string }[] = [
   { kind: "birthday", label: "Birthday greeting", description: "Sent to the person on their birthday." },
   { kind: "hr_birthday_reminder", label: "HR birthday reminder", description: "Sent to everyone with the HR role the day before a birthday." },
   { kind: "work_anniversary", label: "Work anniversary", description: "Sent to the person on each anniversary of their joining date." },
+  { kind: "birthday_announcement", label: "Birthday team announcement", description: "Sent to all employees on a colleague's birthday." },
+  { kind: "anniversary_announcement", label: "Anniversary team announcement", description: "Sent to all employees on a colleague's work anniversary." },
 ];
+
+/** Who gets a team announcement: every employee, or the people on one list. */
+export interface AnnouncementAudience {
+  type: "all" | "list";
+  listId: string | null;
+}
+
+/** Team announcements only: who gets them and the (optional) celebration details. */
+export interface AnnouncementOptions {
+  audience: AnnouncementAudience;
+  /** {{celebration_time}}, e.g. "4:30 PM". */
+  celebrationTime: string;
+  /** {{location}}, e.g. "Conference Room". */
+  location: string;
+  /** {{meeting_link}} — an https link for remote colleagues. */
+  meetingLink: string;
+}
+
+/** When team announcements go out (shared by both). */
+export interface AnnouncementSchedule {
+  /** "HH:MM", 24-hour, India time. */
+  sendAt: string;
+  /** A celebration on a Sunday or company holiday: announce it on the next working day, or not at all. */
+  nonWorkingDay: "next_working_day" | "skip";
+  /** {{company_name}}. */
+  companyName: string;
+}
 
 export interface AutomationRule {
   enabled: boolean;
   content: MailerEmailContent;
+  /** Team announcements only. */
+  announcement?: AnnouncementOptions;
 }
 
 export interface AutomationSettings {
@@ -229,6 +274,8 @@ export interface AutomationSettings {
   senderId: string | null;
   /** Shown as {{sender_name}} and as the From name. */
   senderName: string;
+  /** Absent in older data — read back with defaults (09:30, next working day). */
+  announcementSchedule?: AnnouncementSchedule;
 }
 
 export type AutomationLogStatus = "sending" | "sent" | "failed" | "simulated";
@@ -247,6 +294,34 @@ export interface AutomationLogEntry {
   status: AutomationLogStatus;
   error: string | null;
   at: string;
+  /**
+   * Team announcements: one summary entry per type and day (key "<kind>:<day>:summary"),
+   * for everyone it went to. contactName lists the colleagues being celebrated.
+   */
+  celebrantIds?: string[];
+  recipientCount?: number;
+  sentCount?: number;
+  failedCount?: number;
+}
+
+/** What "Run now" would do on a day — shown before anything is sent. */
+export interface AutomationPreview {
+  date: string;
+  /** False on a Sunday or a company holiday (Holiday Calendar). */
+  workingDay: boolean;
+  /** Where announcements for a non-working day go, when they're moved. */
+  nextWorkingDay: string | null;
+  /** Personal emails (greetings, HR reminders) due, by type. */
+  personal: { kind: AutomationKind; count: number; names: string[] }[];
+  announcements: {
+    kind: AutomationKind;
+    celebrants: { name: string; date: string; years: number }[];
+    /** People who'd get it now (not counting those who already have). */
+    recipientCount: number;
+    alreadySent: number;
+  }[];
+  /** Why announcements won't go on this day, if they won't. */
+  note: string | null;
 }
 
 export interface AutomationRunResult {
@@ -288,6 +363,8 @@ export interface MailerData {
   automations?: AutomationSettings;
   /** Newest first, capped (lib/mailer/automations.ts AUTOMATION_LOG_LIMIT). */
   automationLog?: AutomationLogEntry[];
+  /** Mock mode: team-announcement send keys already handled (live mode keeps these in Firestore). */
+  announcementSent?: string[];
   /** Absent until Brand Settings is first saved — emails then keep their per-kind theme. */
   brand?: MailerBrand;
 }

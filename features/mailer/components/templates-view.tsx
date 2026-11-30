@@ -10,6 +10,7 @@ import { starterEmailHtml } from "@/lib/mailer/email-html";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
 import { EmailPreview } from "@/features/mailer/components/email-preview";
+import { EmailStyleSwitch } from "@/features/mailer/components/email-style-switch";
 import {
   AiEmailGenerator,
   HtmlEmailEditor,
@@ -98,6 +99,7 @@ export function TemplatesView() {
                       ctaLabel: t.ctaLabel,
                       ctaUrl: t.ctaUrl,
                       html: t.html ?? "",
+                      style: t.style ?? "designed",
                     }),
                   );
                   if (result.ok) navigate({ name: "editor", id: result.value.id });
@@ -178,6 +180,7 @@ function TemplateForm({ template, onClose }: { template: MailerTemplate | null; 
               onGenerated={(email) => setForm((f) => ({ ...f, subject: email.subject || f.subject, preheader: email.preheader, html: email.html, body: plainTextOf(email.html) }))}
             />
           </div>
+          {!isHtml ? <EmailStyleSwitch value={form.style} onChange={(style) => set("style", style)} subject={form.subject} /> : null}
           {isHtml ? (
             <div className="space-y-2">
               <p className={labelClasses}>

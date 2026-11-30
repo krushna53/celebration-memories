@@ -2,8 +2,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import type {
+  AutomationKind,
   AutomationLogEntry,
+  AutomationPreview,
   AutomationRunResult,
+  AutomationSettings,
   CampaignRecipient,
   MailerContact,
   MailerData,
@@ -14,8 +17,10 @@ import type { EmailConfigView } from "@/types/mailer-email-config";
 import {
   applyAutomationTokens,
   AUTOMATION_SEND_HOUR,
+  AUTOMATION_TIMEZONE,
   automationSettingsOf,
   hourIn,
+  sampleAutomationTokens,
   isValidCalendarDate,
   logEntryFor,
   mergeLog,
@@ -37,6 +42,10 @@ import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/s
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
 import { ownLogoPath, removeMailerLogo } from "@/services/mailer/brand-logo";
 import { brandOf, cleanBrandInput } from "@/lib/mailer/brand";
+import { ANNOUNCEMENT_KINDS, announcementEmailFor, defaultAnnouncementSchedule, isAnnouncementKind, sampleAnnouncementGroup } from "@/lib/mailer/announcements";
+import { isValidEmail } from "@/lib/mailer/email";
+import { previewAnnouncementsLive, runAnnouncementsLive, type AnnouncementDeps } from "@/services/mailer/live-announcements";
+import { AUTOMATION_KINDS } from "@/types/mailer";
 
 /**
  * Live Event Mailer: contacts, lists, templates and campaigns in Firestore
@@ -381,8 +390,132 @@ function liveBrand(data: MailerData) {
  * transaction), so overlapping runs — the daily job and a "Run now" click —
  * can't send the same email twice. Failed ones are retried on the next run.
  */
-export async function runAutomationsLive(tenantId: string, options: { date?: unknown; origin: string }): Promise<AutomationRunResult> {
+/**
+ * Runs the automations due on `date` (default: today, India time): the
+ * personal emails and, unless `parts` says otherwise, the team
+ * announcements. "Run now" runs both; the daily job runs each part only once
+ * its time of day has come.
+ */
+export async function runAutomationsLive(
+  tenantId: string,
+  options: { date?: unknown; origin: string; parts?: { personal: boolean; announcements: boolean } },
+): Promise<AutomationRunResult> {
   const date = typeof options.date === "string" && isValidCalendarDate(options.date) ? options.date : todayIn(Date.now());
+  const parts = options.parts ?? { personal: true, announcements: true };
+  const personal = parts.personal ? (await runPersonalAutomationsLive(tenantId, date, options)).entries : [];
+  const announcements = parts.announcements ? await guard(() => runAnnouncementsLive(announcementDeps, tenantId, date, options.origin)) : [];
+  return { date, entries: [...personal, ...announcements] };
+}
+
+/** What the team-announcement module borrows from here. */
+const announcementDeps: AnnouncementDeps = {
+  async readData(tenantId) {
+    const snap = await dataRef(tenantId).get();
+    return snap.exists ? parseData(snap.get("json")) : null;
+  },
+  async updateData(tenantId, mutate) {
+    await withMailerData(tenantId, (data) => void mutate(data), { create: false });
+  },
+  resolveSender: (tenantId, senderId) => resolveSender(tenantId, senderId),
+  async openTransport(tenantId, configId) {
+    try {
+      return await loadTransportForConfig(tenantId, configId);
+    } catch (err) {
+      if (err instanceof EmailConfigError) throw new MailerError(err.message);
+      throw err;
+    }
+  },
+  brandFor: (data) => liveBrand(data),
+};
+
+/** "Run now" preview: what would be sent on `date`, before anything is. */
+export async function previewAutomationsLive(tenantId: string, dateInput: unknown): Promise<AutomationPreview> {
+  const date = typeof dateInput === "string" && isValidCalendarDate(dateInput) ? dateInput : todayIn(Date.now());
+  const data = (await guard(() => announcementDeps.readData(tenantId))) ?? startingData();
+  return guard(() => previewAnnouncementsLive(data, tenantId, date));
+}
+
+/**
+ * "Send test to me": one automation's email with sample data, to the
+ * signed-in admin only, using the settings as edited on the page (checked
+ * the same way as saving, but not saved).
+ */
+export async function sendAutomationTestLive(tenantId: string, toEmail: string | null, kindInput: unknown, settingsInput: unknown): Promise<{ sentTo: string | null }> {
+  const to = (toEmail ?? "").trim().toLowerCase();
+  if (!to || !isValidEmail(to)) throw new MailerError("Your account has no email address to send the test to.");
+  const kind = AUTOMATION_KINDS.find((k) => k.kind === kindInput)?.kind as AutomationKind | undefined;
+  if (!kind) throw new MailerError("That request isn't valid.");
+
+  const data = (await guard(() => announcementDeps.readData(tenantId))) ?? startingData();
+  // Clean the edited settings with the same rules as saving, on a copy (nothing is stored).
+  const store = memoryStore();
+  store.setItem(MAILER_STORAGE_KEY, JSON.stringify(data));
+  let settings: AutomationSettings;
+  try {
+    settings = await new LocalStorageMailerRepository(store).saveAutomationSettings(settingsInput as AutomationSettings);
+  } catch (err) {
+    if (err instanceof MailerError) throw err;
+    throw new MailerError("That request isn't valid.");
+  }
+
+  const config = await resolveSender(tenantId, settings.senderId);
+  const fromName = settings.senderName.trim() || config.senderName;
+  const reader: MailerContact = { ...sampleReader, firstName: "Priya" };
+  const content = isAnnouncementKind(kind)
+    ? announcementEmailFor(settings, sampleAnnouncementGroup(kind), reader, fromName)
+    : applyAutomationTokens(settings.rules[kind].content, sampleAutomationTokens());
+  const rendered = renderEmail(kind, content, tokenValuesFor(reader, null, fromName), { brand: liveBrand(data) });
+
+  let loaded: ConfigTransport | null = null;
+  try {
+    try {
+      loaded = await loadTransportForConfig(tenantId, config.id);
+    } catch (err) {
+      throw new MailerError(err instanceof EmailDeliveryError || err instanceof EmailConfigError ? err.message : "Couldn't connect to your email server.");
+    }
+    const outcome = await sendOne(loaded.transport, {
+      from: { name: fromName, address: config.fromEmail },
+      replyTo: config.replyToEmail ? { name: config.replyToName, address: config.replyToEmail } : null,
+      to,
+      subject: `[Test] ${rendered.subject}`,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    if (outcome.status !== "sent") throw new MailerError(outcome.error ?? "The test email couldn't be sent.");
+  } finally {
+    loaded?.transport.close();
+  }
+  return { sentTo: to };
+}
+
+/** The pretend reader in test emails. */
+const sampleReader: MailerContact = {
+  id: "sample-reader",
+  firstName: "Priya",
+  lastName: "Sharma",
+  email: "priya@example.com",
+  company: "",
+  phone: "",
+  eventIds: [],
+  roles: ["employee"],
+  dateOfBirth: "",
+  joiningDate: "",
+  department: "",
+  subscribed: true,
+  createdAt: "",
+  updatedAt: "",
+};
+
+/** Minutes since midnight in India time. */
+function minutesIn(nowMs: number): number {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: AUTOMATION_TIMEZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(new Date(nowMs))
+    .split(":")
+    .map(Number) as [number, number];
+  return h * 60 + m;
+}
+
+async function runPersonalAutomationsLive(tenantId: string, date: string, options: { origin: string }): Promise<AutomationRunResult> {
 
   const claim = await guard(() =>
     withMailerData(
@@ -458,7 +591,10 @@ export async function runAutomationsLive(tenantId: string, options: { date?: unk
  * Safe to call as often as you like — already-sent emails are skipped.
  */
 export async function runAutomationsForAllTenants(origin: string, nowMs = Date.now()) {
-  if (hourIn(nowMs) < AUTOMATION_SEND_HOUR) return { ran: false as const, reason: `waiting until ${AUTOMATION_SEND_HOUR}:00 India time`, tenants: 0, sent: 0, failed: 0 };
+  const personalDue = hourIn(nowMs) >= AUTOMATION_SEND_HOUR;
+  const nowMinutes = minutesIn(nowMs);
+  // Nothing goes out before 06:00 India time (the earliest "Send at").
+  if (nowMinutes < 6 * 60) return { ran: false as const, reason: "waiting until 06:00 India time", tenants: 0, sent: 0, failed: 0 };
   const refs = await mailerFirestore().collection("mailerTenants").listDocuments();
   let tenants = 0;
   let sent = 0;
@@ -468,11 +604,17 @@ export async function runAutomationsForAllTenants(origin: string, nowMs = Date.n
       const snap = await dataRef(ref.id).get();
       if (!snap.exists) continue;
       const settings = automationSettingsOf(parseData(snap.get("json")));
-      if (!Object.values(settings.rules).some((r) => r.enabled)) continue;
+      const [sh, sm] = (settings.announcementSchedule ?? defaultAnnouncementSchedule()).sendAt.split(":").map(Number) as [number, number];
+      const parts = {
+        personal: personalDue && (Object.entries(settings.rules) as [AutomationKind, { enabled: boolean }][]).some(([k, r]) => r.enabled && !isAnnouncementKind(k)),
+        announcements: nowMinutes >= sh * 60 + sm && ANNOUNCEMENT_KINDS.some((k) => settings.rules[k].enabled),
+      };
+      if (!parts.personal && !parts.announcements) continue;
       tenants += 1;
-      const result = await runAutomationsLive(ref.id, { origin });
-      sent += result.entries.filter((e) => e.status === "sent").length;
-      failed += result.entries.filter((e) => e.status === "failed").length;
+      const result = await runAutomationsLive(ref.id, { origin, parts });
+      // Announcement summaries count everyone they went to.
+      sent += result.entries.reduce((n, e) => n + (e.sentCount ?? (e.status === "sent" ? 1 : 0)), 0);
+      failed += result.entries.reduce((n, e) => n + (e.failedCount ?? (e.status === "failed" ? 1 : 0)), 0);
     } catch (err) {
       // One company's problem mustn't stop the others.
       console.error("[mailer] automations failed for a tenant", { name: (err as Error)?.name });

@@ -411,3 +411,25 @@ export async function saveHolidayCalendar(companyId: string, year: number, maste
     wrap(err, "save the holiday calendar");
   }
 }
+
+/**
+ * The company's days off in `years` (YYYY-MM-DD) from its saved Holiday
+ * Calendar — used by team announcements to skip Sundays and holidays.
+ * Optional (restricted) holidays don't count: the office is open on them.
+ */
+export async function companyHolidayDays(companyId: string, years: readonly number[]): Promise<string[]> {
+  try {
+    const snaps = await Promise.all([...new Set(years)].map((year) => holidaysOf(companyId).where("calendarYear", "==", year).get()));
+    const days = new Set<string>();
+    for (const snap of snaps) {
+      for (const doc of snap.docs) {
+        const d = doc.data();
+        if (d.isActive === false || d.isOptional === true || typeof d.holidayDate !== "string") continue;
+        days.add(d.holidayDate);
+      }
+    }
+    return [...days].sort();
+  } catch (err) {
+    wrap(err, "read the company holidays");
+  }
+}

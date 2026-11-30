@@ -5,10 +5,11 @@
  * which sends the birthday greetings, HR birthday reminders and
  * work-anniversary emails that are due today for every company.
  *
- * Runs every hour from 09:00 to 18:00 India time (03:30–12:30 UTC — Netlify
- * schedules are in UTC). The first run sends the day's emails; the later
- * ones retry anything that failed. The route never sends the same email
- * twice, so the repeats are harmless.
+ * Runs every 30 minutes from 05:30 to 20:00 India time (00:00–14:30 UTC —
+ * Netlify schedules are in UTC). Personal emails (greetings, HR reminders)
+ * go from 09:00; team announcements from each company's "Send at" time
+ * (06:00–20:00, default 09:30). Later runs retry anything that failed. The
+ * route never sends the same email twice, so the repeats are harmless.
  *
  * Needs CRON_SECRET in the site's environment variables (the same secret
  * the route checks). Scheduled functions only run on the published
@@ -40,6 +41,6 @@ async function runMailerAutomations() {
 export default runMailerAutomations;
 
 export const config = {
-  // minute 30, hours 3–12 UTC = 09:00–18:00 India time, every day
-  schedule: "30 3-12 * * *",
+  // minutes 0 and 30, hours 0–14 UTC = 05:30–20:00 India time, every day
+  schedule: "0,30 0-14 * * *",
 };

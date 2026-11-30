@@ -111,7 +111,41 @@ const THEMES: Record<EmailTheme, Theme> = {
     ornament: "🎉 🏆 🎉",
     eyebrow: "Work Anniversary",
   },
+  birthday_announcement: {
+    headerBg: "#be185d",
+    headerText: "#ffffff",
+    accent: "#db2777",
+    pageBg: "#fdf2f8",
+    cardBg: "#ffffff",
+    text: "#3b0a24",
+    muted: "#8a5a72",
+    ornament: "🎂",
+    eyebrow: "Team celebration",
+  },
+  anniversary_announcement: {
+    headerBg: "#0f766e",
+    headerText: "#ecfeff",
+    accent: "#0d9488",
+    pageBg: "#effaf8",
+    cardBg: "#ffffff",
+    text: "#123b37",
+    muted: "#5b7d78",
+    ornament: "🏆",
+    eyebrow: "Team celebration",
+  },
 };
+
+/** Turns http(s) links in already-escaped text into links (so a meeting link in the message can be clicked). */
+function linkify(escaped: string, color: string): string {
+  return escaped.replace(/\bhttps?:\/\/[^\s<]+/g, (raw) => {
+    // Leave trailing punctuation out of the link ("…/abc." → "…/abc" + ".").
+    const match = /^(.*?)([.,!?)\]]*)$/.exec(raw);
+    const url = match?.[1] ?? raw;
+    const tail = match?.[2] ?? "";
+    const safe = safeHttpUrl(url.replace(/&amp;/g, "&"));
+    return safe ? `<a href="${escapeHtml(safe)}" target="_blank" style="color:${color};">${url}</a>${tail}` : raw;
+  });
+}
 
 /** Only http(s) links become a button — anything else (javascript:, data:, typos) is dropped. */
 export function safeHttpUrl(url: string): string | null {
@@ -166,7 +200,7 @@ export function bodyToHtml(body: string, color: string, logoSrc: string | null =
         lines = [];
         if (!text.replaceAll(LOGO_MARK, "").trim() && !(logoSrc && text.includes(LOGO_MARK))) return;
         out.push(
-          `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${color};">${escapeHtml(text).replace(/\n/g, "<br>").replaceAll(LOGO_MARK, img(false))}</p>`,
+          `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${color};">${linkify(escapeHtml(text), "#1a56db").replace(/\n/g, "<br>").replaceAll(LOGO_MARK, img(false))}</p>`,
         );
       };
       for (const line of p.split("\n")) {
@@ -233,6 +267,39 @@ export function renderEmail(
     const rendered = renderHtmlEmail(content.html, values, { logoSrc, logoAlt: values.sender_name || "Logo", preheader, footerHtml });
     const text = [rendered.text, "--", sentByText, unsubscribeHref ? `Unsubscribe: ${unsubscribeHref}` : ""].filter(Boolean).join("\n\n");
     return { subject, preheader, html: rendered.html, text };
+  }
+
+  // Personal letter: reads like an email a person typed — no header, colours,
+  // images or "via EveryMoment" branding (the signals Gmail uses for Promotions).
+  // The unsubscribe line stays, small and plain.
+  if (content.style === "personal") {
+    const link = ctaLabel && ctaUrl
+      ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#222222;">${escapeHtml(ctaLabel)}: <a href="${escapeHtml(ctaUrl)}" target="_blank" style="color:#1a56db;">${escapeHtml(ctaUrl)}</a></p>`
+      : "";
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
+<div style="max-width:600px;padding:24px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222222;">
+${bodyToHtml(body, "#222222", logoSrc, values.sender_name || "Logo").replace(/font-size:16px/g, "font-size:15px")}
+${link}
+<p style="margin:32px 0 0;font-size:12px;line-height:1.5;color:#888888;">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:#888888;">Unsubscribe</a></p>
+</div>
+</body>
+</html>`;
+    const text = [
+      body.replaceAll(LOGO_MARK, "").replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(),
+      ctaLabel && ctaUrl ? `${ctaLabel}: ${ctaUrl}` : "",
+      unsubscribeHref ? `Unsubscribe: ${unsubscribeHref}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    return { subject, preheader, html, text };
   }
 
   const button =

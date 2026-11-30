@@ -11,7 +11,19 @@ import type {
   MailerTemplate,
   MailerTemplateInput,
 } from "@/types/mailer";
-import { AUTOMATION_KINDS, normalizeRoles, type AutomationRunResult, type AutomationSettings } from "@/types/mailer";
+import { AUTOMATION_KINDS, normalizeRoles, type AutomationPreview, type AutomationRunResult, type AutomationSettings } from "@/types/mailer";
+import {
+  announcementKey,
+  announcementSummary,
+  buildAutomationPreview,
+  cleanAnnouncementOptions,
+  cleanAnnouncementSchedule,
+  isAnnouncementKind,
+  meetingLinkProblem,
+  planAnnouncements,
+  rememberSentKeys,
+  summarizeByKind,
+} from "@/lib/mailer/announcements";
 import {
   automationSettingsOf,
   defaultAutomationContent,
@@ -90,6 +102,11 @@ function cleanEmailHtml(value: unknown): string {
   return clean;
 }
 
+/** Company days off as a set (YYYY-MM-DD only). */
+function holidaySet(days: readonly string[] | undefined): Set<string> {
+  return new Set((days ?? []).filter((d) => typeof d === "string" && isValidCalendarDate(d)));
+}
+
 function cleanText(value: string, max: number): string {
   return value.trim().slice(0, max);
 }
@@ -113,6 +130,7 @@ export class LocalStorageMailerRepository implements MailerRepository {
             c.roles = normalizeRoles(c.roles);
             c.dateOfBirth ??= "";
             c.joiningDate ??= "";
+            c.department ??= "";
           }
           return parsed;
         }
@@ -182,6 +200,7 @@ export class LocalStorageMailerRepository implements MailerRepository {
       roles: normalizeRoles(input.roles),
       dateOfBirth: this.cleanDate(input.dateOfBirth, "Date of birth", true),
       joiningDate: this.cleanDate(input.joiningDate, "Joining date", false),
+      department: cleanText(String(input.department ?? ""), 80),
       subscribed: input.subscribed,
     };
   }
@@ -292,6 +311,7 @@ export class LocalStorageMailerRepository implements MailerRepository {
         ctaLabel: cleanText(input.ctaLabel, 60),
         ctaUrl: cleanText(input.ctaUrl, 500),
         html: cleanEmailHtml(input.html),
+        style: input.style === "personal" ? ("personal" as const) : ("designed" as const),
       };
       const now = this.now();
       if (id) {
@@ -340,6 +360,7 @@ export class LocalStorageMailerRepository implements MailerRepository {
         ctaLabel: cleanText(input.ctaLabel, 60),
         ctaUrl: cleanText(input.ctaUrl, 500),
         html: cleanEmailHtml(input.html),
+        style: input.style === "personal" ? ("personal" as const) : ("designed" as const),
       };
       const now = this.now();
       if (id) {
@@ -408,7 +429,9 @@ export class LocalStorageMailerRepository implements MailerRepository {
         rules: { ...current.rules },
         senderId: typeof input?.senderId === "string" && input.senderId ? input.senderId.slice(0, 64) : null,
         senderName: typeof input?.senderName === "string" ? cleanText(input.senderName, 80) : "",
+        announcementSchedule: cleanAnnouncementSchedule(input?.announcementSchedule),
       };
+      const listIds = new Set(data.lists.map((l) => l.id));
       for (const { kind, label } of AUTOMATION_KINDS) {
         const rule = input?.rules?.[kind];
         if (!rule) continue;
@@ -419,11 +442,20 @@ export class LocalStorageMailerRepository implements MailerRepository {
           body: String(c.body ?? "").slice(0, 10_000),
           ctaLabel: cleanText(String(c.ctaLabel ?? ""), 60),
           ctaUrl: cleanText(String(c.ctaUrl ?? ""), 500),
+          style: c.style === "personal" ? ("personal" as const) : ("designed" as const),
         };
         if (rule.enabled && (!content.subject || !content.body.trim())) {
           throw new MailerError(`${label}: add a subject and a message before turning it on.`);
         }
         next.rules[kind] = { enabled: Boolean(rule.enabled), content };
+        if (isAnnouncementKind(kind)) {
+          const linkProblem = meetingLinkProblem(String(rule.announcement?.meetingLink ?? ""));
+          if (linkProblem) throw new MailerError(`${label}: ${linkProblem}`);
+          if (rule.announcement?.audience?.type === "list" && !listIds.has(String(rule.announcement.audience.listId ?? ""))) {
+            throw new MailerError(`${label}: pick the list to send to.`);
+          }
+          next.rules[kind].announcement = cleanAnnouncementOptions(rule.announcement, listIds);
+        }
       }
       data.automations = next;
       return structuredClone(next);
@@ -431,14 +463,41 @@ export class LocalStorageMailerRepository implements MailerRepository {
   }
 
   /** Mock mode: works out what would be sent today (or on `date`) and logs it as simulated — nothing is sent. */
-  async runAutomations(options?: { date?: string | null }): Promise<AutomationRunResult> {
+  async runAutomations(options?: { date?: string | null; holidays?: string[] }): Promise<AutomationRunResult> {
     return this.update((data) => {
       const date = options?.date && isValidCalendarDate(options.date) ? options.date : todayIn(this.clock());
       const at = this.now();
       const entries = planAutomations(data, date).map((job) => logEntryFor(job, "simulated", null, at));
+      // Team announcements: one combined email per person, remembered so a second run sends nothing.
+      const sent = new Set(data.announcementSent ?? []);
+      const settings = automationSettingsOf(data);
+      const groups = planAnnouncements(data, settings, date, holidaySet(options?.holidays), (k) => sent.has(k));
+      const keys: string[] = [];
+      for (const group of groups) {
+        for (const r of group.recipients) for (const c of group.celebrants) keys.push(announcementKey(group.kind, date, r.email, c.contact.id));
+      }
+      // One summary row per type for the log and Analytics.
+      for (const k of summarizeByKind(groups)) {
+        if (k.recipientCount === 0) continue;
+        const previous = (data.automationLog ?? []).find((e) => e.key === `${k.kind}:${date}:summary`);
+        entries.push(announcementSummary({ kind: k.kind, sendDay: date, celebrants: k.allCelebrants }, { sent: k.recipientCount, failed: 0, simulated: true }, previous, at));
+      }
+      data.announcementSent = rememberSentKeys(data.announcementSent, keys, date);
       data.automationLog = mergeLog(data.automationLog, entries);
       return { date, entries };
     });
+  }
+
+  async previewAutomations(options?: { date?: string | null; holidays?: string[] }): Promise<AutomationPreview> {
+    const data = this.read();
+    const date = options?.date && isValidCalendarDate(options.date) ? options.date : todayIn(this.clock());
+    const sent = new Set(data.announcementSent ?? []);
+    return buildAutomationPreview(data, automationSettingsOf(data), date, holidaySet(options?.holidays), (k) => sent.has(k));
+  }
+
+  /** Mock mode sends nothing — the preview on the page is the "test". */
+  async sendAutomationTest(): Promise<{ sentTo: string | null }> {
+    return { sentTo: null };
   }
 
   // --- brand ------------------------------------------------------------

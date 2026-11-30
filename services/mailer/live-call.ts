@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/constants";
 import { MailerError } from "@/features/mailer/repository/types";
 import type { MailerCallResult } from "@/features/mailer/repository/server-repository";
 import { configuredBackendName } from "@/services/mailer-email-config/backend";
-import { runAutomationsLive, runMailerMethod, sendCampaignLive } from "@/services/mailer/live-mailer";
+import { previewAutomationsLive, runAutomationsLive, runMailerMethod, sendAutomationTestLive, sendCampaignLive } from "@/services/mailer/live-mailer";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
 
 /**
@@ -24,7 +24,13 @@ export async function appOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-export async function handleMailerCall(tenantId: string, method: unknown, args: unknown): Promise<MailerCallResult> {
+export async function handleMailerCall(
+  tenantId: string,
+  method: unknown,
+  args: unknown,
+  /** The signed-in admin — where "Send test to me" goes. */
+  ctx: { email?: string | null } = {},
+): Promise<MailerCallResult> {
   try {
     if (configuredBackendName() !== "firestore") {
       throw new MailerError("Live mode stores Mailer data in Firebase — set MAILER_EMAIL_CONFIG_STORE=firestore and restart the server.");
@@ -38,6 +44,12 @@ export async function handleMailerCall(tenantId: string, method: unknown, args: 
     }
     if (method === "runAutomations") {
       return { success: true, data: await runAutomationsLive(tenantId, { date: args[0] ?? null, origin: await appOrigin() }) };
+    }
+    if (method === "previewAutomations") {
+      return { success: true, data: await previewAutomationsLive(tenantId, args[0] ?? null) };
+    }
+    if (method === "sendAutomationTest") {
+      return { success: true, data: await sendAutomationTestLive(tenantId, ctx.email ?? null, args[0], args[1]) };
     }
     const data = await runMailerMethod(tenantId, method, args);
     return { success: true, data: data ?? null };

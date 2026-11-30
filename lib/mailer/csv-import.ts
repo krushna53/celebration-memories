@@ -24,6 +24,7 @@ const HEADER_ALIASES: Record<keyof ParsedRow, string[]> = {
   roles: ["role", "roles", "contactrole", "contactroles"],
   dateOfBirth: ["dob", "dateofbirth", "date_of_birth", "birthday", "birthdate", "birth_date"],
   joiningDate: ["joiningdate", "joining_date", "dateofjoining", "date_of_joining", "doj", "joindate", "join_date", "startdate", "start_date"],
+  department: ["department", "dept", "team", "division"],
 };
 
 interface ParsedRow {
@@ -38,6 +39,7 @@ interface ParsedRow {
   /** Any of 2026-11-19, 19-11-2026, 19/11/2026 — unreadable dates are left empty (the row is still imported). */
   dateOfBirth: string;
   joiningDate: string;
+  department: string;
 }
 
 export type ImportRowOutcome = "imported" | "invalid_email" | "missing_email" | "duplicate_in_file" | "duplicate_existing";
@@ -102,7 +104,7 @@ export function analyzeContactCsv(
   const rows: ImportRowReport[] = [];
 
   parsed.data.forEach((record, index) => {
-    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "" };
+    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "", department: "" };
     for (const [field, key] of mapping) row[key] = String(record[field] ?? "").trim();
 
     const line = index + 2;
@@ -135,6 +137,7 @@ export function analyzeContactCsv(
         roles: normalizeRoles([...row.roles.split(/[;,|/]/), ...(defaults.roles ?? [])]),
         dateOfBirth: normalizeDateInput(row.dateOfBirth) ?? "",
         joiningDate: normalizeDateInput(row.joiningDate) ?? "",
+        department: row.department,
         subscribed: true,
       });
     }

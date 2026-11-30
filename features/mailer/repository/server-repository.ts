@@ -1,4 +1,4 @@
-import type { AutomationRunResult, AutomationSettings, MailerBrand, MailerCampaign, MailerContact, MailerData, MailerEvent, MailerList, MailerSender, MailerTemplate } from "@/types/mailer";
+import type { AutomationKind, AutomationPreview, AutomationRunResult, AutomationSettings, MailerBrand, MailerCampaign, MailerContact, MailerData, MailerEvent, MailerList, MailerSender, MailerTemplate } from "@/types/mailer";
 import { MailerError, type MailerRepository } from "@/features/mailer/repository/types";
 
 /**
@@ -36,7 +36,9 @@ export class ServerMailerRepository implements MailerRepository {
   sendCampaign = (id: string, options?: { senderId?: string | null }) => this.invoke<MailerCampaign>("sendCampaign", id, options?.senderId ?? null);
   listSenders = () => this.invoke<MailerSender[]>("listSenders");
   saveAutomationSettings = (settings: unknown) => this.invoke<AutomationSettings>("saveAutomationSettings", settings);
-  runAutomations = (options?: { date?: string | null }) => this.invoke<AutomationRunResult>("runAutomations", options?.date ?? null);
+  runAutomations = (options?: { date?: string | null; holidays?: string[] }) => this.invoke<AutomationRunResult>("runAutomations", options?.date ?? null);
+  previewAutomations = (options?: { date?: string | null; holidays?: string[] }) => this.invoke<AutomationPreview>("previewAutomations", options?.date ?? null);
+  sendAutomationTest = (kind: AutomationKind, settings: AutomationSettings) => this.invoke<{ sentTo: string | null }>("sendAutomationTest", kind, settings);
   saveBrandSettings = (input: unknown) => this.invoke<MailerBrand>("saveBrandSettings", input);
   /** Gets a one-time upload link from the server, puts the PNG straight into Storage, returns its public URL. */
   uploadLogo = async (png: Blob) => {

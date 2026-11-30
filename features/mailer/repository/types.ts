@@ -1,4 +1,6 @@
 import type {
+  AutomationKind,
+  AutomationPreview,
   AutomationRunResult,
   AutomationSettings,
   MailerCampaign,
@@ -74,7 +76,19 @@ export interface MailerRepository {
    * logs it as simulated; live mode sends for real. Already-sent emails are
    * never sent twice. A daily job does this automatically in live mode.
    */
-  runAutomations(options?: { date?: string | null }): Promise<AutomationRunResult>;
+  runAutomations(options?: { date?: string | null; holidays?: string[] }): Promise<AutomationRunResult>;
+  /**
+   * What runAutomations would do on `date` — shown before sending. `holidays`
+   * (company days off from the Holiday Calendar) is used by mock mode; live
+   * mode reads them itself.
+   */
+  previewAutomations(options?: { date?: string | null; holidays?: string[] }): Promise<AutomationPreview>;
+  /**
+   * Sends one automation's email, filled with sample data, to the signed-in
+   * admin only — using `settings` as edited (saved or not). Mock mode sends
+   * nothing and returns sentTo: null.
+   */
+  sendAutomationTest(kind: AutomationKind, settings: AutomationSettings): Promise<{ sentTo: string | null }>;
 
   /** Brand Settings (lib/mailer/brand.ts): logo + colours applied to every email. */
   saveBrandSettings(input: MailerBrandInput): Promise<MailerBrand>;

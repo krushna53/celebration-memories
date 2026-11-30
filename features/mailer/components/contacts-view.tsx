@@ -232,9 +232,10 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
           roles: contact.roles,
           dateOfBirth: contact.dateOfBirth ?? "",
           joiningDate: contact.joiningDate ?? "",
+          department: contact.department ?? "",
           subscribed: contact.subscribed,
         }
-      : { firstName: "", lastName: "", email: "", company: "", phone: "", eventIds: [], roles: [], dateOfBirth: "", joiningDate: "", subscribed: true },
+      : { firstName: "", lastName: "", email: "", company: "", phone: "", eventIds: [], roles: [], dateOfBirth: "", joiningDate: "", department: "", subscribed: true },
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -293,6 +294,9 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
         </Field>
         <Field label="Joining date" htmlFor="f-doj">
           <input id="f-doj" type="date" className={inputClasses} value={form.joiningDate ?? ""} onChange={(e) => set("joiningDate", e.target.value)} />
+        </Field>
+        <Field label="Department" hint="(optional)" htmlFor="f-dept" className="sm:col-span-2">
+          <input id="f-dept" className={inputClasses} maxLength={80} placeholder="e.g. Engineering" value={form.department ?? ""} onChange={(e) => set("department", e.target.value)} />
         </Field>
         <div className="sm:col-span-2">
           <p className="text-xs font-medium text-navy-700/75">

@@ -53,7 +53,9 @@ test('CSV import maps loose headers, splits names and reports every problem row'
   assert.equal(r.fatalError, null);
   assert.equal(r.totalRows, 5);
   assert.deepEqual(r.counts, { imported: 1, invalid_email: 1, missing_email: 1, duplicate_in_file: 1, duplicate_existing: 1 });
-  assert.deepEqual(r.toImport, [{ firstName: 'Asha', lastName: 'Patel', email: 'asha@new.example', company: 'New Co', phone: '123', eventIds: ['ev1'], roles: [], dateOfBirth: '', joiningDate: '', subscribed: true }]);
+  assert.deepEqual(r.toImport, [{ firstName: 'Asha', lastName: 'Patel', email: 'asha@new.example', company: 'New Co', phone: '123', eventIds: ['ev1'], roles: [], dateOfBirth: '', joiningDate: '', department: '', subscribed: true }]);
+  // A Department / Team column is picked up too.
+  assert.equal(analyzeContactCsv('Email,Department\nd@x.example,Engineering\n', [], { eventIds: [] }).toImport[0].department, 'Engineering');
   assert.deepEqual(r.rows.map((x) => x.line), [2, 3, 4, 5, 6]);
   assert.match(analyzeContactCsv('Name,Phone\nA,1\n', [], { eventIds: [] }).fatalError, /No email column/);
   // Roles: several per cell, any case, unknown ones dropped, kept in display order.
@@ -355,4 +357,28 @@ test('templates and campaigns store sanitized HTML and refuse oversized HTML', a
   );
   const c = await repo.saveCampaign({ name: 'C', kind: 'diwali', templateId: t.id, senderName: '', eventId: null, audience: { contactIds: [], listIds: [] }, subject: 'S', preheader: '', body: '', ctaLabel: '', ctaUrl: '', html: '<p>Hi</p><img src="javascript:x">' });
   assert.equal(c.html, '<p>Hi</p>');
+});
+
+test('personal letter style: plain white email, no header/branding, unsubscribe kept; saved and kept by automations', async () => {
+  const brand = { logoUrl: 'https://cdn.example/l.png', primaryColor: '#2563EB', secondaryColor: '#F59E0B' };
+  const content = { subject: 'Happy Diwali, {{first_name}}', preheader: 'A note for you', body: 'Dear {{first_name}},\n\nThank you for your trust.', ctaLabel: 'Our site', ctaUrl: 'https://ex.example', style: 'personal' };
+  const r = renderEmail('diwali', content, { first_name: 'Priya', sender_name: 'Krushna (HR)' }, { brand, unsubscribeUrl: 'https://u.example/x' });
+  assert.match(r.html, /<body style="margin:0;padding:0;background:#ffffff;">/);
+  assert.match(r.html, /<p [^>]*>Dear Priya,<\/p>/);
+  assert.match(r.html, /Our site: <a href="https:\/\/ex\.example\/"/);
+  assert.match(r.html, /<a href="https:\/\/u\.example\/x"[^>]*>Unsubscribe<\/a>/);
+  assert.doesNotMatch(r.html, /<h1|<img|via EveryMoment|Happy Diwali<\/div>|#5b1a1a|#2563EB|border-radius:999px/i);
+  assert.doesNotMatch(r.text, /EveryMoment/);
+  assert.match(r.text, /Unsubscribe: https:\/\/u\.example\/x$/);
+  // The designed style is unchanged.
+  assert.match(renderEmail('diwali', { ...content, style: 'designed' }, {}, {}).html, /via EveryMoment/);
+
+  const repo = new LocalStorageMailerRepository(memoryStore());
+  await repo.load();
+  const t = await repo.saveTemplate({ name: 'P', kind: 'diwali', subject: 'S', preheader: '', body: 'b', ctaLabel: '', ctaUrl: '', style: 'personal' });
+  assert.equal(t.style, 'personal');
+  assert.equal((await repo.saveTemplate({ name: 'D', kind: 'diwali', subject: 'S', preheader: '', body: 'b', ctaLabel: '', ctaUrl: '', style: 'weird' })).style, 'designed');
+
+  const { applyAutomationTokens } = load('lib/mailer/automations');
+  assert.equal(applyAutomationTokens(content, {}).style, 'personal');
 });
