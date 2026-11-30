@@ -14,6 +14,7 @@ import Kit, { DESIGNS } from "./Kit";
 import FloralInvitation from "./FloralInvitation";
 import SheeshMahalPage from "./SheeshMahalPage";
 import p from "./parts.module.css";
+import { HTML_PAGES, HtmlInvitePage } from "../HtmlInvite";
 
 const LAYOUTS = { editorial: Editorial, scroll: RoyalScroll, ticket: BoardingPass, scrapbook: Scrapbook, celestial: Celestial, modern: ModernGrid, arches: Arches, floralinvite: FloralInvitation, sheeshmahal: SheeshMahalPage };
 
@@ -30,6 +31,8 @@ export default function ShowcasePage({ layout, c, active = true, autoScroll = fa
   const root = useRef(null);
   useReveal(root, active);
   useAutoScroll(active && autoScroll, root);
+  // designs that are plain HTML pages (public/invites): that page, in a frame, with the couple's details
+  if (HTML_PAGES[layout]) return <HtmlInvitePage src={HTML_PAGES[layout]} c={c} />;
   const Layout = LAYOUTS[layout];
   const k = c.colors, f = c.fonts;
   const vars = {

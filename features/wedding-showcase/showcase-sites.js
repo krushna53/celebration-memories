@@ -42,6 +42,7 @@ export const STYLES = {
   sage: ["doors", "Embossed garden doors"],
   monogram: ["doors", "Doors with a monogram seal"],
   flowerdoor: ["doors", "Blush floral invitation doors open from a centre seal"],
+  royalfold: ["doors", "A wine-red card with royal elephants: the invitation slides out and the fold opens"],
   none: ["none", "Straight to the page"],
 };
 
@@ -70,6 +71,7 @@ export const PAGES = {
   pearl: ["Pearl & Blush", "Strings of pearls, blush satin and soft script"],
   phulkari: ["Phulkari", "Bright embroidered geometry from a Punjabi phulkari"],
   floralinvite: ["Blush Floral Invitation", "A phone-friendly floral invitation with a cover, countdown, schedule and RSVP"],
+  royalelephant: ["Royal Elephant", "A sunset mandap courtyard, wine-red scrolls, royal elephants and arched celebration cards"],
 };
 
 /**
@@ -89,6 +91,7 @@ export const PAGE_PALETTE = {
   alpona: { main: "#9b1c22", dark: "#4a0a0e", trim: "#ffffff", ink: "#fff3e6" },
   phulkari: { main: "#d6336c", dark: "#5a0f2a", trim: "#f5a623", ink: "#fff6e2" },
   newspaper: { main: "#f4f0e6", dark: "#1a1a1a", trim: "#8b1a1a", ink: "#1a1a1a" },
+  royalelephant: { main: "#6a1030", dark: "#3e0718", trim: "#caa052", ink: "#fff3d6" },
 };
 
 /** The colours a sample's opening is drawn in: its page design's, else from the couple's own colours. */
@@ -104,7 +107,7 @@ const PAGE_OF = {
   "rohan-ishita": "editorial", "aditya-nisha": "filmstrip", "vivaan-tara": "sunset", "samar-riya": "pearl",
   "dev-kavya": "paisley", "yash-sneha": "scrapbook", "neil-zara": "azulejo", "aryan-diya": "deco",
   "siddharth-pooja": "kasavu", "ayaan-sara": "arches", "raghav-mira": "alpona", "manav-tanvi": "modern",
-  "aarya-kabir-blush": "floralinvite", "veer-meera-sheesh-mahal": "sheeshmahal",
+  "aarya-kabir-blush": "floralinvite", "veer-meera-sheesh-mahal": "sheeshmahal", "royal-elephant": "royalelephant",
   "jay-prisha": "watercolor", "daniel-anika": "minimal", "omkar-gauri": "newspaper",
 };
 
@@ -209,6 +212,14 @@ const RAW = [
     ...preset("Rose blush"), heroPhoto: `${P}couple-orchid-evening.webp`, hashtag: "#AaryaAndKabir",
     venueName: "The Rose Courtyard — Sample Venue", venueAddress: "Jaipur, Rajasthan", venueMap: "Jaipur, Rajasthan" },
     { colors: { main: "#f4e9eb", dark: "#cbb5ac", trim: "#c58d86", ink: "#593540" } }],
+  ["royal-elephant", "Royal Elephant Fold", "A wine-red card with lotus sprigs and royal elephants: the cream invitation slides out and the fold opens onto a sunset mandap courtyard.", "royalfold", {
+    groom: "Kaushik", bride: "Ankita", date: "2027-10-11T19:00", dateFormat: "long", ...preset("Maroon"), fontBody: "Cormorant Garamond",
+    blessing: "॥ श्री गणेशाय नमः ॥", groomParents: "S/O Shri Rajesh Kumar Verma & Smt. Kavita Verma",
+    brideParents: "D/O Shri Ramesh Chandra Sharma & Smt. Sunita Sharma",
+    hashtag: "#AnKaForever", dressTitle: "Dress Code", dress: "Mehendi: greens and florals. Sangeet: anything that sparkles. Wedding: jewel tones and gold.",
+    program: [[-2], ["7pm", "Ring Ceremony", "Verma Residence"], [-1], ["11am", "Mehendi", "The Lotus Lawns"], ["4pm onwards", "Haldi", "The Lotus Lawns"], ["8pm onwards", "Sangeet", "Darbar Hall"], [0], ["7pm", "Vivaah", "The Mandap Courtyard"], ["9:30pm onwards", "Reception", "Darbar Hall"]],
+    venueName: "The Lotus Palace — Sample Venue", venueAddress: "Lake Pichola Road, Udaipur, Rajasthan", venueMap: "Udaipur, Rajasthan" },
+    { colors: { main: "#6a1030", dark: "#3e0718", trim: "#caa052", ink: "#fff3d6" } }],
   ["daniel-anika", "Chapel Glass Doors", "Frosted, gold-leaded chapel doors slide apart for a church wedding.", "glass", {
     groom: "Daniel", bride: "Anika", date: "2027-04-24T16:00", blessing: "", welcomeTitle: "Love Is Patient\nLove Is Kind",
     program: [[0], ["4pm", "Holy Matrimony"], ["6pm", "Cocktails"], ["7:30pm onwards", "Reception Dinner"]],

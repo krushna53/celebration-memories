@@ -9,12 +9,13 @@ import EnvelopeIntro from "./EnvelopeIntro";
 import Opening, { OPENINGS } from "./openings/Opening";
 import RealOpening, { REAL_OPENINGS } from "./openings/RealOpening";
 import { photoFor } from "./pages/parts";
+import { HTML_OPENINGS, HtmlInviteOpening } from "./HtmlInvite";
 
 const PAPER = ["pocket", "gatefold", "lasercut", "airmail"];
 const DRAWN = ["rise", "sheer", "swag", "double", "marigold", "pearls", "temple", "jali", "haveli", "glass", "flowerdoor"];
 
 /** Openings that can also be drawn as a small live thumbnail (the others get a static drawing on their card). */
-export const canThumb = (style) => PAPER.includes(style) || DRAWN.includes(style) || OPENINGS.includes(style) || REAL_OPENINGS.includes(style);
+export const canThumb = (style) => PAPER.includes(style) || DRAWN.includes(style) || OPENINGS.includes(style) || REAL_OPENINGS.includes(style) || Boolean(HTML_OPENINGS[style]);
 
 /**
  * A sample's opening: its envelope, curtain or doors over the page (none for "none").
@@ -42,6 +43,8 @@ function OpeningFor({ site, c, onOpen, onDone, thumb = false, play = false }) {
   const style = site.style;
   if (style === "none") return null;
   if (PAPER.includes(style)) return <EnvelopeIntro variant={style} autoOpen={thumb ? 0 : c.envelope.autoOpen} {...shared} />;
+  // the opening of a design that is a plain HTML page: that page's own opening, in a frame
+  if (HTML_OPENINGS[style]) return <HtmlInviteOpening src={HTML_OPENINGS[style]} thumb={thumb} play={play} onDone={onDone} />;
   if (REAL_OPENINGS.includes(style)) return <RealOpening variant={style} photo={photoFor(c)} {...shared} />;
   if (OPENINGS.includes(style)) return <Opening variant={style} photo={photoFor(c, 1)} {...shared} />;
   if (DRAWN.includes(style)) return <ShowcaseIntro variant={style} photo={photoFor(c)} {...shared} />;

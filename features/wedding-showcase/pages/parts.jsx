@@ -23,7 +23,7 @@ export function photoFor(c, k = 0) {
 }
 
 /** Designs with a strip of photos (polaroids, film frames): the editor shows its "Photo gallery" fields for them. */
-export const GALLERY_PAGES = ["scrapbook", "filmstrip"];
+export const GALLERY_PAGES = ["scrapbook", "filmstrip", "royalelephant"];
 
 /** Photo i (0–3) of the couple's gallery, else a sample photo. */
 export const galleryPhoto = (c, i) => c.gallery?.[i] || photoFor(c, i + 1);

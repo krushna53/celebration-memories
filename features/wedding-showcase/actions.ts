@@ -3,10 +3,8 @@
 import { redirect } from "next/navigation";
 
 import { startWeddingDraftAction } from "@/features/sacred-garden/actions";
-import { cleanDesign } from "@/features/sacred-garden/lib/design";
 import { resolveWizardSteps, wizardStepHref } from "@/features/start/wizard-steps";
-import { updateEvent } from "@/services/events";
-import { showcaseSite } from "@/features/wedding-showcase/showcase-sites";
+import { draftUrlForShowcase } from "@/features/wedding-showcase/start-from-showcase";
 import { REELS, TEMPLATE_STORE_URL } from "@/features/wedding-showcase/reels/reel-templates";
 
 /*
@@ -20,20 +18,7 @@ import { REELS, TEMPLATE_STORE_URL } from "@/features/wedding-showcase/reels/ree
  * where the couple edit it with the live preview.
  */
 export async function startFromShowcaseAction(formData: FormData): Promise<void> {
-  const site = showcaseSite(String(formData.get("slug") ?? ""));
-  if (!site) redirect("/wedding/webpages");
-  const started = await startWeddingDraftAction(null);
-  if (!started.success) redirect("/wedding-websites/create");
-  const { id, token } = started.data;
-  try {
-    const designConfig = cleanDesign({ ...site.form, showcase: site.slug }, id);
-    await updateEvent(id, { designConfig });
-  } catch (error) {
-    // Never send a visitor into a generic editor when a sample could not be applied.
-    console.error(`Could not apply wedding website sample "${site.slug}" to draft ${id}:`, error);
-    redirect("/wedding/webpages?error=design");
-  }
-  redirect(wizardStepHref(token, "design"));
+  redirect(await draftUrlForShowcase(String(formData.get("slug") ?? "")));
 }
 
 /** True once the wizard has the AI reel step (it arrives with the AI reel work; until then reels use the template store). */
