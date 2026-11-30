@@ -68,7 +68,7 @@ export function AutomationsView() {
   const saved = useMemo(() => automationSettingsOf(data), [data]);
   const [settings, setSettings] = useState<AutomationSettings>(saved);
   const [open, setOpen] = useState<AutomationKind | null>(null);
-  const [busy, setBusy] = useState<"save" | "run" | "preview" | null>(null);
+  const [busy, setBusy] = useState<"save" | "run" | "preview" | "reset" | null>(null);
   const [testing, setTesting] = useState<AutomationKind | null>(null);
   const [testNote, setTestNote] = useState<{ kind: AutomationKind; ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -162,6 +162,24 @@ export function AutomationsView() {
     if (!result.ok) return setError(result.error);
     setLastRun(result.value);
     setPreview(null);
+  }
+
+  /** Testing aid: forget what was sent on the chosen day, so Run now sends it again. */
+  async function resetDay() {
+    if (
+      !confirm(
+        `Testing only: forget every automatic email already sent for ${formatMailerDate(runDate)}? Run now will then send that day's emails again — to real people in live mode.`,
+      )
+    )
+      return;
+    setBusy("reset");
+    setError(null);
+    setLastRun(null);
+    const result = await run((repo) => repo.resetAutomationDay(runDate));
+    setBusy(null);
+    if (!result.ok) return setError(result.error);
+    setPreview(null);
+    setNotice(`${formatMailerDate(runDate)} reset — click Preview to see what would go now.`);
   }
 
   async function sendTest(kind: AutomationKind) {
@@ -493,6 +511,15 @@ export function AutomationsView() {
           <button type="button" onClick={loadPreview} disabled={busy !== null || dirty} className={secondaryButton}>
             {busy === "preview" ? <Loader2 size={15} className="animate-spin" /> : <Eye size={15} />} Preview
           </button>
+          <button
+            type="button"
+            onClick={resetDay}
+            disabled={busy !== null || dirty}
+            title="Testing only: forget what was already sent for this day, so it can be sent again"
+            className="inline-flex items-center gap-1.5 pb-2 text-xs font-medium text-navy-700/60 underline underline-offset-2 hover:text-red-700 disabled:opacity-50"
+          >
+            {busy === "reset" ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Reset this day (testing)
+          </button>
           {dirty ? <span className="pb-2 text-xs text-amber-700">Save your changes first.</span> : null}
         </div>
 
@@ -537,6 +564,7 @@ export function AutomationsView() {
           </div>
         ) : null}
 
+        {notice && !dirty && notice.includes("reset") ? <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p> : null}
         {lastRun ? (
           <p className="mt-3 rounded-xl bg-navy-950/[0.04] px-3 py-2 text-sm text-navy-800">
             {formatMailerDate(lastRun.date)}:{" "}

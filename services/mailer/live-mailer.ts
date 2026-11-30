@@ -19,6 +19,7 @@ import {
   AUTOMATION_SEND_HOUR,
   AUTOMATION_TIMEZONE,
   automationSettingsOf,
+  forgetDay,
   hourIn,
   sampleAutomationTokens,
   isValidCalendarDate,
@@ -44,7 +45,7 @@ import { ownLogoPath, removeMailerLogo } from "@/services/mailer/brand-logo";
 import { brandOf, cleanBrandInput } from "@/lib/mailer/brand";
 import { ANNOUNCEMENT_KINDS, announcementEmailFor, defaultAnnouncementSchedule, isAnnouncementKind, sampleAnnouncementGroup } from "@/lib/mailer/announcements";
 import { isValidEmail } from "@/lib/mailer/email";
-import { previewAnnouncementsLive, runAnnouncementsLive, type AnnouncementDeps } from "@/services/mailer/live-announcements";
+import { forgetAnnouncementsOn, previewAnnouncementsLive, runAnnouncementsLive, type AnnouncementDeps } from "@/services/mailer/live-announcements";
 import { AUTOMATION_KINDS } from "@/types/mailer";
 
 /**
@@ -427,6 +428,14 @@ const announcementDeps: AnnouncementDeps = {
   },
   brandFor: (data) => liveBrand(data),
 };
+
+/** Testing aid ("Reset this day"): forgets what was sent for `date`, so Run now can send it again. */
+export async function resetAutomationDayLive(tenantId: string, dateInput: unknown): Promise<void> {
+  if (typeof dateInput !== "string" || !isValidCalendarDate(dateInput)) throw new MailerError("Pick a valid day.");
+  const date = dateInput;
+  await guard(() => forgetAnnouncementsOn(tenantId, date));
+  await guard(() => withMailerData(tenantId, (data) => void (data.automationLog = forgetDay(data.automationLog, date)), { create: false }));
+}
 
 /** "Run now" preview: what would be sent on `date`, before anything is. */
 export async function previewAutomationsLive(tenantId: string, dateInput: unknown): Promise<AutomationPreview> {

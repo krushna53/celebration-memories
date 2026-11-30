@@ -298,6 +298,17 @@ function buildEmail(
   };
 }
 
+/** Testing aid: forgets every team announcement sent for `date` (so they can be sent again). */
+export async function forgetAnnouncementsOn(tenantId: string, date: string): Promise<number> {
+  const snap = await logCol(tenantId).where("date", "==", date).get();
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = mailerFirestore().batch();
+    for (const doc of snap.docs.slice(i, i + 400)) batch.delete(doc.ref);
+    await batch.commit();
+  }
+  return snap.size;
+}
+
 /** "Run now" preview in live mode: what would be sent, already-sent people left out. */
 export async function previewAnnouncementsLive(data: MailerData, tenantId: string, date: string): Promise<AutomationPreview> {
   const holidays = await holidaysAround(tenantId, date);

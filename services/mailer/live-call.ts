@@ -5,7 +5,14 @@ import { SITE_URL } from "@/lib/constants";
 import { MailerError } from "@/features/mailer/repository/types";
 import type { MailerCallResult } from "@/features/mailer/repository/server-repository";
 import { configuredBackendName } from "@/services/mailer-email-config/backend";
-import { previewAutomationsLive, runAutomationsLive, runMailerMethod, sendAutomationTestLive, sendCampaignLive } from "@/services/mailer/live-mailer";
+import {
+  previewAutomationsLive,
+  resetAutomationDayLive,
+  runAutomationsLive,
+  runMailerMethod,
+  sendAutomationTestLive,
+  sendCampaignLive,
+} from "@/services/mailer/live-mailer";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
 
 /**
@@ -47,6 +54,10 @@ export async function handleMailerCall(
     }
     if (method === "previewAutomations") {
       return { success: true, data: await previewAutomationsLive(tenantId, args[0] ?? null) };
+    }
+    if (method === "resetAutomationDay") {
+      await resetAutomationDayLive(tenantId, args[0]);
+      return { success: true, data: null };
     }
     if (method === "sendAutomationTest") {
       return { success: true, data: await sendAutomationTestLive(tenantId, ctx.email ?? null, args[0], args[1]) };

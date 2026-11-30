@@ -39,6 +39,7 @@ export class ServerMailerRepository implements MailerRepository {
   runAutomations = (options?: { date?: string | null; holidays?: string[] }) => this.invoke<AutomationRunResult>("runAutomations", options?.date ?? null);
   previewAutomations = (options?: { date?: string | null; holidays?: string[] }) => this.invoke<AutomationPreview>("previewAutomations", options?.date ?? null);
   sendAutomationTest = (kind: AutomationKind, settings: AutomationSettings) => this.invoke<{ sentTo: string | null }>("sendAutomationTest", kind, settings);
+  resetAutomationDay = (date: string) => this.invoke<void>("resetAutomationDay", date);
   saveBrandSettings = (input: unknown) => this.invoke<MailerBrand>("saveBrandSettings", input);
   /** Gets a one-time upload link from the server, puts the PNG straight into Storage, returns its public URL. */
   uploadLogo = async (png: Blob) => {

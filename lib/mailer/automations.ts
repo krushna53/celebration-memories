@@ -25,9 +25,11 @@ import {
  * in India time — never the server clock's own day, which is UTC on Netlify
  * and would send a day early/late around midnight.
  *
- * Every email has a key (e.g. "birthday:<contactId>:2026"); a key already
- * in the log as sent/sending/simulated is never sent again, so running the
- * job twice in a day — or a retry after a crash — can't send duplicates.
+ * Every email has a key (e.g. "birthday:<contactId>:2026-11-30"). An email
+ * already in the log (sent/sending/simulated) for the same type, person,
+ * recipient and day is never sent again, so running the job twice in a day —
+ * or a retry after a crash — can't send duplicates. A date corrected to
+ * another day is a new occasion, so its email does go out on that day.
  */
 
 export const AUTOMATION_TIMEZONE = "Asia/Kolkata";
@@ -238,6 +240,17 @@ function jobTokens(celebrant: MailerContact, occasionDate: string, years: number
 }
 
 /** Log keys that mean "already handled — don't send again". */
+/** What makes a personal email "the same one": type, person, recipient and day (works for older log keys too). */
+function occasionId(kind: string, contactId: string, recipientEmail: string, occasionDate: string): string {
+  return `${kind}|${contactId}|${recipientEmail.toLowerCase()}|${occasionDate}`;
+}
+
+function handledOccasions(log: readonly AutomationLogEntry[] | undefined): Set<string> {
+  return new Set(
+    (log ?? []).filter((e) => e.status !== "failed").map((e) => occasionId(e.kind, e.contactId, e.recipientEmail, e.occasionDate)),
+  );
+}
+
 function handledKeys(log: readonly AutomationLogEntry[] | undefined): Set<string> {
   return new Set((log ?? []).filter((e) => e.status !== "failed").map((e) => e.key));
 }
@@ -246,14 +259,14 @@ function handledKeys(log: readonly AutomationLogEntry[] | undefined): Set<string
 export function planAutomations(data: MailerData, today: string): AutomationJob[] {
   const settings = automationSettingsOf(data);
   const done = handledKeys(data.automationLog);
-  const year = today.slice(0, 4);
+  const doneOccasions = handledOccasions(data.automationLog);
   const jobs: AutomationJob[] = [];
   const subscribed = data.contacts.filter((c) => c.subscribed);
 
   if (settings.rules.birthday.enabled) {
     for (const c of subscribed) {
       if (!occursOn(c.dateOfBirth, today)) continue;
-      jobs.push({ key: `birthday:${c.id}:${year}`, kind: "birthday", celebrant: c, recipient: c, occasionDate: today, tokens: jobTokens(c, today, 0) });
+      jobs.push({ key: `birthday:${c.id}:${today}`, kind: "birthday", celebrant: c, recipient: c, occasionDate: today, tokens: jobTokens(c, today, 0) });
     }
   }
 
@@ -266,7 +279,7 @@ export function planAutomations(data: MailerData, today: string): AutomationJob[
       for (const hr of hrTeam) {
         if (hr.id === celebrant.id) continue;
         jobs.push({
-          key: `hr_birthday_reminder:${celebrant.id}:${hr.id}:${tomorrow.slice(0, 4)}`,
+          key: `hr_birthday_reminder:${celebrant.id}:${hr.id}:${tomorrow}`,
           kind: "hr_birthday_reminder",
           celebrant,
           recipient: hr,
@@ -281,11 +294,11 @@ export function planAutomations(data: MailerData, today: string): AutomationJob[
     for (const c of subscribed) {
       const years = yearsSince(c.joiningDate, today);
       if (years < 1 || !occursOn(c.joiningDate, today)) continue;
-      jobs.push({ key: `work_anniversary:${c.id}:${year}`, kind: "work_anniversary", celebrant: c, recipient: c, occasionDate: today, tokens: jobTokens(c, today, years) });
+      jobs.push({ key: `work_anniversary:${c.id}:${today}`, kind: "work_anniversary", celebrant: c, recipient: c, occasionDate: today, tokens: jobTokens(c, today, years) });
     }
   }
 
-  return jobs.filter((j) => !done.has(j.key));
+  return jobs.filter((j) => !done.has(j.key) && !doneOccasions.has(occasionId(j.kind, j.celebrant.id, j.recipient.email, j.occasionDate)));
 }
 
 /** Fills the automation-only tokens; the regular ones ({{first_name}}…) are filled by renderEmail. */
@@ -359,4 +372,20 @@ export function sampleAutomationTokens(): Record<AutomationToken, string> {
     years: "3",
     years_label: "3 years",
   };
+}
+
+/**
+ * Testing aid ("Reset this day" on the Automations page): forgets what was
+ * sent for `day` — that day's birthday/anniversary emails, the HR reminders
+ * sent on it (about the next day) and its team-announcement summaries — so
+ * "Run now" can send them again. Other days are untouched.
+ */
+export function forgetDay(log: readonly AutomationLogEntry[] | undefined, day: string): AutomationLogEntry[] {
+  const tomorrow = addDays(day, 1);
+  return (log ?? []).filter((e) => {
+    if (e.key.endsWith(`:${day}:summary`)) return false;
+    if (e.kind === "hr_birthday_reminder") return e.occasionDate !== tomorrow;
+    if (e.kind === "birthday" || e.kind === "work_anniversary") return e.occasionDate !== day;
+    return true;
+  });
 }

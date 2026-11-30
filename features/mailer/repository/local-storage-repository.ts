@@ -27,6 +27,7 @@ import {
 import {
   automationSettingsOf,
   defaultAutomationContent,
+  forgetDay,
   isValidCalendarDate,
   logEntryFor,
   mergeLog,
@@ -493,6 +494,14 @@ export class LocalStorageMailerRepository implements MailerRepository {
     const date = options?.date && isValidCalendarDate(options.date) ? options.date : todayIn(this.clock());
     const sent = new Set(data.announcementSent ?? []);
     return buildAutomationPreview(data, automationSettingsOf(data), date, holidaySet(options?.holidays), (k) => sent.has(k));
+  }
+
+  async resetAutomationDay(date: string): Promise<void> {
+    if (!isValidCalendarDate(date)) throw new MailerError("Pick a valid day.");
+    this.update((data) => {
+      data.automationLog = forgetDay(data.automationLog, date);
+      data.announcementSent = (data.announcementSent ?? []).filter((k) => k.split(":")[1] !== date);
+    });
   }
 
   /** Mock mode sends nothing — the preview on the page is the "test". */

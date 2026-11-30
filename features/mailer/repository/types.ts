@@ -89,6 +89,11 @@ export interface MailerRepository {
    * nothing and returns sentTo: null.
    */
   sendAutomationTest(kind: AutomationKind, settings: AutomationSettings): Promise<{ sentTo: string | null }>;
+  /**
+   * Testing aid: forgets everything sent for `date` (personal emails, HR
+   * reminders sent that day, team announcements) so Run now sends it again.
+   */
+  resetAutomationDay(date: string): Promise<void>;
 
   /** Brand Settings (lib/mailer/brand.ts): logo + colours applied to every email. */
   saveBrandSettings(input: MailerBrandInput): Promise<MailerBrand>;
