@@ -17,11 +17,11 @@ export default function RoyalElephantInvitation() {
     setEmbeddedThumb(params.has("thumb"));
     if (params.has("preview")) setOpened(true);
 
+    // The invitation always starts from its cover: on a refresh, and also when opened from the gallery, where the
+    // app's in-page navigation would otherwise keep the gallery's scroll offset (landing on Celebrations).
     if ("scrollRestoration" in window.history)
       window.history.scrollRestoration = "manual";
-    const navigation = window.performance.getEntriesByType("navigation")[0];
-    if (navigation?.type === "reload")
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
     const receiveContent = (event) => {
       if (
