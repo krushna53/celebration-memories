@@ -15,6 +15,17 @@
   const page = $(".re-page");
   const opener = $("#open-invite");
 
+  // A refresh should restart this invitation from its cover instead of restoring the old scroll offset.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const navigation = performance.getEntriesByType("navigation")[0];
+  if (navigation?.type === "reload") {
+    window.addEventListener(
+      "pageshow",
+      () => window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })),
+      { once: true },
+    );
+  }
+
   /* ---------- scroll-in reveals: once the invitation is open, pieces appear as they are reached ---------- */
   let revealIO = null;
   function watchReveals() {
