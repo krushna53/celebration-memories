@@ -26,17 +26,6 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
-  // Sample wedding websites built as plain HTML pages (public/invites/<slug>/index.html), served at their gallery URL.
-  // beforeFiles so they win over the React samples' /wedding/webpages/[slug] route.
-  async rewrites() {
-    return {
-      beforeFiles: [
-        { source: "/wedding/webpages/royal-elephant", destination: "/invites/royal-elephant/index.html" },
-      ],
-      afterFiles: [],
-      fallback: [],
-    };
-  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS },
       ...["events", "invite", "event-day", "session", "share", "games", "plan", "reels", "p", "media", "event-access", "admin", "api/mobile", "api/support-access"].map(route => ({ source: `/${route}/:path*`, headers: [

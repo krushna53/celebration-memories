@@ -43,7 +43,7 @@ function OpeningFor({ site, c, onOpen, onDone, thumb = false, play = false }) {
   const style = site.style;
   if (style === "none") return null;
   if (PAPER.includes(style)) return <EnvelopeIntro variant={style} autoOpen={thumb ? 0 : c.envelope.autoOpen} {...shared} />;
-  // the opening of a design that is a plain HTML page: that page's own opening, in a frame
+  // the opening of a standalone invitation design: that page's own opening, in a frame
   if (HTML_OPENINGS[style]) return <HtmlInviteOpening src={HTML_OPENINGS[style]} thumb={thumb} play={play} onDone={onDone} />;
   if (REAL_OPENINGS.includes(style)) return <RealOpening variant={style} photo={photoFor(c)} {...shared} />;
   if (OPENINGS.includes(style)) return <Opening variant={style} photo={photoFor(c, 1)} {...shared} />;

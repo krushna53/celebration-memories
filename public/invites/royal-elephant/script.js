@@ -216,7 +216,10 @@
     }
     window.addEventListener("message", (e) => {
       if (e.origin !== location.origin || e.data?.source !== "royal-elephant-app") return;
-      if (e.data.type === "open") opener.checked = true;
+      if (e.data.type === "open") {
+        opener.checked = true;
+        opener.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       if (e.data.type === "close") opener.checked = false;
       if (e.data.type === "content") applyContent(e.data.data);
     });

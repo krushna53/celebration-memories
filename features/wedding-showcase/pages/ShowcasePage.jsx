@@ -31,7 +31,7 @@ export default function ShowcasePage({ layout, c, active = true, autoScroll = fa
   const root = useRef(null);
   useReveal(root, active);
   useAutoScroll(active && autoScroll, root);
-  // designs that are plain HTML pages (public/invites): that page, in a frame, with the couple's details
+  // standalone full-page invitation designs: render their own page in a frame with the couple's details
   if (HTML_PAGES[layout]) return <HtmlInvitePage src={HTML_PAGES[layout]} c={c} />;
   const Layout = LAYOUTS[layout];
   const k = c.colors, f = c.fonts;
