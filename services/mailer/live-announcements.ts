@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { AnnouncementKind, AnnouncementGroup } from "@/lib/mailer/announcements";
 import type { AutomationLogEntry, AutomationPreview, AutomationSettings, MailerBrand, MailerContact, MailerData } from "@/types/mailer";
@@ -243,7 +243,9 @@ export async function runAnnouncementsLive(deps: AnnouncementDeps, tenantId: str
           if (!first) await sleep(transport.sendBatch ? BATCH_GAP_MS : SINGLE_GAP_MS);
           first = false;
           const emails = claimed.map((r) => buildEmail(settings, group, r, { tenantId, origin, fromName, config: config!, brand }));
-          const idempotencyKey = `ann-${keyDocId(claimed.flatMap((r) => group.celebrants.map((c) => announcementKey(group.kind, group.sendDay, r.email, c.contact.id))).join(","))}`;
+          // New for every send attempt (the retries inside deliver() reuse it): Resend refuses a key
+          // it saw in the last 24 hours with different content — e.g. after "Reset this day" and a new design.
+          const idempotencyKey = `ann-${randomUUID()}`;
           const results = await deliver(transport, emails, idempotencyKey);
           await record(
             tenantId,

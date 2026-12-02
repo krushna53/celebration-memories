@@ -62,9 +62,14 @@ export function sanitizeResendError(error: unknown): SafeSmtpError {
   if (name === "application_error" || name === "internal_server_error" || name === "concurrent_idempotent_requests" || (code !== null && code >= 500)) {
     return safe("unknown", "Resend had a temporary problem. Please try again shortly.", true, code);
   }
+  if (/idempotency|idempotent/i.test(name) || /idempotency key/i.test(msg)) {
+    return safe("unknown", "Resend refused a repeated request. It's retried with a fresh request on the next run.", true, code);
+  }
   if (!name) {
     // Thrown, not returned: the request never got an answer.
     return safe("connect", "Couldn't reach Resend. Check the internet connection and try again.", true, null);
   }
-  return safe("unknown", "Resend couldn't send this email. Please try again.", false, code);
+  // Resend's error *code* (never its message, which can name the recipient) helps find the cause.
+  const reason = /^[a-z0-9_]{1,60}$/i.test(name) ? ` (Resend: ${name}${code ? `, ${code}` : ""})` : "";
+  return safe("unknown", `Resend couldn't send this email${reason}. Please try again.`, false, code);
 }
