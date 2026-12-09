@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
@@ -62,6 +62,8 @@ interface NavbarProps {
    * as "logo click doesn't work."
    */
   homeHref?: string;
+  /** Logo shown beside the brand name. Defaults to the EveryMoment mark; only the page-logo skill's random mode passes another one. */
+  logoSrc?: string;
 }
 
 export function Navbar({
@@ -70,6 +72,7 @@ export function Navbar({
   showLogin = false,
   transparentUntilScroll = false,
   homeHref = "/",
+  logoSrc = "/brand/everymoment-logo-icon.svg",
 }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -161,8 +164,40 @@ export function Navbar({
   // lists (share pages' single link) keep the md switch. Static class
   // strings on purpose so Tailwind's scanner picks them up.
   const wideNav = visibleLinks.length + (showLogin ? 1 : 0) > 3;
-  const desktopOnly = wideNav ? "hidden xl:flex" : "hidden md:flex";
-  const mobileOnly = wideNav ? "xl:hidden" : "md:hidden";
+
+  // The brand name is never cut short ("EveryMom…"). Even past xl, if the
+  // inline links don't fit beside the full name (more links added later, a
+  // long "Hi {email}", a narrower window), they move into the ☰ sheet
+  // instead. Measured live: the inline list stays laid out (invisible, out
+  // of the flow) while collapsed, so its natural width is always known.
+  const navRef = useRef<HTMLElement>(null);
+  const brandRef = useRef<HTMLAnchorElement>(null);
+  const linksRef = useRef<HTMLUListElement>(null);
+  const [linksOverflow, setLinksOverflow] = useState(false);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const brand = brandRef.current;
+    const links = linksRef.current;
+    if (!nav || !brand || !links) return;
+    const measure = () => {
+      // display:none below the breakpoint: the ☰ sheet is in use anyway.
+      if (getComputedStyle(links).display === "none") return setLinksOverflow(false);
+      const style = getComputedStyle(nav);
+      const room = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const need = brand.offsetWidth + parseFloat(style.columnGap || "0") + links.scrollWidth;
+      setLinksOverflow(need > room + 0.5);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    [nav, brand, links].forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [visibleLinks.length, showLogin]);
+
+  const desktopOnly = cn(
+    wideNav ? "hidden xl:flex" : "hidden md:flex",
+    linksOverflow && "pointer-events-none invisible absolute right-0 top-0",
+  );
+  const mobileOnly = linksOverflow ? "" : wideNav ? "xl:hidden" : "md:hidden";
 
   return (
     <>
@@ -174,11 +209,19 @@ export function Navbar({
             : "bg-transparent",
         )}
       >
-        <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 text-ivory-50 sm:px-6 sm:py-4 lg:px-8">
+        <nav
+          ref={navRef}
+          className="relative mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 text-ivory-50 sm:px-6 sm:py-4 lg:px-8"
+        >
           <Link
+            ref={brandRef}
             href={homeHref}
             onClick={handleBrandClick}
-            className="flex min-w-0 items-center gap-2 font-display text-base tracking-wide text-gold-300 sm:text-lg"
+            className={cn(
+              "flex items-center gap-2 font-display text-base tracking-wide text-gold-300 sm:text-lg",
+              // The platform name always shows in full; an event's own (possibly long) name may still shorten on a phone.
+              honoreeName === SITE_NAME ? "shrink-0" : "min-w-0",
+            )}
           >
             {/*
             The brand mark only ever shows on platform-level pages
@@ -190,12 +233,12 @@ export function Navbar({
           */}
             {honoreeName === SITE_NAME ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src="/brand/everymoment-logo-icon.svg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0" />
+              <img src={logoSrc} alt="" aria-hidden="true" className="h-7 w-7 shrink-0" />
             ) : null}
-            <span className="truncate">{honoreeName}</span>
+            <span className={honoreeName === SITE_NAME ? "whitespace-nowrap" : "truncate"}>{honoreeName}</span>
           </Link>
 
-          <ul className={cn("shrink-0 items-center gap-6", desktopOnly)}>
+          <ul ref={linksRef} aria-hidden={linksOverflow || undefined} className={cn("shrink-0 items-center gap-5", desktopOnly)}>
             {visibleLinks.map((link) => (
               <li key={link.href}>
                 <Link
@@ -207,7 +250,7 @@ export function Navbar({
               </li>
             ))}
             {showLogin ? (
-              <li className="flex items-center gap-2 border-l border-ivory-100/15 pl-6">
+              <li className="flex items-center gap-2 border-l border-ivory-100/15 pl-5">
                 <NavbarAuthStatus variant="desktop" />
               </li>
             ) : (

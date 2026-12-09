@@ -32,6 +32,8 @@ interface SiteShellProps {
   hideChatWidget?: boolean;
   /** Passed straight through to Navbar — see its doc comment. Defaults to "/". */
   homeHref?: string;
+  /** Passed straight through to Navbar. Leave unset to show the EveryMoment logo. */
+  logoSrc?: string;
 }
 
 /**
@@ -50,6 +52,7 @@ export function SiteShell({
   footerVariant,
   hideChatWidget,
   homeHref,
+  logoSrc,
 }: SiteShellProps) {
   return (
     <>
@@ -60,6 +63,7 @@ export function SiteShell({
           showLogin={showLogin}
           transparentUntilScroll={transparentUntilScroll}
           homeHref={homeHref}
+          logoSrc={logoSrc}
         />
       </PlatformChrome>
       <main>{children}</main>

@@ -5,7 +5,9 @@
 // Both the local dev server and Netlify use this handler.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-const RESERVED = ["sample-photo", "sample-video"]; // ready-made sample websites (lib/invitation-form.js)
+// ready-made sample websites (lib/invitation-form.js), plus /wedding/<name> pages of the app itself
+// (app/wedding/gallery, app/wedding/webpages), which would hide a couple's site of the same name
+const RESERVED = ["sample-photo", "sample-video", "gallery", "webpages"];
 const MAX_BYTES = 5_500_000; // Netlify functions accept about 6 MB per request
 export const validSlug = (slug) => typeof slug === "string" && /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/.test(slug);
 const reply = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store" } });

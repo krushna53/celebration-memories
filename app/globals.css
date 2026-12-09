@@ -37,12 +37,38 @@
   --color-ivory-100: #faeedd;
   --color-ivory-200: #f3e2c7;
 
+  /*
+   * ---------- Fixed EveryMoment logo colours ----------
+   * The three colours of the logo, under plain names. Unlike the navy and gold tokens,
+   * event templates never override these (see .surface-feature), so a
+   * platform page that uses them always looks like EveryMoment.
+   * Components: components/brand/brand-page.tsx. Rules: the page-branding
+   * skill (.claude/skills/page-branding/SKILL.md).
+   */
+  --color-brand-indigo: #4f46e5;
+  --color-brand-coral: #ff6b57;
+  --color-brand-navy: #272257;
+  --color-brand-ink: #1e1b4b;
+  --color-brand-cream: #fdf6ec;
+
   /* ---------- Typography ---------- */
   --font-display: var(--font-playfair), "Georgia", serif;
   --font-sans: var(--font-poppins), "Helvetica Neue", Arial, sans-serif;
 
   /* ---------- Motion ---------- */
   --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Logo gradient: indigo → coral, the same blend as the ring in the logo. */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--color-brand-indigo), var(--color-brand-coral));
+}
+
+@utility text-brand-gradient {
+  background-image: linear-gradient(135deg, var(--color-brand-indigo), var(--color-brand-coral));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /*

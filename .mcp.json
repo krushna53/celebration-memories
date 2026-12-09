@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "everymoment-social": {
+      "type": "http",
+      "url": "https://everymoment.in/api/mcp/${SOCIAL_MCP_SECRET}"
+    },
+    "everymoment": {
+      "type": "http",
+      "url": "https://everymoment.in/api/mcp/everymoment"
+    }
+  }
+}

@@ -30,6 +30,7 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
   "/admin/planner",
   "/admin/games",
   "/admin/share-image",
+  "/admin/linkedin",
   "/admin/ai-image",
   "/admin/ai-video",
   "/admin/slideshow",
