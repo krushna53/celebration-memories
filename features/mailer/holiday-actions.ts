@@ -14,6 +14,7 @@ import {
 import { fetchHolidaysWithAi, HolidayAiError, type AiHolidayResult } from "@/lib/holidays-ai";
 import {
   addMasterHolidays,
+  companyHolidayDays,
   removeMasterHolidays,
   AI_DAILY_LIMIT,
   cachedAiHolidays,
@@ -147,6 +148,22 @@ export async function removeListHolidaysAction(input: { ids: unknown[] }): Promi
   if (ids.length === 0 || ids.length > 500) return { success: false, error: "Pick the holidays to remove." };
   try {
     return { success: true, data: { removed: await removeMasterHolidays(ids) } };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/**
+ * The signed-in company's days off (Holiday Calendar) around `year` — for the
+ * Automations page's team-announcement preview in mock mode. Empty when there's
+ * no signed-in company; Sundays are always treated as off anyway.
+ */
+export async function companyHolidayDaysAction(input: { year: number }): Promise<HolidayResult<string[]>> {
+  const id = await companyId();
+  if (!id) return { success: true, data: [] };
+  const year = isValidYear(input?.year) ? input.year : new Date().getFullYear();
+  try {
+    return { success: true, data: await companyHolidayDays(id, [year - 1, year, year + 1]) };
   } catch (err) {
     return failure(err);
   }

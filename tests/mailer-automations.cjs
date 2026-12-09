@@ -105,15 +105,15 @@ test('planning: birthday today, HR reminder for tomorrow, anniversaries from yea
   const jobs = planAutomations(dataWith(contacts), today);
   const keys = jobs.map((j) => j.key).sort();
   assert.deepEqual(keys, [
-    'birthday:priya:2026',
-    'hr_birthday_reminder:arjun:dev:2026',
-    'hr_birthday_reminder:arjun:ritu:2026',
-    'hr_birthday_reminder:ritu:dev:2026', // Ritu isn't reminded about her own birthday
-    'work_anniversary:meera:2026',
+    'birthday:priya:2026-11-19',
+    'hr_birthday_reminder:arjun:dev:2026-11-20',
+    'hr_birthday_reminder:arjun:ritu:2026-11-20',
+    'hr_birthday_reminder:ritu:dev:2026-11-20', // Ritu isn't reminded about her own birthday
+    'work_anniversary:meera:2026-11-19',
   ]);
   const anniversary = jobs.find((j) => j.kind === 'work_anniversary');
   assert.equal(anniversary.tokens.years_label, '3 years');
-  const reminder = jobs.find((j) => j.key === 'hr_birthday_reminder:arjun:dev:2026');
+  const reminder = jobs.find((j) => j.key === 'hr_birthday_reminder:arjun:dev:2026-11-20');
   assert.equal(reminder.recipient.email, 'dev@x.example');
   assert.equal(reminder.tokens.celebrant_name, 'Arjun Test');
   assert.equal(reminder.occasionDate, '2026-11-20');
@@ -131,6 +131,35 @@ test('switched-off rules send nothing, and anything already sent is never planne
   assert.equal(planAutomations(dataWith(contacts, undefined, [logEntryFor(job, 'failed', 'x', at)]), '2026-11-19').length, 1, 'failed ones are retried');
   // Next year it goes again.
   assert.equal(planAutomations(dataWith(contacts, undefined, [logEntryFor(job, 'sent', null, at)]), '2027-11-19').length, 1);
+  // Logs written with the older "per year" key still count for that day.
+  const oldStyle = { ...logEntryFor(job, 'sent', null, at), key: 'birthday:priya:2026' };
+  assert.equal(planAutomations(dataWith(contacts, undefined, [oldStyle]), '2026-11-19').length, 0);
+  // A birthday corrected to another day is a new occasion: it goes out on that day.
+  const moved = [contact('priya', { dateOfBirth: '1992-12-05' })];
+  assert.equal(planAutomations(dataWith(moved, undefined, [logEntryFor(job, 'sent', null, at)]), '2026-12-05').length, 1);
+});
+
+test('"Reset this day" (testing) forgets only that day, so Run now sends it again', async () => {
+  const { forgetDay, logEntryFor, planAutomations } = A();
+  const contacts = [contact('priya', { dateOfBirth: '1992-11-19' }), contact('ritu', { roles: ['hr'], dateOfBirth: '1991-11-20' }), contact('dev', { roles: ['hr'] })];
+  const at = '2026-11-19T04:00:00Z';
+  const log = planAutomations(dataWith(contacts), '2026-11-19').map((j) => logEntryFor(j, 'sent', null, at));
+  const other = { ...log[0], key: 'birthday:priya:2025-11-19', occasionDate: '2025-11-19' };
+  const summary = { ...log[0], key: 'birthday_announcement:2026-11-19:summary', kind: 'birthday_announcement' };
+  assert.equal(planAutomations(dataWith(contacts, undefined, log), '2026-11-19').length, 0);
+  const kept = forgetDay([...log, other, summary], '2026-11-19');
+  assert.deepEqual(kept.map((e) => e.key), ['birthday:priya:2025-11-19']);
+  assert.equal(planAutomations(dataWith(contacts, undefined, kept), '2026-11-19').length, log.length);
+
+  const { LocalStorageMailerRepository, memoryStore, MAILER_STORAGE_KEY } = load('features/mailer/repository/local-storage-repository');
+  const store = memoryStore();
+  store.setItem(MAILER_STORAGE_KEY, JSON.stringify(dataWith(contacts)));
+  const repo = new LocalStorageMailerRepository(store);
+  assert.ok((await repo.runAutomations({ date: '2026-11-19' })).entries.length > 0);
+  assert.equal((await repo.runAutomations({ date: '2026-11-19' })).entries.length, 0);
+  await repo.resetAutomationDay('2026-11-19');
+  assert.ok((await repo.runAutomations({ date: '2026-11-19' })).entries.length > 0);
+  await assert.rejects(repo.resetAutomationDay('yesterday'), /valid day/);
 });
 
 test('automation tokens fill in, and the rest is left for the normal renderer', () => {

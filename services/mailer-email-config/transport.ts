@@ -38,6 +38,15 @@ export interface EmailTransport {
   /** Connects, negotiates TLS and logs in, without sending anything. */
   verify(): Promise<void>;
   send(email: OutgoingEmail): Promise<{ messageId: string | null }>;
+  /**
+   * Optional: many separate emails in one request (each has its own single
+   * "to" — no CC/BCC). All or nothing: resolves with one message id per
+   * email, in order, or throws an EmailDeliveryError for the whole batch.
+   * `idempotencyKey` makes a retried request not send twice.
+   */
+  sendBatch?(emails: OutgoingEmail[], options?: { idempotencyKey?: string }): Promise<{ messageIds: (string | null)[] }>;
+  /** How many emails one sendBatch call may carry. */
+  batchLimit?: number;
   close(): void;
 }
 

@@ -13,5 +13,5 @@ export async function mailerCallAction(method: string, args: unknown[]): Promise
   const admin = await getCurrentAdmin();
   if (!admin) return { success: false, error: "Please sign in again." };
   if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
-  return handleMailerCall(admin.id, method, args);
+  return handleMailerCall(admin.id, method, args, { email: admin.email });
 }

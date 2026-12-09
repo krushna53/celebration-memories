@@ -78,8 +78,9 @@ export function CampaignDetail({ id }: { id: string }) {
     const { name, kind, templateId, senderName, eventId, audience, subject, preheader, body, ctaLabel, ctaUrl } = campaign;
     const showLogo = campaign.showLogo !== false;
     const html = campaign.html ?? "";
+    const style = campaign.style ?? "designed";
     const result = await run((repo) =>
-      repo.saveCampaign({ name: `${name} (copy)`, kind, templateId, senderName, eventId, audience, subject, preheader, body, ctaLabel, ctaUrl, showLogo, html }),
+      repo.saveCampaign({ name: `${name} (copy)`, kind, templateId, senderName, eventId, audience, subject, preheader, body, ctaLabel, ctaUrl, showLogo, html, style }),
     );
     if (result.ok) navigate({ name: "editor", id: result.value.id });
     else setError(result.error);

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Cake, CalendarDays, FlaskConical, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
+import { BarChart3, Cake, CalendarDays, FlaskConical, Instagram, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
 
 import type { MailerMode } from "@/lib/mailer/mode";
 import { cn } from "@/lib/utils";
@@ -20,9 +20,11 @@ import { TemplatesView } from "@/features/mailer/components/templates-view";
 import { AutomationsView } from "@/features/mailer/components/automations-view";
 import { BrandSettingsView } from "@/features/mailer/components/brand-settings-view";
 import { HolidayCalendarView } from "@/features/mailer/components/holiday-calendar-view";
+import { SocialView } from "@/features/mailer/components/social-view";
+import { InstagramSettingsView } from "@/features/mailer/components/instagram-settings-view";
 import { ErrorText, Modal, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 
-type Section = "dashboard" | "campaigns" | "analytics" | "contacts" | "lists" | "templates" | "automations" | "brand" | "holidays";
+type Section = "dashboard" | "campaigns" | "analytics" | "contacts" | "lists" | "templates" | "automations" | "brand" | "holidays" | "social" | "instagram";
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon; title: string; subtitle: string }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, title: "Dashboard", subtitle: "Here's how your email campaigns are doing." },
@@ -52,7 +54,25 @@ const HOLIDAYS_SECTION = {
   subtitle: "Pick your company's holidays for the year, and add your own.",
 };
 
-const ALL_SECTIONS = [...SECTIONS, BRAND_SECTION, HOLIDAYS_SECTION];
+/** LinkedIn / Instagram posts for birthdays and work anniversaries (live mode). */
+const SOCIAL_SECTION = {
+  id: "social" as const,
+  label: "Social posts",
+  icon: Share2,
+  title: "Social posts",
+  subtitle: "Celebrate colleagues on LinkedIn and Instagram — review each post before it goes out.",
+};
+
+/** The Meta app details and connection for Instagram posting (live mode). */
+const INSTAGRAM_SECTION = {
+  id: "instagram" as const,
+  label: "Instagram Settings",
+  icon: Instagram,
+  title: "Instagram Settings",
+  subtitle: "Connect your Instagram account for birthday and work-anniversary posts.",
+};
+
+const ALL_SECTIONS = [...SECTIONS, BRAND_SECTION, HOLIDAYS_SECTION, SOCIAL_SECTION, INSTAGRAM_SECTION];
 
 const EMAIL_SETTINGS_HREF = "/admin/mailer/email-settings";
 
@@ -82,6 +102,12 @@ function sectionOf(view: MailerView): Section {
 function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
   const { mode, data, loadError, run } = useMailerStatus();
   const [view, setView] = useState<MailerView>({ name: "dashboard" });
+  // Links like /admin/mailer?view=social (e.g. back from connecting LinkedIn) open that screen.
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    if (v === "social") setView({ name: "social" });
+    else if (v === "instagram") setView({ name: "instagram" });
+  }, []);
   const [picking, setPicking] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
 
@@ -183,6 +209,30 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <HOLIDAYS_SECTION.icon size={16} aria-hidden="true" />
                   {HOLIDAYS_SECTION.label}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: "social" })}
+                  aria-current={active === "social" ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                    active === "social" ? "bg-navy-950/[0.06] font-medium text-navy-950" : "text-navy-700/70 hover:bg-navy-950/[0.03] hover:text-navy-950",
+                  )}
+                >
+                  <SOCIAL_SECTION.icon size={16} aria-hidden="true" />
+                  {SOCIAL_SECTION.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: "instagram" })}
+                  aria-current={active === "instagram" ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                    active === "instagram" ? "bg-navy-950/[0.06] font-medium text-navy-950" : "text-navy-700/70 hover:bg-navy-950/[0.03] hover:text-navy-950",
+                  )}
+                >
+                  <INSTAGRAM_SECTION.icon size={16} aria-hidden="true" />
+                  {INSTAGRAM_SECTION.label}
+                </button>
                 {/* … and the real (server-side) Email Settings — a separate page, not part of the mock data. */}
                 <Link
                   href={emailSettingsHref}
@@ -237,7 +287,7 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <h1 className="font-display text-2xl text-navy-950 sm:text-3xl">{section.title}</h1>
                   <p className="mt-1 text-sm text-navy-700/60">{section.subtitle}</p>
                 </div>
-                {view.name !== "brand" && view.name !== "holidays" ? (
+                {view.name !== "brand" && view.name !== "holidays" && view.name !== "social" && view.name !== "instagram" ? (
                   <button type="button" onClick={() => setPicking(true)} className={primaryButton}>
                     <Plus size={16} /> New Campaign
                   </button>
@@ -254,6 +304,8 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
             {view.name === "automations" ? <AutomationsView /> : null}
             {view.name === "brand" ? <BrandSettingsView /> : null}
             {view.name === "holidays" ? <HolidayCalendarView /> : null}
+            {view.name === "social" ? <SocialView /> : null}
+            {view.name === "instagram" ? <InstagramSettingsView /> : null}
             {view.name === "campaign" ? <CampaignDetail key={view.id} id={view.id} /> : null}
             {view.name === "editor" ? <CampaignEditor key={view.id ?? `new-${view.kind}`} id={view.id} kind={view.kind} /> : null}
           </main>

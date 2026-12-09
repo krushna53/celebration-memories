@@ -13,6 +13,7 @@ import { starterEmailHtml } from "@/lib/mailer/email-html";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
 import { EmailPreview } from "@/features/mailer/components/email-preview";
+import { EmailStyleSwitch } from "@/features/mailer/components/email-style-switch";
 import {
   AiEmailGenerator,
   HtmlEmailEditor,
@@ -42,7 +43,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   const [form, setForm] = useState<MailerCampaignInput>(() => {
     if (existing) {
       const { name, kind, templateId, senderName, eventId, audience, subject, preheader, body, ctaLabel, ctaUrl } = existing;
-      return { name, kind, templateId, senderName, eventId, audience, subject, preheader, body, ctaLabel, ctaUrl, showLogo: existing.showLogo !== false, html: existing.html ?? "" };
+      return { name, kind, templateId, senderName, eventId, audience, subject, preheader, body, ctaLabel, ctaUrl, showLogo: existing.showLogo !== false, html: existing.html ?? "", style: existing.style ?? "designed" };
     }
     const kind = initialKind ?? "announcement";
     const template = data.templates.find((t) => t.id === BUILT_IN_TEMPLATE_IDS[kind]) ?? data.templates.find((t) => t.kind === kind);
@@ -60,6 +61,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
       ctaLabel: template?.ctaLabel ?? "",
       ctaUrl: template?.ctaUrl ?? "",
       html: template?.html ?? "",
+      style: template?.style ?? "designed",
       showLogo: true,
     };
   });
@@ -97,7 +99,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
       set("templateId", null);
       return;
     }
-    setForm((f) => ({ ...f, templateId: t.id, kind: t.kind, subject: t.subject, preheader: t.preheader, body: t.body, ctaLabel: t.ctaLabel, ctaUrl: t.ctaUrl, html: t.html ?? "" }));
+    setForm((f) => ({ ...f, templateId: t.id, kind: t.kind, subject: t.subject, preheader: t.preheader, body: t.body, ctaLabel: t.ctaLabel, ctaUrl: t.ctaUrl, html: t.html ?? "", style: t.style ?? "designed" }));
   }
 
   function insertToken(token: string) {
@@ -313,6 +315,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
                 }}
               />
             </div>
+            {!isHtml ? <EmailStyleSwitch value={form.style} onChange={(style) => set("style", style)} subject={form.subject} /> : null}
             {isHtml ? (
               <div className="space-y-2">
                 <p className="text-xs font-medium text-navy-700/75">
@@ -367,7 +370,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
                 <label
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
-                    isHtml && "hidden",
+                    (isHtml || form.style === "personal") && "hidden",
                     savedLogo ? "cursor-pointer border-navy-950/10 bg-navy-950/[0.03] text-navy-700 hover:border-gold-500" : "border-navy-950/[0.06] text-navy-700/45",
                   )}
                   title={savedLogo ? "Show the Brand Settings logo at the top of this email" : "Upload a logo in Brand Settings first"}

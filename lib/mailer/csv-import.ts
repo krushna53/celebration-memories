@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 
-import { normalizeRoles, type MailerContactInput } from "@/types/mailer";
+import { CONTACT_ROLES, normalizeRoles, type MailerContactInput } from "@/types/mailer";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { normalizeDateInput } from "@/lib/mailer/automations";
 
@@ -24,6 +24,7 @@ const HEADER_ALIASES: Record<keyof ParsedRow, string[]> = {
   roles: ["role", "roles", "contactrole", "contactroles"],
   dateOfBirth: ["dob", "dateofbirth", "date_of_birth", "birthday", "birthdate", "birth_date"],
   joiningDate: ["joiningdate", "joining_date", "dateofjoining", "date_of_joining", "doj", "joindate", "join_date", "startdate", "start_date"],
+  department: ["department", "dept", "team", "division"],
 };
 
 interface ParsedRow {
@@ -38,6 +39,7 @@ interface ParsedRow {
   /** Any of 2026-11-19, 19-11-2026, 19/11/2026 — unreadable dates are left empty (the row is still imported). */
   dateOfBirth: string;
   joiningDate: string;
+  department: string;
 }
 
 export type ImportRowOutcome = "imported" | "invalid_email" | "missing_email" | "duplicate_in_file" | "duplicate_existing";
@@ -102,7 +104,7 @@ export function analyzeContactCsv(
   const rows: ImportRowReport[] = [];
 
   parsed.data.forEach((record, index) => {
-    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "" };
+    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "", department: "" };
     for (const [field, key] of mapping) row[key] = String(record[field] ?? "").trim();
 
     const line = index + 2;
@@ -135,6 +137,7 @@ export function analyzeContactCsv(
         roles: normalizeRoles([...row.roles.split(/[;,|/]/), ...(defaults.roles ?? [])]),
         dateOfBirth: normalizeDateInput(row.dateOfBirth) ?? "",
         joiningDate: normalizeDateInput(row.joiningDate) ?? "",
+        department: row.department,
         subscribed: true,
       });
     }
@@ -150,6 +153,42 @@ export const IMPORT_OUTCOME_LABELS: Record<ImportRowOutcome, string> = {
   duplicate_in_file: "Duplicate in file",
   duplicate_existing: "Already a contact",
 };
+
+/**
+ * Contacts → CSV, in the same columns the import reads, so an exported
+ * file imports back unchanged. Roles use their labels ("HR; Employee"),
+ * dates stay YYYY-MM-DD. A cell that a spreadsheet would run as a formula
+ * (starts with =, @, or + / - not followed by a digit) gets a leading '.
+ * Phone numbers like "+91 98..." are left alone.
+ */
+export function exportContactsCsv(
+  contacts: readonly Pick<
+    MailerContactInput,
+    "firstName" | "lastName" | "email" | "company" | "phone" | "roles" | "dateOfBirth" | "joiningDate" | "department" | "subscribed"
+  >[],
+): string {
+  const label = new Map(CONTACT_ROLES.map((r) => [r.role, r.label]));
+  const safe = (value: string | undefined) => {
+    const v = value ?? "";
+    return /^[=@\t\r]/.test(v) || /^[+-](?![\d\s(])/.test(v) ? `'${v}` : v;
+  };
+  const rows = contacts.map((c) => [
+    safe(c.firstName),
+    safe(c.lastName),
+    safe(c.email),
+    safe(c.company),
+    safe(c.phone),
+    c.roles.map((r) => label.get(r) ?? r).join("; "),
+    c.dateOfBirth ?? "",
+    c.joiningDate ?? "",
+    safe(c.department),
+    c.subscribed ? "Yes" : "No",
+  ]);
+  return Papa.unparse({
+    fields: ["First Name", "Last Name", "Email", "Company", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed"],
+    data: rows,
+  }) + "\n";
+}
 
 /** A small file people can download to see the expected columns. */
 export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date

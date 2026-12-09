@@ -36,6 +36,9 @@ export class SupabaseMailerRepository implements MailerRepository {
   listSenders = async () => notReady();
   saveAutomationSettings = async () => notReady();
   runAutomations = async () => notReady();
+  previewAutomations = async () => notReady();
+  sendAutomationTest = async () => notReady();
+  resetAutomationDay = async () => notReady();
   saveBrandSettings = async () => notReady();
   uploadLogo = async () => notReady();
   resetDemoData = async () => notReady();

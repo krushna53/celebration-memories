@@ -13,8 +13,9 @@ import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
  * Function, pg_cron + pg_net, or any external cron service):
  *   POST /api/cron/mailer-automations
  *   Authorization: Bearer <CRON_SECRET>
- * It does nothing before 09:00 India time, and an email that was already
- * sent is never sent again, so extra calls are harmless.
+ * Personal emails go from 09:00 India time and team announcements from each
+ * company's "Send at" time; an email that was already sent is never sent
+ * again, so extra calls are harmless.
  *
  * Protected by CRON_SECRET like /api/cron/admin-notifications.
  */
