@@ -4,6 +4,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createFormOwnerAccount, getFormByDraftToken } from "@/services/custom-forms";
 import { SITE_URL } from "@/lib/constants";
+import { isSignupRole } from "@/lib/signup-role";
+import { ensureBusinessOwnerAccess, rememberSignupRole } from "@/services/signup-role";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +20,15 @@ import { safeAuthNext } from "@/lib/auth-redirect";
  * visitor actually used — so prefer the forwarded host, and never hand a
  * deploy permalink back to a real visitor (fall back to SITE_URL).
  */
-function publicOrigin(_request: Request, url: URL): string {
-  if (process.env.NODE_ENV === "development" && ["localhost", "127.0.0.1"].includes(url.hostname)) return url.origin;
+function publicOrigin(request: Request, url: URL): string {
+  if (process.env.NODE_ENV === "development") {
+    // Dev only: stay on the address the browser used — localhost, or an https
+    // tunnel (cloudflared/ngrok) in front of it — so sign-in doesn't jump to
+    // the live site. Production always uses SITE_URL.
+    const host = request.headers.get("x-forwarded-host") ?? url.host;
+    const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(/:$/, "");
+    return `${proto}://${host}`;
+  }
   return SITE_URL;
 }
 
@@ -171,6 +180,14 @@ export async function GET(request: Request): Promise<Response> {
       }
     } else if (error) {
       console.error("auth callback: exchangeCodeForSession failed:", error.message);
+    }
+
+    // The sign-up "Role" (app/signup): email sign-up saved it on the account; Google sign-up
+    // passes it as ?signup_role=. A Business Owner gets the Event Mailer dashboard right away.
+    if (!error && data.user) {
+      const requested = url.searchParams.get("signup_role");
+      const role = await rememberSignupRole(data.user, isSignupRole(requested) ? requested : null);
+      if (role === "business_owner") await ensureBusinessOwnerAccess(data.user);
     }
   }
 
