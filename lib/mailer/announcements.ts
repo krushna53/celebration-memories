@@ -217,7 +217,7 @@ export function announcementAudience(data: Pick<MailerData, "contacts" | "lists"
   });
 }
 
-function celebrantsOn(data: Pick<MailerData, "contacts">, kind: AnnouncementKind, days: readonly string[]): Celebrant[] {
+export function celebrantsOn(data: Pick<MailerData, "contacts">, kind: AnnouncementKind, days: readonly string[]): Celebrant[] {
   const out: Celebrant[] = [];
   for (const day of days) {
     for (const c of data.contacts) {
@@ -509,4 +509,20 @@ export function summarizeByKind(groups: readonly AnnouncementGroup[]): {
     out.set(g.kind, entry);
   }
   return [...out.values()];
+}
+
+/**
+ * Fills {{tokens}} in multi-line text the same way announcements do: a line
+ * whose tokens are all empty is dropped, partly-filled lines are tidied.
+ */
+export function fillTemplateText(text: string, tokens: Record<string, string>): string {
+  return text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => fillLine(line, tokens))
+    .filter((line): line is string => line !== null)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\b1 years\b/g, "1 year")
+    .trim();
 }

@@ -63,6 +63,21 @@ test('CSV import maps loose headers, splits names and reports every problem row'
   assert.deepEqual(withRoles.toImport[0].roles, ['employee', 'subscriber']);
 });
 
+test('exportContactsCsv: imports back unchanged and defuses formulas', () => {
+  const { exportContactsCsv } = load('lib/mailer/csv-import');
+  const contacts = [
+    { firstName: 'Alka', lastName: 'Kumari', email: 'alka@x.example', company: 'Acme, Inc', phone: '+91 98200 11111', eventIds: [], roles: ['hr', 'employee'], dateOfBirth: '1998-03-12', joiningDate: '2023-07-01', department: 'People', subscribed: true },
+    { firstName: 'Ravi "R"', lastName: '', email: 'ravi@x.example', company: '', phone: '', eventIds: [], roles: [], dateOfBirth: '', joiningDate: '', department: '', subscribed: true },
+  ];
+  const csv = exportContactsCsv(contacts);
+  assert.match(csv.split('\n')[0], /^First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Department,Subscribed/);
+  assert.deepEqual(analyzeContactCsv(csv, [], { eventIds: [] }).toImport, contacts);
+  const evil = exportContactsCsv([{ ...contacts[1], firstName: '=HYPERLINK("x")', company: '-cmd', phone: '-5' }]);
+  assert.match(evil, /'=HYPERLINK/);
+  assert.match(evil, /'-cmd/);
+  assert.match(evil, /,-5,/);
+});
+
 test('tokens personalise text, fall back politely and flag unknown tokens', () => {
   const event = { id: 'e', name: 'Annual Day', date: '2026-12-12', venue: 'Mumbai' };
   const values = tokenValuesFor({ firstName: 'Priya', lastName: 'Sharma', email: 'p@x.example', company: 'Acme' }, event, 'Team Acme');

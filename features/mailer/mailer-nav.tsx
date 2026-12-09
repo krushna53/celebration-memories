@@ -15,6 +15,8 @@ export type MailerView =
   | { name: "automations" }
   | { name: "brand" }
   | { name: "holidays" }
+  | { name: "social" }
+  | { name: "instagram" }
   | { name: "campaign"; id: string }
   | { name: "editor"; id?: string; kind?: CampaignKind };
 

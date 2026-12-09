@@ -20,8 +20,15 @@ import { safeAuthNext } from "@/lib/auth-redirect";
  * visitor actually used — so prefer the forwarded host, and never hand a
  * deploy permalink back to a real visitor (fall back to SITE_URL).
  */
-function publicOrigin(_request: Request, url: URL): string {
-  if (process.env.NODE_ENV === "development" && ["localhost", "127.0.0.1"].includes(url.hostname)) return url.origin;
+function publicOrigin(request: Request, url: URL): string {
+  if (process.env.NODE_ENV === "development") {
+    // Dev only: stay on the address the browser used — localhost, or an https
+    // tunnel (cloudflared/ngrok) in front of it — so sign-in doesn't jump to
+    // the live site. Production always uses SITE_URL.
+    const host = request.headers.get("x-forwarded-host") ?? url.host;
+    const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(/:$/, "");
+    return `${proto}://${host}`;
+  }
   return SITE_URL;
 }
 

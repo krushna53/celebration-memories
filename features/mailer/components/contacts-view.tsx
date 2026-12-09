@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Download, FileDown, Pencil, Plus, Trash2, Upload } from "lucide-react";
 
 import { CONTACT_ROLES, type ContactRole, type MailerContact, type MailerContactInput } from "@/types/mailer";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
@@ -18,7 +18,7 @@ import {
   SearchInput,
   secondaryButton,
 } from "@/features/mailer/components/ui";
-import { SAMPLE_CONTACTS_CSV } from "@/lib/mailer/csv-import";
+import { exportContactsCsv, SAMPLE_CONTACTS_CSV } from "@/lib/mailer/csv-import";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -77,14 +77,19 @@ export function ContactsView() {
     setError(result.ok ? null : result.error);
   }
 
-  function downloadSample() {
-    const url = URL.createObjectURL(new Blob([SAMPLE_CONTACTS_CSV], { type: "text/csv" }));
+  function downloadCsv(text: string, filename: string) {
+    // BOM so Excel opens names in any script (Hindi, etc.) correctly; the import strips it.
+    const url = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "contacts-sample.csv";
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
   }
+
+  const downloadSample = () => downloadCsv(SAMPLE_CONTACTS_CSV, "contacts-sample.csv");
+  // Exports what the filters show (all contacts when no filter is set).
+  const exportShown = () => downloadCsv(exportContactsCsv(shown), `contacts-${new Date().toISOString().slice(0, 10)}.csv`);
 
   return (
     <Card className="bg-navy-950/[0.015]">
@@ -98,6 +103,15 @@ export function ContactsView() {
           </button>
           <button type="button" onClick={() => setImporting(true)} className={secondaryButton}>
             <Upload size={15} /> Import CSV
+          </button>
+          <button
+            type="button"
+            onClick={exportShown}
+            disabled={shown.length === 0}
+            title={shown.length === data.contacts.length ? "Download all contacts" : `Download the ${shown.length} contacts matching the filters`}
+            className={secondaryButton}
+          >
+            <FileDown size={15} /> Export CSV{shown.length !== data.contacts.length ? ` (${shown.length})` : ""}
           </button>
           <button type="button" onClick={() => setEditing("new")} className={primaryButton}>
             <Plus size={15} /> Add contact
