@@ -64,6 +64,8 @@ function withRefCookie(response: NextResponse, refCode: string | null): NextResp
  *    header is read.
  */
 export async function middleware(request: NextRequest) {
+  // The ChatGPT app's MCP endpoint (app/mcp/route.ts) is called server-to-server: no cookies to set.
+  if (request.nextUrl.pathname === "/mcp") return NextResponse.next();
   // Overwrite rather than trust a caller's header. Used only as a safe local
   // post-login destination, never as an authorization credential.
   request.headers.set("x-event-request-path", request.nextUrl.pathname + request.nextUrl.search);
