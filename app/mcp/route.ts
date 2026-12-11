@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 
+import { bearerChallenge, verifyAccessToken } from "@/features/chatgpt-app/auth";
+import { RESOURCE_METADATA_URL } from "@/features/chatgpt-app/config";
 import { createRateLimiter } from "@/features/chatgpt-app/observability";
 import { createWeddingMcpServer } from "@/features/chatgpt-app/server";
 import type { DemoWedding } from "@/features/chatgpt-app/templates";
 import { SITE_URL } from "@/lib/constants";
+import { chatgptVerifyDeps, getWeddingAccountSummary } from "@/services/chatgpt-app-auth";
 import { listDemoEvents } from "@/services/demo-events";
 
 /**
@@ -14,6 +18,11 @@ import { listDemoEvents } from "@/services/demo-events";
  * plain JSON (no SSE stream, no session id), which suits Netlify's
  * short-lived functions. GET/DELETE (stream resume, session end) aren't
  * offered, as the spec allows for a stateless server.
+ *
+ * Auth: no Authorization header = anonymous (public tools work; private
+ * tools answer with a "connect your account" challenge). A Bearer token
+ * that fails verification gets HTTP 401 + WWW-Authenticate, per the MCP
+ * authorization spec. A valid one is handed to tools as authInfo.
  */
 
 export const runtime = "nodejs";
@@ -60,11 +69,37 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const requestId = randomUUID();
-  const server = createWeddingMcpServer({ siteUrl: SITE_URL, requestId, demoWeddings });
+  let authInfo: AuthInfo | undefined;
+  const authorization = request.headers.get("authorization");
+  if (authorization) {
+    const token = /^Bearer (\S+)$/i.exec(authorization)?.[1] ?? "";
+    let result;
+    try {
+      result = await verifyAccessToken(token, chatgptVerifyDeps());
+    } catch {
+      return json(503, "Sign-in could not be checked right now. Please try again.", { "retry-after": "5" });
+    }
+    if (!result.ok) {
+      console.info(JSON.stringify({ type: "mcp_auth", requestId, outcome: "rejected", reason: result.reason }));
+      return json(401, "Your EveryMoment connection has expired or isn't valid. Please reconnect.", {
+        "www-authenticate": bearerChallenge(RESOURCE_METADATA_URL, "invalid_token", "Reconnect your EveryMoment account"),
+      });
+    }
+    const { userId, email, clientId } = result.caller;
+    authInfo = { token, clientId, scopes: [], extra: { userId, email } };
+  }
+
+  const server = createWeddingMcpServer({
+    siteUrl: SITE_URL,
+    requestId,
+    demoWeddings,
+    resourceMetadataUrl: RESOURCE_METADATA_URL,
+    accountSummary: getWeddingAccountSummary,
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   try {
-    const response = await transport.handleRequest(request, { parsedBody: body });
+    const response = await transport.handleRequest(request, { parsedBody: body, authInfo });
     response.headers.set("x-request-id", requestId);
     return response;
   } finally {

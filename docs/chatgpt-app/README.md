@@ -7,8 +7,8 @@ This is an MCP server for ChatGPT that lets couples explore EveryMoment wedding 
 | Milestone | State |
 |---|---|
 | M0 Audit | Done (2026-12-11) |
-| M1 Read-only MCP prototype | Built and tested locally. Not deployed yet |
-| M2 OAuth | Not started. Needs owner approval: Supabase OAuth server and a test database |
+| M1 Read-only MCP prototype | Live (9f9a1d3, 2026-12-11) |
+| M2 Account linking (OAuth) | Code built and tested locally; needs deploy + Supabase dashboard switches (below) |
 
 ## How it's built
 
@@ -54,3 +54,48 @@ curl -s -X POST http://localhost:3000/mcp -H 'content-type: application/json' -H
 ```
 
 To use MCP Inspector, set `MCP_ALLOWED_ORIGINS=http://localhost:6274`, run `npx @modelcontextprotocol/inspector`, and connect with Streamable HTTP to `http://localhost:3000/mcp`.
+
+## Account linking (M2)
+
+ChatGPT links a user's EveryMoment account with OAuth 2.1. **Supabase Auth's OAuth 2.1 server is the authorization server** (beta, no extra cost). EveryMoment hosts only the consent screen and the protected resource.
+
+```
+ChatGPT ──GET /.well-known/oauth-protected-resource/mcp──▶ everymoment.in   (authorization_servers = Supabase /auth/v1)
+ChatGPT ──discovery, /oauth/authorize, PKCE──▶ Supabase Auth ──▶ everymoment.in/oauth/consent?authorization_id=…
+                                                      user signs in, Allow ──▶ back to ChatGPT with a code
+ChatGPT ──POST /mcp, Authorization: Bearer <Supabase access token>──▶ everymoment.in
+```
+
+**How a token is checked** (`features/chatgpt-app/auth.ts`, on every request that carries one):
+
+1. Cheap claim checks run first:
+   - `iss` must be this project's `/auth/v1`.
+   - The token must not be expired.
+   - `role` must be `authenticated` and the user must not be anonymous.
+   - A `client_id` must be present. This is what refuses ordinary website session tokens.
+2. Then Supabase Auth itself verifies the token with `auth.getUser(token)`. That covers the signature, expiry, deleted or banned users, and disconnected apps. The verified user id must equal `sub`.
+3. Finally the OAuth client must be trusted: it is listed in `MCP_OAUTH_CLIENT_IDS`, or every one of its registered redirect URIs is on `MCP_OAUTH_REDIRECT_ORIGINS` (default `https://chatgpt.com`). This means another app the user may have connected can't use /mcp. The consent page also refuses to Allow an untrusted app.
+
+A bad token gets HTTP 401 with `WWW-Authenticate: Bearer resource_metadata=…, error="invalid_token"`. A private tool called with no token returns `AUTH_REQUIRED` with `_meta["mcp/www_authenticate"]`, which makes ChatGPT show its connect step. Identity always comes from the verified token. No tool accepts a user id.
+
+**Why we don't verify signatures locally (no key rotation).** The project still signs tokens with its legacy HS256 secret. All 17 Edge Functions have `verify_jwt` on, and AI Image/AI Video call them with the user's session token. Rotating to an asymmetric key would need those functions changed first. Asking Supabase Auth also makes a disconnect take effect immediately. The cost is one Auth round trip per authenticated call.
+
+**Scopes.** Supabase has no custom scopes, so a connection is all-or-nothing (`email`). Read/write separation is enforced per tool on the server, and publishing will require an explicit confirmation.
+
+**User pages:**
+- `/oauth/consent`: sign in (Google or an email link), then Allow / Don't allow.
+- `/account/connected-apps`: list connected apps and disconnect them (`auth.oauth.listGrants` / `revokeGrant`).
+
+**Tool:** `get_my_everymoment_account` (OAuth, read-only). It returns the connected email and counts of the wedding and other events the account owns or is a member of. It never returns ids or guest data.
+
+### Supabase dashboard setup (owner, one time)
+
+1. **Authentication → URL Configuration:** Site URL must be `https://everymoment.in`.
+2. **Authentication → OAuth Server:**
+   - Enable it.
+   - Set Authorization Path to `/oauth/consent`.
+   - Turn on **Allow dynamic registration**. ChatGPT registers itself, and /mcp plus the consent page only trust clients whose redirect URIs are on chatgpt.com.
+3. Check that `https://<ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` returns JSON.
+4. In ChatGPT (developer mode), add an app with MCP URL `https://everymoment.in/mcp` and OAuth authentication. Ask it "which EveryMoment account is connected?"
+
+**Rollback:** disable the OAuth Server toggle. Existing ChatGPT connections then stop working, and the website is unaffected.

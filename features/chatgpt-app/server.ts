@@ -1,8 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { toolError, toolResult } from "@/features/chatgpt-app/errors";
+import { authRequired, toolError, toolResult } from "@/features/chatgpt-app/errors";
 import { withToolLogging } from "@/features/chatgpt-app/observability";
+import { OAUTH_SCOPES } from "@/features/chatgpt-app/config";
 import { weddingCreationRequirements } from "@/features/chatgpt-app/requirements";
 import { findPublicWeddingTemplate, listPublicWeddingTemplates, type DemoWedding } from "@/features/chatgpt-app/templates";
 
@@ -20,15 +21,31 @@ export interface WeddingMcpDeps {
   requestId: string;
   /** Published sample weddings used for template previews (may be empty). */
   demoWeddings: () => Promise<DemoWedding[]>;
+  /** RFC 9728 metadata URL, quoted in the "connect your account" challenge. */
+  resourceMetadataUrl: string;
+  /** Counts of the signed-in account's events (services/chatgpt-app-auth.ts). */
+  accountSummary: (userId: string) => Promise<{ weddingCount: number; otherEventCount: number }>;
+}
+
+/** The caller, as set by the /mcp route after it verified the Bearer token. */
+interface CallerInfo {
+  userId: string;
+  email: string | null;
+}
+
+function callerFrom(extra: { authInfo?: { extra?: Record<string, unknown> } }): CallerInfo | null {
+  const info = extra.authInfo?.extra;
+  return info && typeof info.userId === "string" ? { userId: info.userId, email: typeof info.email === "string" ? info.email : null } : null;
 }
 
 const INSTRUCTIONS = `EveryMoment Wedding helps couples plan a wedding webpage on EveryMoment (everymoment.in).
-Right now this app can show the public wedding designs and explain what details a wedding page needs.
+Right now this app can show the public wedding designs, explain what details a wedding page needs, and (once the user connects their EveryMoment account) confirm which account is connected.
 Creating, editing, previewing and publishing a page are not available in ChatGPT yet: send the user to the websiteUrl returned by get_wedding_creation_requirements.
 Never say a page was created or published unless a tool result confirms it.`;
 
 const READ_ONLY_PUBLIC = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true } as const;
 const NO_AUTH = { securitySchemes: [{ type: "noauth" }] };
+const OAUTH = { securitySchemes: [{ type: "oauth2", scopes: OAUTH_SCOPES }] };
 
 const PAGE_SIZE_MAX = 20;
 const STYLES = ["romantic", "formal"] as const;
@@ -112,6 +129,27 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
     withToolLogging("get_wedding_creation_requirements", deps.requestId, async () => {
       const requirements = weddingCreationRequirements(deps.siteUrl);
       return toolResult(requirements, "Required: groom's name, bride's name, and the wedding date and start time. Everything else is optional.");
+    }),
+  );
+
+  server.registerTool(
+    "get_my_everymoment_account",
+    {
+      title: "Check my EveryMoment account",
+      description:
+        "Shows which EveryMoment account is connected and how many wedding pages it manages. Requires connecting an EveryMoment account.",
+      inputSchema: z.object({}).strict(),
+      outputSchema: z.object({ email: z.string().nullable(), weddingCount: z.number(), otherEventCount: z.number(), manageUrl: z.string() }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true },
+      _meta: OAUTH,
+    },
+    withToolLogging("get_my_everymoment_account", deps.requestId, async (_args, extra) => {
+      const caller = callerFrom(extra);
+      if (!caller) return authRequired(deps.resourceMetadataUrl);
+      const summary = await deps.accountSummary(caller.userId);
+      const data = { email: caller.email, ...summary, manageUrl: `${deps.siteUrl}/admin` };
+      const weddings = summary.weddingCount === 1 ? "1 wedding page" : `${summary.weddingCount} wedding pages`;
+      return toolResult(data, `Connected as ${caller.email ?? "your EveryMoment account"}, which manages ${weddings}.`);
     }),
   );
 
