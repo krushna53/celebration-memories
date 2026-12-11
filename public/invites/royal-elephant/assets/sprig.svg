@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200"><defs><linearGradient id="g-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d98f"/><stop offset=".55" stop-color="#d7a646"/><stop offset="1" stop-color="#a8761f"/></linearGradient>
+    <linearGradient id="g-ivory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf3e6"/><stop offset="1" stop-color="#e2cfb3"/></linearGradient>
+    <radialGradient id="g-lotus" cx=".5" cy=".85" r=".9"><stop offset="0" stop-color="#fbd3d6"/><stop offset=".6" stop-color="#ec8f9e"/><stop offset="1" stop-color="#c85a72"/></radialGradient></defs><path d="M58 196 C 50 160, 66 130, 56 100 S 70 50, 62 20" fill="none" stroke="#3f6b3d" stroke-width="3" stroke-linecap="round"/>
+      <path d="M57 110 C 40 100, 32 90, 26 76" fill="none" stroke="#3f6b3d" stroke-width="2.4"/>
+      <path d="M62 64 C 78 56, 88 48, 94 36" fill="none" stroke="#3f6b3d" stroke-width="2.4"/>
+      <g fill="#4f8a4a" stroke="#2f5a2d" stroke-width=".8">
+        <path d="M58 160 C 36 158, 24 146, 22 132 C 38 134, 52 144, 58 160Z"/>
+        <path d="M58 142 C 78 138, 90 126, 92 112 C 76 116, 62 126, 58 142Z"/>
+        <path d="M56 92 C 38 92, 28 104, 24 116 C 40 114, 52 106, 56 92Z"/>
+        <path d="M62 48 C 46 44, 38 34, 36 22 C 50 26, 60 34, 62 48Z"/>
+        <path d="M60 78 C 76 80, 88 72, 94 62 C 80 60, 66 66, 60 78Z"/>
+      </g>
+      <g transform="translate(20 72)">
+        <path d="M6 4 C -2 -6, 0 -14, 6 -20 C 12 -14, 14 -6, 6 4Z" fill="url(#g-lotus)"/>
+        <path d="M6 4 C -6 2, -10 -6, -10 -12 C -2 -10, 4 -4, 6 4Z" fill="url(#g-lotus)"/>
+        <path d="M6 4 C 18 2, 22 -6, 22 -12 C 14 -10, 8 -4, 6 4Z" fill="url(#g-lotus)"/>
+      </g>
+      <g transform="translate(38 128) scale(1.2)">
+        <path d="M6 4 C -2 -6, 0 -14, 6 -20 C 12 -14, 14 -6, 6 4Z" fill="url(#g-lotus)"/>
+        <path d="M6 4 C -6 2, -10 -6, -10 -12 C -2 -10, 4 -4, 6 4Z" fill="url(#g-lotus)"/>
+        <path d="M6 4 C 18 2, 22 -6, 22 -12 C 14 -10, 8 -4, 6 4Z" fill="url(#g-lotus)"/>
+      </g>
+      <path d="M62 28 C 54 20, 56 10, 62 4 C 68 10, 70 20, 62 28Z" fill="url(#g-lotus)"/>
+      <path d="M94 38 C 88 32, 90 24, 96 20 C 100 26, 100 34, 94 38Z" fill="url(#g-lotus)"/></svg>
