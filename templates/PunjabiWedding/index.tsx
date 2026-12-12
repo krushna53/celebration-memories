@@ -35,6 +35,7 @@ async function WeddingRsvp({ event, title }: { event: EventRecord; title: string
 export default function PunjabiWedding({ event, displayData, galleryPhotos }: BirthdayTemplateProps) {
   const design = event?.designConfig ?? {};
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
+  const showCaricature = demo && design.coupleCaricature !== "none";
   const caricature = design.coupleCaricature === "without-turban"
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
     : "/punjabi-wedding/couple-caricature.webp";
@@ -76,8 +77,8 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
         <div className={demo ? `${styles.site} ${styles.floralDemo}` : styles.site}>
           {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} />}
           {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
-          <header className={demo ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
-            {demo && <Image src={caricature} fill priority sizes="100vw"
+          <header className={showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
+            {showCaricature && <Image src={caricature} fill priority sizes="100vw"
               alt="Hand-drawn caricature of the fictional Punjabi wedding couple" className={styles.portrait} />}
             <div className={styles.invite}>
               {demo && <p className={styles.kicker}>EveryMoment wedding demo</p>}

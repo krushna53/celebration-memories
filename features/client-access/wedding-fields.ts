@@ -50,3 +50,13 @@ export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean)
 export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean) {
   return isWeddingOpeningStyle(value, curtainAvailable) ? value : curtainAvailable ? "curtain" : "none";
 }
+
+export const weddingCaricatureOptions = [
+  ["with-turban", "Caricature with turban"],
+  ["without-turban", "Caricature without turban"],
+  ["none", "No caricature"],
+] as const;
+
+export function isWeddingCaricature(value: unknown): value is (typeof weddingCaricatureOptions)[number][0] {
+  return weddingCaricatureOptions.some(([option]) => value === option);
+}

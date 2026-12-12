@@ -5,7 +5,7 @@ import { startTransition, useActionState, useState } from "react";
 import { utcIsoToZonedInputValue } from "@/lib/timezone";
 import { saveClientEvent } from "./editor-actions";
 import { ceremonyFields, eventFields, type ClientEditableEvent } from "./editor-fields";
-import { ceremonies, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 const inputClass = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 const fieldsetClass = "grid min-w-0 gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 sm:p-6";
@@ -71,11 +71,10 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
             </label>
             {curtainAvailable && (
               <label className="grid gap-1 text-sm font-medium">
-                Groom’s caricature
+                Couple artwork
                 <select name="coupleCaricature" className={inputClass}
-                  defaultValue={design.coupleCaricature === "without-turban" ? "without-turban" : "with-turban"}>
-                  <option value="with-turban">With turban</option>
-                  <option value="without-turban">Without turban</option>
+                  defaultValue={isWeddingCaricature(design.coupleCaricature) ? design.coupleCaricature : "with-turban"}>
+                  {weddingCaricatureOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
             )}

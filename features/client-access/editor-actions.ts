@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
 import { requireClientEvent } from "./server";
 import { ceremonyFields, eventFields } from "./editor-fields";
-import { ceremonies, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingCaricature, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 export interface EditorResult {
   message?: string;
@@ -64,8 +64,8 @@ export async function saveClientEvent(eventId: string, state: EditorResult, form
     }
     const caricature = form.get("coupleCaricature");
     if (caricature !== null) {
-      if (event.slug !== PUNJABI_DEMO_SLUG || (caricature !== "with-turban" && caricature !== "without-turban")) {
-        return fail("Choose a valid groom’s caricature.");
+      if (event.slug !== PUNJABI_DEMO_SLUG || !isWeddingCaricature(caricature)) {
+        return fail("Choose a valid couple artwork option.");
       }
       wedding.coupleCaricature = caricature;
     }
