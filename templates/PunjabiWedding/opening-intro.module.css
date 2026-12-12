@@ -1,0 +1,85 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  background: #362522;
+  color: #fff0dc;
+}
+
+.dialog::backdrop { background: #362522; }
+:global(html):has(.dialog[open]) { overflow: hidden; }
+
+.film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.intro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+  background: radial-gradient(ellipse, #281713a8, transparent 85%);
+}
+
+.intro[hidden] { display: none; }
+
+.intro h2 {
+  font: 400 clamp(2.6rem, 8vw, 6rem)/1.05 Georgia, serif;
+  text-shadow: 0 .12rem 1.2rem #271814;
+}
+
+.kicker {
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+}
+
+.open, .skip {
+  cursor: pointer;
+  border-radius: 2rem;
+  border: 1px solid #e1bd90;
+  padding: .68rem 1.2rem;
+  font-size: .85rem;
+}
+
+.open { background: #f5e2c6; color: #422b23; }
+.open:hover { background: #fff1dd; }
+.skip {
+  position: absolute;
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  right: max(1.2rem, env(safe-area-inset-right));
+  background: #30201ceb;
+  color: #fff0dc;
+}
+
+@media (max-aspect-ratio: 3/4) {
+  .film { object-fit: contain; }
+  .dialog {
+    background: radial-gradient(ellipse at center, #66433b, #2d1b19 72%);
+  }
+}
+
+button.pageMusic, button.introMusic {
+  background: #edd7bc;
+  color: #52362c;
+  border: 1px solid #a47853;
+}
+
+button.pageMusic { bottom: max(1.2rem, env(safe-area-inset-bottom)); }
+button.introMusic { bottom: max(1.2rem, env(safe-area-inset-bottom)); left: max(1.2rem, env(safe-area-inset-left)); }

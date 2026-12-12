@@ -15,6 +15,7 @@ import { getEventWhatsAppSettings } from "@/services/whatsapp";
 import { getRsvpConfig } from "@/services/rsvp-config";
 import { TemplateThemeWrapper } from "@/templates/shared/template-theme-wrapper";
 import type { EventRecord } from "@/types/event";
+import { OpeningIntro } from "./opening-intro";
 import { WeddingCountdown } from "./countdown";
 import { punjabiWeddingTheme } from "./theme";
 import styles from "./wedding.module.css";
@@ -62,14 +63,15 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
 
   return (
     <TemplateThemeWrapper theme={punjabiWeddingTheme} overrides={event?.themeOverrides}>
-      <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal">
+      <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo}>
         <div className={styles.site}>
+          {demo && <OpeningIntro />}
           {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           <header className={styles.hero}>
             <div className={styles.invite}>
               {demo && <p className={styles.kicker}>EveryMoment wedding demo</p>}
               {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
-              <h1>{title}</h1>
+              <h1 id="punjabi-wedding-title" tabIndex={-1}>{title}</h1>
               {date && <time dateTime={event?.startAt}>{date}</time>}
               {design.hashtag && <p className={styles.hashtag}>{design.hashtag}</p>}
               {(schedule.length > 0 || publicRsvp) && (
@@ -141,7 +143,7 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
               <MemoryWallSection eventId={event.id} eventSlug={event.slug} publicMemoriesEnabled={event.publicMemoriesEnabled} category={event.category} />
             </>
           )}
-          {design.closing && <footer className={styles.closing}><p className={styles.prose}>{design.closing}</p><h2>{title}</h2></footer>}
+          {design.closing && <section className={styles.closing}><p className={styles.prose}>{design.closing}</p><h2>{title}</h2></section>}
         </div>
       </SiteShell>
     </TemplateThemeWrapper>

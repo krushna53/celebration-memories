@@ -28,6 +28,8 @@ interface SiteShellProps {
   transparentUntilScroll?: boolean;
   /** Passed straight through to Footer — see its doc comment for "full" vs "minimal". Defaults to "full". */
   footerVariant?: "full" | "minimal";
+  /** Suppress the platform footer for a standalone invitation. */
+  hideFooter?: boolean;
   /** Hides the floating support chat bubble — off for the public "share a memory" page, which is a focused single task (upload a photo/video/audio) for guests who may not be comfortable with phones; a floating chat bubble is one more thing to misread as part of the upload flow. Defaults to false (shown), which is every other public page. */
   hideChatWidget?: boolean;
   /** Passed straight through to Navbar — see its doc comment. Defaults to "/". */
@@ -48,6 +50,7 @@ export function SiteShell({
   showLogin,
   transparentUntilScroll,
   footerVariant,
+  hideFooter,
   hideChatWidget,
   homeHref,
 }: SiteShellProps) {
@@ -64,7 +67,7 @@ export function SiteShell({
       </PlatformChrome>
       <main>{children}</main>
       <PlatformChrome>
-        <Footer designerCredit={designerCredit} variant={footerVariant} />
+        {hideFooter ? null : <Footer designerCredit={designerCredit} variant={footerVariant} />}
         {hideChatWidget ? null : <SupportChatWidget />}
       </PlatformChrome>
     </>
