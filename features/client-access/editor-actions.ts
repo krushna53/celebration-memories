@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
 import { requireClientEvent } from "./server";
 import { ceremonyFields, eventFields } from "./editor-fields";
-import { ceremonies, PUNJABI_TEMPLATE, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 export interface EditorResult {
   message?: string;
@@ -52,6 +52,16 @@ export async function saveClientEvent(eventId: string, state: EditorResult, form
   let wedding: Record<string, string> | null = null;
   if (event.templateSlug === PUNJABI_TEMPLATE) {
     wedding = {};
+    const openingStyle = form.get("openingStyle");
+    if (openingStyle !== null) {
+      if (!isWeddingOpeningStyle(openingStyle, event.slug === PUNJABI_DEMO_SLUG)) {
+        return fail("Choose a valid invitation opening.");
+      }
+      const sealMonogram = String(form.get("sealMonogram") ?? "").trim();
+      if (sealMonogram.length > sealMonogramLimit) return fail("Shorten the seal monogram.");
+      wedding.openingStyle = openingStyle;
+      wedding.sealMonogram = sealMonogram;
+    }
     for (const { key, label } of weddingTextFields) {
       const value = String(form.get(key) ?? "").trim();
       if (value.length > 3000) return fail(`Shorten the ${label.toLowerCase()} field.`);

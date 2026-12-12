@@ -117,3 +117,73 @@
     padding-top: 13.5rem;
   }
 }
+
+.portraitHero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(35rem, 65vw, 53rem);
+  padding-top: clamp(20rem, 36vw, 34rem);
+}
+
+.portrait {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 34%;
+}
+
+.portraitHero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: linear-gradient(to bottom, transparent 50%, #351f173d 100%);
+}
+
+.site:not(:has(dialog[open])) .portrait {
+  animation: portrait-reveal 5s ease-out both;
+}
+
+@keyframes portrait-reveal {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+.floralDemo :is(.welcome, .countdown, .schedule, .details, .rsvp, .guestTools, .closing) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.floralDemo :is(.welcome, .countdown, .schedule, .details, .rsvp, .guestTools, .closing)::before {
+  position: absolute;
+  z-index: -1;
+  top: -.6rem;
+  right: -2.8rem;
+  width: clamp(8rem, 25vw, 22rem);
+  aspect-ratio: 2 / 1;
+  content: "";
+  background: url("/punjabi-wedding/fresh-flowers.webp") center / contain no-repeat;
+  pointer-events: none;
+  opacity: .65;
+}
+
+.floralDemo :is(.welcome, .details, .closing)::before {
+  right: auto;
+  left: -2.8rem;
+  transform: scaleX(-1);
+}
+
+.floralDemo :is(.countdown, .rsvp, .guestTools)::before { opacity: .43; }
+
+@media (max-width: 36rem) {
+  .portraitHero { background-size: cover; }
+  .floralDemo :is(.welcome, .countdown, .schedule, .details, .rsvp, .guestTools, .closing)::before {
+    top: -.8rem;
+    opacity: .38;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site:not(:has(dialog[open])) .portrait { animation: none; }
+}

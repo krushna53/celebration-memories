@@ -5,7 +5,8 @@ import { useAutoScroll } from "@/features/sacred-garden/components/garden/useAut
 import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro() {
+export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelope"; title: string; seal: string }) {
+  const envelope = mode === "envelope";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const musicRef = useRef<HTMLAudioElement>(null);
@@ -58,13 +59,21 @@ export function OpeningIntro() {
 
   function openInvitation() {
     playMusic();
-    const video = videoRef.current;
-    if (!video || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       dismiss();
       return;
     }
     setPlaying(true);
     skipRef.current?.focus();
+    if (envelope) {
+      timeoutRef.current = window.setTimeout(finishOpening, 1650);
+      return;
+    }
+    const video = videoRef.current;
+    if (!video) {
+      finishOpening();
+      return;
+    }
     timeoutRef.current = window.setTimeout(finishOpening, 9000);
     void video.play().catch(finishOpening);
   }
@@ -78,14 +87,32 @@ export function OpeningIntro() {
         event.preventDefault();
         dismiss();
       }}>
-        <video ref={videoRef} className={styles.film} muted playsInline preload="none"
-          poster="/punjabi-wedding/opening-poster.webp" src="/punjabi-wedding/opening.mp4"
-          aria-hidden="true" onEnded={finishOpening} onError={() => { if (playing) finishOpening(); }} />
-        <div className={styles.intro} hidden={playing}>
-          <p className={styles.kicker}>Together with their families</p>
-          <h2 id="punjabi-intro-title">Simran &amp; Arjun</h2>
-          <button className={styles.open} type="button" onClick={openInvitation}>Open invitation</button>
-        </div>
+        {envelope ? (
+          <div className={styles.envelopeStage}>
+            <h2 id="punjabi-intro-title" className={styles.envelopeTitle}>{title}</h2>
+            <div className={styles.envelope} data-opening={playing}>
+              <div className={styles.letter} aria-hidden="true">{title}</div>
+              <div className={styles.envelopePocket} aria-hidden="true" />
+              <div className={styles.envelopeFlap} aria-hidden="true" />
+              <button className={styles.waxSeal} type="button" aria-label="Open wax-sealed invitation"
+                onClick={openInvitation} disabled={playing}>
+                {seal || "❋"}
+              </button>
+            </div>
+            <p className={styles.envelopePrompt} aria-hidden="true">Tap the seal to open</p>
+          </div>
+        ) : (
+          <>
+            <video ref={videoRef} className={styles.film} muted playsInline preload="none"
+              poster="/punjabi-wedding/opening-poster.webp" src="/punjabi-wedding/opening.mp4"
+              aria-hidden="true" onEnded={finishOpening} onError={() => { if (playing) finishOpening(); }} />
+            <div className={styles.intro} hidden={playing}>
+              <p className={styles.kicker}>Together with their families</p>
+              <h2 id="punjabi-intro-title">{title}</h2>
+              <button className={styles.open} type="button" onClick={openInvitation}>Open invitation</button>
+            </div>
+          </>
+        )}
         {playing && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.introMusic} />}
         <button ref={skipRef} type="button" className={styles.skip} onClick={dismiss}>Skip intro</button>
       </dialog>

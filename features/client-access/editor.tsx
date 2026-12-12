@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { utcIsoToZonedInputValue } from "@/lib/timezone";
 import { saveClientEvent } from "./editor-actions";
 import { ceremonyFields, eventFields, type ClientEditableEvent } from "./editor-fields";
-import { ceremonies, PUNJABI_TEMPLATE, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 const inputClass = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 const fieldsetClass = "grid min-w-0 gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 sm:p-6";
@@ -27,10 +27,11 @@ function Toggle({ name, label, value }: { name: string; label: string; value: bo
   return <label className="flex items-center gap-2 text-sm"><input name={name} type="checkbox" defaultChecked={value} /> {label}</label>;
 }
 
-export function ClientEventEditor({ event }: { event: ClientEditableEvent }) {
+export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEditableEvent; curtainAvailable: boolean }) {
   const [state, dispatch, pending] = useActionState(saveClientEvent.bind(null, event.id), { version: event.updatedAt });
   const wedding = event.templateSlug === PUNJABI_TEMPLATE;
   const design = event.designConfig ?? {};
+  const [openingStyle, setOpeningStyle] = useState(() => resolveWeddingOpeningStyle(design.openingStyle, curtainAvailable));
   const preview = `/client-dashboard/events/${event.id}/preview`;
 
   return (
@@ -54,6 +55,20 @@ export function ClientEventEditor({ event }: { event: ClientEditableEvent }) {
         <>
           <fieldset className={fieldsetClass} disabled={pending}>
             <legend className="px-1 text-xl font-semibold">Wedding invitation</legend>
+            <label className="grid gap-1 text-sm font-medium">
+              Invitation opening
+              <select name="openingStyle" className={inputClass} value={openingStyle}
+                onChange={(event) => setOpeningStyle(resolveWeddingOpeningStyle(event.target.value, curtainAvailable))}>
+                <option value="none">Go straight to the invitation</option>
+                <option value="envelope">Wax-sealed envelope</option>
+                {curtainAvailable && <option value="curtain">Silk curtain and envelope film</option>}
+              </select>
+            </label>
+            <label className={openingStyle === "envelope" ? "grid gap-1 text-sm font-medium" : "hidden"}>
+              Seal initials or monogram
+              <input name="sealMonogram" className={inputClass} defaultValue={design.sealMonogram ?? ""}
+                maxLength={sealMonogramLimit} placeholder="Use couple’s initials" />
+            </label>
             {weddingTextFields.map((field) => <TextField key={field.key} name={field.key} label={field.label}
               multiline={"multiline" in field} value={design[field.key]} />)}
           </fieldset>

@@ -38,3 +38,15 @@ export const weddingOptions = [
   ["display", "Big-screen display link"],
   ["whatsapp", "WhatsApp sharing"],
 ] as const;
+
+
+export const weddingOpeningFields = ["openingStyle", "sealMonogram"] as const;
+export const sealMonogramLimit = 12;
+
+export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): value is "none" | "envelope" | "curtain" {
+  return value === "none" || value === "envelope" || (curtainAvailable && value === "curtain");
+}
+
+export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean) {
+  return isWeddingOpeningStyle(value, curtainAvailable) ? value : curtainAvailable ? "curtain" : "none";
+}

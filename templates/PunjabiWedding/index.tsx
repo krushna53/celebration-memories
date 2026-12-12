@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Camera, MapPin, Monitor, Share2 } from "lucide-react";
 
@@ -6,7 +7,7 @@ import { PageViewBeacon } from "@/features/analytics/page-view-beacon";
 import { GallerySectionServer } from "@/features/gallery/gallery-section-server";
 import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
 import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
-import { ceremonies, PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
+import { ceremonies, PUNJABI_DEMO_SLUG, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import { SITE_URL } from "@/lib/constants";
 import { computeRsvpPrice } from "@/lib/rsvp-pricing";
 import type { BirthdayTemplateProps } from "@/lib/templates";
@@ -34,6 +35,11 @@ async function WeddingRsvp({ event, title }: { event: EventRecord; title: string
 export default function PunjabiWedding({ event, displayData, galleryPhotos }: BirthdayTemplateProps) {
   const design = event?.designConfig ?? {};
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
+  const opening = resolveWeddingOpeningStyle(design.openingStyle, demo);
+  const seal = design.sealMonogram?.trim() || [design.bride, design.groom]
+    .map((name) => name?.trim().match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase())
+    .filter(Boolean)
+    .join(" & ");
   const title = [design.bride, design.groom].filter(Boolean).join(" & ") || event?.honoreeName || displayData.honoreeName;
   const path = event ? `/events/${encodeURIComponent(event.slug)}` : null;
   const heroIntro = design.heroIntro || (event?.hostedBy ? `${event.hostedBy} invite you to celebrate` : "");
@@ -64,10 +70,12 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
   return (
     <TemplateThemeWrapper theme={punjabiWeddingTheme} overrides={event?.themeOverrides}>
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo}>
-        <div className={styles.site}>
-          {demo && <OpeningIntro />}
+        <div className={demo ? `${styles.site} ${styles.floralDemo}` : styles.site}>
+          {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} />}
           {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
-          <header className={styles.hero}>
+          <header className={demo ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
+            {demo && <Image src="/punjabi-wedding/couple-portrait.webp" fill priority sizes="100vw"
+              alt="Illustrative portrait of the fictional Punjabi wedding couple" className={styles.portrait} />}
             <div className={styles.invite}>
               {demo && <p className={styles.kicker}>EveryMoment wedding demo</p>}
               {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
