@@ -69,6 +69,16 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
               <input name="sealMonogram" className={inputClass} defaultValue={design.sealMonogram ?? ""}
                 maxLength={sealMonogramLimit} placeholder="Use couple’s initials" />
             </label>
+            {curtainAvailable && (
+              <label className="grid gap-1 text-sm font-medium">
+                Groom’s caricature
+                <select name="coupleCaricature" className={inputClass}
+                  defaultValue={design.coupleCaricature === "without-turban" ? "without-turban" : "with-turban"}>
+                  <option value="with-turban">With turban</option>
+                  <option value="without-turban">Without turban</option>
+                </select>
+              </label>
+            )}
             {weddingTextFields.map((field) => <TextField key={field.key} name={field.key} label={field.label}
               multiline={"multiline" in field} value={design[field.key]} />)}
           </fieldset>

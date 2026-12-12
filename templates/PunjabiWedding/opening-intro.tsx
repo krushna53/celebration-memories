@@ -16,6 +16,7 @@ export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelop
   const [playing, setPlaying] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
+  const [booting, setBooting] = useState(true);
   const [autoScroll, setAutoScroll] = useState(false);
   useAutoScroll(autoScroll, scrollRoot, () => setAutoScroll(false));
 
@@ -26,6 +27,7 @@ export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelop
       dialog.showModal();
       setIntroOpen(true);
     }
+    setBooting(false);
     return () => {
       dialog?.close();
       if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
@@ -80,6 +82,12 @@ export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelop
 
   return (
     <>
+      {booting && (
+        <>
+          <div aria-hidden="true" className={styles.initialCover} data-curtain={!envelope} />
+          <noscript><style>{`.${styles.initialCover}{display:none}`}</style></noscript>
+        </>
+      )}
       <audio ref={musicRef} loop preload="none" src="/punjabi-wedding/wedding-music.mp3"
         onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
       {!introOpen && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.pageMusic} />}

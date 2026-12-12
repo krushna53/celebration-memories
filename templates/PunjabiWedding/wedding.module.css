@@ -141,7 +141,7 @@
   background: linear-gradient(to bottom, transparent 50%, #351f173d 100%);
 }
 
-.site:not(:has(dialog[open])) .portrait {
+.site:not(:has(dialog[open], [data-curtain])) .portrait {
   animation: portrait-reveal 5s ease-out both;
 }
 
@@ -186,5 +186,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site:not(:has(dialog[open])) .portrait { animation: none; }
+  .site:not(:has(dialog[open], [data-curtain])) .portrait { animation: none; }
 }

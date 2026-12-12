@@ -183,3 +183,21 @@ button.introMusic { bottom: max(1.2rem, env(safe-area-inset-bottom)); left: max(
   .envelopeStage { gap: .8rem; }
   .envelope { width: min(60vh, 100%); }
 }
+
+
+.initialCover {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  background: #362522;
+}
+
+.initialCover[data-curtain="true"] {
+  background: #362522 url("/punjabi-wedding/opening-poster.webp") center / cover no-repeat;
+}
+
+:global(html):has(:target) .initialCover { display: none; }
+
+@media (max-aspect-ratio: 3/4) {
+  .initialCover[data-curtain="true"] { background-size: contain; }
+}

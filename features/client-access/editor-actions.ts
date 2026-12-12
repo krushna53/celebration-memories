@@ -62,6 +62,13 @@ export async function saveClientEvent(eventId: string, state: EditorResult, form
       wedding.openingStyle = openingStyle;
       wedding.sealMonogram = sealMonogram;
     }
+    const caricature = form.get("coupleCaricature");
+    if (caricature !== null) {
+      if (event.slug !== PUNJABI_DEMO_SLUG || (caricature !== "with-turban" && caricature !== "without-turban")) {
+        return fail("Choose a valid groom’s caricature.");
+      }
+      wedding.coupleCaricature = caricature;
+    }
     for (const { key, label } of weddingTextFields) {
       const value = String(form.get(key) ?? "").trim();
       if (value.length > 3000) return fail(`Shorten the ${label.toLowerCase()} field.`);
