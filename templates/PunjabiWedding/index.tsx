@@ -84,7 +84,7 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
           </header>
           {demo && <p className={styles.demo}>Sample invitation. All names, dates, venues and ceremony details are demonstration content.</p>}
           {(event?.wishMessage || design.brideParents || design.groomParents) && (
-            <section className={styles.welcome}>
+            <section id="welcome" className={styles.welcome}>
               <p className={styles.kicker}>With the blessings of our families</p>
               <h2>{design.welcomeTitle || "Welcome to our wedding"}</h2>
               {event?.wishMessage && <p className={styles.prose}>{event.wishMessage}</p>}
@@ -143,7 +143,7 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
               <MemoryWallSection eventId={event.id} eventSlug={event.slug} publicMemoriesEnabled={event.publicMemoriesEnabled} category={event.category} />
             </>
           )}
-          {design.closing && <section className={styles.closing}><p className={styles.prose}>{design.closing}</p><h2>{title}</h2></section>}
+          {design.closing && <section id="closing" className={styles.closing}><p className={styles.prose}>{design.closing}</p><h2>{title}</h2></section>}
         </div>
       </SiteShell>
     </TemplateThemeWrapper>

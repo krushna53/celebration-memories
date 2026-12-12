@@ -7,7 +7,7 @@ export function WeddingCountdown({ date, title }: { date: string; title: string 
   const time = useCountdown(date);
   if (time?.isPast) return null;
   return (
-    <section className={styles.countdown} aria-label={title}>
+    <section id="countdown" className={styles.countdown} aria-label={title}>
       <h2>{title}</h2>
       <dl>
         {(["days", "hours", "minutes", "seconds"] as const).map((unit) => (
