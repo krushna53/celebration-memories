@@ -1,0 +1,149 @@
+import Link from "next/link";
+import { Camera, MapPin, Monitor, Share2 } from "lucide-react";
+
+import { SiteShell } from "@/components/layout/site-shell";
+import { PageViewBeacon } from "@/features/analytics/page-view-beacon";
+import { GallerySectionServer } from "@/features/gallery/gallery-section-server";
+import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
+import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
+import { ceremonies, PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
+import { SITE_URL } from "@/lib/constants";
+import { computeRsvpPrice } from "@/lib/rsvp-pricing";
+import type { BirthdayTemplateProps } from "@/lib/templates";
+import { formatEventDate } from "@/lib/timezone";
+import { getEventWhatsAppSettings } from "@/services/whatsapp";
+import { getRsvpConfig } from "@/services/rsvp-config";
+import { TemplateThemeWrapper } from "@/templates/shared/template-theme-wrapper";
+import type { EventRecord } from "@/types/event";
+import { WeddingCountdown } from "./countdown";
+import { punjabiWeddingTheme } from "./theme";
+import styles from "./wedding.module.css";
+
+async function WeddingRsvp({ event, title }: { event: EventRecord; title: string }) {
+  const [rsvpConfig, whatsapp] = await Promise.all([getRsvpConfig(event.id), getEventWhatsAppSettings(event.id)]);
+  return (
+    <section className={styles.rsvp} id="rsvp">
+      <h2>{title}</h2>
+      <PublicRsvpForm eventSlug={event.slug} eventId={event.id} honoreeName={event.honoreeName}
+        rsvpPrice={computeRsvpPrice(event)} rsvpConfig={rsvpConfig} whatsappOptIn={whatsapp.enabled} />
+    </section>
+  );
+}
+
+export default function PunjabiWedding({ event, displayData, galleryPhotos }: BirthdayTemplateProps) {
+  const design = event?.designConfig ?? {};
+  const demo = event?.slug === PUNJABI_DEMO_SLUG;
+  const title = [design.bride, design.groom].filter(Boolean).join(" & ") || event?.honoreeName || displayData.honoreeName;
+  const path = event ? `/events/${encodeURIComponent(event.slug)}` : null;
+  const heroIntro = design.heroIntro || (event?.hostedBy ? `${event.hostedBy} invite you to celebrate` : "");
+  const date = event && !event.datePollOpen ? formatEventDate(event.startAt, event.timezone) : null;
+  const publicRsvp = event?.publicRsvpEnabled && event.pageStatus === "published";
+  const showGallery = design.gallery !== "false";
+  const share = path && design.whatsapp !== "false"
+    ? `https://wa.me/?text=${encodeURIComponent(`${design.shareMessage || `You’re invited to ${event?.eventTitle || title}.`} ${new URL(path, SITE_URL).href}`)}`
+    : null;
+  const schedule = ceremonies.flatMap(([key, label]) => {
+    if (design[`${key}Visible`] === "false") return [];
+    const time = design[`${key}Time`];
+    const venue = design[`${key}Venue`];
+    const details = design[`${key}Details`];
+    const name = design[`${key}Title`];
+    return time || venue || details || name ? [{ key, name: name || label, time, venue, details }] : [];
+  });
+  const directions = event?.mapsUrl && /^https?:\/\//i.test(event.mapsUrl) ? event.mapsUrl : null;
+  const showVenue = event?.venueName || event?.venueAddress || directions;
+  const showGuestTools = path && (event?.publicMemoriesEnabled || showGallery || design.display !== "false" || share);
+  const navLinks = [
+    ...(schedule.length ? [{ label: "Schedule", href: "#ceremonies" }] : []),
+    ...(showVenue || event?.dressCode || design.gift || event?.additionalNotes ? [{ label: "Guest details", href: "#guest-details" }] : []),
+    ...(publicRsvp ? [{ label: "RSVP", href: "#rsvp" }] : []),
+    ...(showGuestTools ? [{ label: "Memories", href: "#share-celebration" }] : []),
+  ];
+
+  return (
+    <TemplateThemeWrapper theme={punjabiWeddingTheme} overrides={event?.themeOverrides}>
+      <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal">
+        <div className={styles.site}>
+          {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
+          <header className={styles.hero}>
+            <div className={styles.invite}>
+              {demo && <p className={styles.kicker}>EveryMoment wedding demo</p>}
+              {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
+              <h1>{title}</h1>
+              {date && <time dateTime={event?.startAt}>{date}</time>}
+              {design.hashtag && <p className={styles.hashtag}>{design.hashtag}</p>}
+              {(schedule.length > 0 || publicRsvp) && (
+                <nav aria-label="Wedding invitation" className={styles.nav}>
+                  {schedule.length > 0 && <a href="#ceremonies">Wedding schedule</a>}
+                  {publicRsvp && <a href="#rsvp">RSVP</a>}
+                </nav>
+              )}
+            </div>
+          </header>
+          {demo && <p className={styles.demo}>Sample invitation. All names, dates, venues and ceremony details are demonstration content.</p>}
+          {(event?.wishMessage || design.brideParents || design.groomParents) && (
+            <section className={styles.welcome}>
+              <p className={styles.kicker}>With the blessings of our families</p>
+              <h2>{design.welcomeTitle || "Welcome to our wedding"}</h2>
+              {event?.wishMessage && <p className={styles.prose}>{event.wishMessage}</p>}
+              <div className={styles.families}>
+                {design.brideParents && <div><h3>{design.bride || "Bride"}</h3><p>Daughter of {design.brideParents}</p></div>}
+                {design.groomParents && <div><h3>{design.groom || "Groom"}</h3><p>Son of {design.groomParents}</p></div>}
+              </div>
+            </section>
+          )}
+          {event && date && design.countdown !== "false" && <WeddingCountdown date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} />}
+          {schedule.length > 0 && (
+            <section className={styles.schedule} id="ceremonies">
+              <p className={styles.kicker}>The wedding weekend</p>
+              <h2>{design.scheduleTitle || "Ceremonies & celebrations"}</h2>
+              <ol className={styles.ceremonies}>
+                {schedule.map(({ key, name, time, venue, details }) => (
+                  <li key={key}>
+                    {time && <p className={styles.ceremonyTime}>{time}</p>}
+                    <h3>{name}</h3>
+                    {venue && <p className={styles.venue}><MapPin size={15} aria-hidden="true" /> {venue}</p>}
+                    {details && <p className={styles.prose}>{details}</p>}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {(showVenue || event?.dressCode || design.gift || event?.additionalNotes) && (
+            <section className={styles.details} id="guest-details">
+              <h2>For our guests</h2>
+              <div className={styles.detailGrid}>
+                {showVenue && <div><h3>Venue & directions</h3><p>{event?.venueName}</p>
+                  <p className={styles.prose}>{event?.venueAddress}</p>
+                  {directions && <a href={directions} target="_blank" rel="noreferrer">Open Google Maps</a>}
+                </div>}
+                {event?.dressCode && <div><h3>Dress code</h3><p className={styles.prose}>{event.dressCode}</p></div>}
+                {design.gift && <div><h3>Gift preferences</h3><p className={styles.prose}>{design.gift}</p></div>}
+                {event?.additionalNotes && <div><h3>Good to know</h3><p className={styles.prose}>{event.additionalNotes}</p></div>}
+              </div>
+            </section>
+          )}
+          {event && publicRsvp && <WeddingRsvp event={event} title={design.rsvpTitle || "Will you join us?"} />}
+          {path && event && showGuestTools && (
+            <section className={styles.guestTools} id="share-celebration">
+              <h2>{design.memoriesTitle || "Share the celebration"}</h2>
+              <div className={styles.links}>
+                {event.publicMemoriesEnabled && <Link href={`${path}/memories`}><Camera size={18} /> {design.uploadLabel || "Share photos & videos"}</Link>}
+                {showGallery && <Link href={`${path}/gallery`}>{design.galleryLabel || "Memories gallery"}</Link>}
+                {design.display !== "false" && <Link href={`${path}/display`}><Monitor size={18} /> {design.displayLabel || "Big-screen display"}</Link>}
+                {share && <a href={share} target="_blank" rel="noreferrer"><Share2 size={18} /> Share on WhatsApp</a>}
+              </div>
+            </section>
+          )}
+          {event && showGallery && (
+            <>
+              <GallerySectionServer eventId={event.id} eventSlug={event.slug} photos={galleryPhotos} chapterTitles={event.galleryChapterTitles} />
+              <MemoryWallSection eventId={event.id} eventSlug={event.slug} publicMemoriesEnabled={event.publicMemoriesEnabled} category={event.category} />
+            </>
+          )}
+          {design.closing && <footer className={styles.closing}><p className={styles.prose}>{design.closing}</p><h2>{title}</h2></footer>}
+        </div>
+      </SiteShell>
+    </TemplateThemeWrapper>
+  );
+}

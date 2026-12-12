@@ -125,7 +125,11 @@ export function EventList({ events, membersByEvent }: EventListProps) {
                 })}
               </td>
               <td className="px-4 py-3 text-right">
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Link href={`/admin/events/${event.id}/client-access`}
+                    className="inline-flex items-center gap-1 rounded-full border border-navy-950/15 px-3 py-1.5 text-xs font-medium">
+                    <UserPlus size={13} /> Invite Client to Edit
+                  </Link>
                   <form action={viewAsClientAction.bind(null, event.id)}>
                     <button
                       type="submit"
