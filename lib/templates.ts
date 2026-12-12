@@ -72,6 +72,7 @@ const COMPONENTS: Record<string, ComponentType<BirthdayTemplateProps>> = {
   "card-match": dynamic(() => import("@/templates/CardMatch")),
   "festive-lights": dynamic(() => import("@/templates/FestiveLights")),
   "bestseller": dynamic(() => import("@/templates/Bestseller")),
+  "punjabi-wedding": dynamic(() => import("@/templates/PunjabiWedding")),
   "sacred-garden": dynamic(() => import("@/templates/SacredGarden")),
 };
 

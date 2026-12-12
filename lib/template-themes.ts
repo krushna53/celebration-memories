@@ -18,6 +18,7 @@ import { milestoneElegantTheme } from "@/templates/MilestoneElegant/theme";
 import { minimalWhiteTheme } from "@/templates/MinimalWhite/theme";
 import { momentumTheme } from "@/templates/Momentum/theme";
 import { neonPartyTheme } from "@/templates/NeonParty/theme";
+import { punjabiWeddingTheme } from "@/templates/PunjabiWedding/theme";
 import { retroDiscoTheme } from "@/templates/RetroDisco/theme";
 import { royalGoldTheme } from "@/templates/RoyalGold/theme";
 import { vintageKeepsakeTheme } from "@/templates/VintageKeepsake/theme";
@@ -31,6 +32,7 @@ import { whiteCoatReunionTheme } from "@/templates/WhiteCoatReunion/theme";
  * rendering components; keep the two in step when adding a template.
  */
 export const TEMPLATE_THEMES: Record<string, TemplateTheme> = {
+  "punjabi-wedding": punjabiWeddingTheme,
   "royal-gold": royalGoldTheme,
   "floral-pastel": floralPastelTheme,
   "minimal-white": minimalWhiteTheme,
