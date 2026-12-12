@@ -129,7 +129,8 @@
 .portrait {
   z-index: -2;
   object-fit: cover;
-  object-position: center 34%;
+  object-position: center top;
+  transform-origin: center top;
 }
 
 .portraitHero::before {

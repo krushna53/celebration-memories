@@ -74,8 +74,8 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
           {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} />}
           {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           <header className={demo ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
-            {demo && <Image src="/punjabi-wedding/couple-portrait.webp" fill priority sizes="100vw"
-              alt="Illustrative portrait of the fictional Punjabi wedding couple" className={styles.portrait} />}
+            {demo && <Image src="/punjabi-wedding/couple-caricature.webp" fill priority sizes="100vw"
+              alt="Hand-drawn caricature of the fictional Punjabi wedding couple" className={styles.portrait} />}
             <div className={styles.invite}>
               {demo && <p className={styles.kicker}>EveryMoment wedding demo</p>}
               {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
