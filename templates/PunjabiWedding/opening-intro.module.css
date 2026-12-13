@@ -68,13 +68,6 @@
   color: #fff0dc;
 }
 
-@media (max-aspect-ratio: 3/4) {
-  .film { object-fit: contain; }
-  .dialog {
-    background: radial-gradient(ellipse at center, #66433b, #2d1b19 72%);
-  }
-}
-
 button.pageMusic, button.introMusic {
   background: #edd7bc;
   color: #52362c;
@@ -197,7 +190,3 @@ button.introMusic { bottom: max(1.2rem, env(safe-area-inset-bottom)); left: max(
 }
 
 :global(html):has(:target) .initialCover { display: none; }
-
-@media (max-aspect-ratio: 3/4) {
-  .initialCover[data-curtain="true"] { background-size: contain; }
-}
