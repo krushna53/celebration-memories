@@ -66,8 +66,24 @@ export const weddingOptions = [
 export const weddingOpeningFields = ["openingStyle", "sealMonogram", "coupleCaricature"] as const;
 export const sealMonogramLimit = 12;
 
-export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): value is "none" | "envelope" | "ribbon" | "curtain" {
-  return value === "none" || value === "envelope" || value === "ribbon" || (curtainAvailable && value === "curtain");
+export const weddingEnvelopeFilms = [
+  ["ivory-wax", "Ivory & burgundy wax seal"],
+  ["palace-gold", "Palace arch & gold seal"],
+  ["ivory-rose", "Ivory rose envelope"],
+  ["phulkari", "Phulkari & marigold envelope"],
+  ["burgundy", "Candlelit burgundy envelope"],
+] as const;
+
+type WeddingEnvelopeFilm = (typeof weddingEnvelopeFilms)[number][0];
+type WeddingOpeningStyle = "none" | "envelope" | "ribbon" | "curtain" | WeddingEnvelopeFilm;
+
+export function isWeddingEnvelopeFilm(value: unknown): value is WeddingEnvelopeFilm {
+  return weddingEnvelopeFilms.some(([id]) => value === id);
+}
+
+export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): value is WeddingOpeningStyle {
+  return value === "none" || value === "envelope" || value === "ribbon" ||
+    (curtainAvailable && (value === "curtain" || isWeddingEnvelopeFilm(value)));
 }
 
 export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean) {

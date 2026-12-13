@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useState, useTransition } from "react";
 import { appearanceFields, eventPreviewFields, invitationPreviewFields, scheduleFields, themes, type PreviewDraft } from "./model";
-import { sealMonogramLimit, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
+import { sealMonogramLimit, weddingEnvelopeFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
@@ -103,6 +103,9 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
               <option value="curtain">Silk curtain and envelope film</option>
               <option value="envelope">Wax-sealed envelope</option>
               <option value="ribbon">Ribbon-tied envelope</option>
+              <optgroup label="Envelope films">
+                {weddingEnvelopeFilms.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </optgroup>
               <option value="none">Go straight to the invitation</option>
             </select>
           </label>

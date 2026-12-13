@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useAutoScroll } from "@/features/sacred-garden/components/garden/useAutoScroll";
 import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
+import { isWeddingEnvelopeFilm, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" | "envelope" | "ribbon"; title: string; seal: string; musicUrl: string | null }) {
-  const envelope = mode !== "curtain";
+export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; musicUrl: string | null }) {
+  const envelope = mode === "envelope" || mode === "ribbon";
+  const film = isWeddingEnvelopeFilm(mode);
+  const filmPath = film ? `/punjabi-wedding/openings/${mode}` : "/punjabi-wedding/opening";
+  const poster = film ? `${filmPath}.webp` : "/punjabi-wedding/opening-poster.webp";
+  const coverStyle = film ? { "--envelope-poster": `url("${poster}")` } as CSSProperties : undefined;
   const ribbon = mode === "ribbon";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -98,14 +103,14 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
     <>
       {booting && (
         <>
-          <div aria-hidden="true" className={styles.initialCover} data-curtain={!envelope} />
+          <div aria-hidden="true" className={styles.initialCover} data-curtain={mode === "curtain"} data-envelope-film={film} style={coverStyle} />
           <noscript><style>{`.${styles.initialCover}{display:none}`}</style></noscript>
         </>
       )}
       {musicUrl && <audio ref={musicRef} loop preload="none" src={musicUrl}
         onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />}
       {musicUrl && !introOpen && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.pageMusic} />}
-      <dialog ref={dialogRef} className={styles.dialog} data-revealing={revealing} data-film={!envelope} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
+      <dialog ref={dialogRef} className={styles.dialog} data-revealing={revealing} data-film={mode === "curtain"} data-envelope-film={film} style={coverStyle} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
         event.preventDefault();
         dismiss();
       }}>
@@ -127,14 +132,14 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
         ) : (
           <>
             <video ref={videoRef} className={styles.film} data-playing={playing} muted playsInline preload="auto"
-              poster="/punjabi-wedding/opening-poster.webp" src="/punjabi-wedding/opening.mp4"
+              poster={poster} src={`${filmPath}.mp4`}
               aria-hidden="true" onPlaying={() => setPlaying(true)} onEnded={finishOpening}
               onError={() => { if (openingRef.current) finishOpening(); }} />
-            <div className={styles.intro} hidden={playing}>
-              <p className={styles.kicker}>Together with their families</p>
-              <h2 id="punjabi-intro-title">{title}</h2>
+            <div className={styles.intro} data-envelope-film={film} hidden={playing}>
+              {!film && <p className={styles.kicker}>Together with their families</p>}
+              <h2 id="punjabi-intro-title" className={film ? "sr-only" : undefined}>{title}</h2>
               <button className={styles.open} type="button" onClick={openInvitation} disabled={starting}>
-                {starting ? "Opening…" : "Open invitation"}
+                {starting ? "Opening…" : film ? "Open the envelope" : "Open invitation"}
               </button>
             </div>
           </>
