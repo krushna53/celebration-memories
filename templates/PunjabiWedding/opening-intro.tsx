@@ -12,8 +12,12 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
   const musicRef = useRef<HTMLAudioElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   const scrollRoot = useRef<HTMLElement | null>(null);
+  const openingRef = useRef(false);
+  const revealingRef = useRef(false);
   const timeoutRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [revealing, setRevealing] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   const [booting, setBooting] = useState(true);
@@ -43,8 +47,14 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
   }
 
   function finishOpening() {
-    dismiss();
-    setAutoScroll(true);
+    if (!dialogRef.current?.open || revealingRef.current) return;
+    revealingRef.current = true;
+    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+    setRevealing(true);
+    timeoutRef.current = window.setTimeout(() => {
+      dismiss();
+      setAutoScroll(true);
+    }, 400);
   }
 
   function playMusic() {
@@ -60,14 +70,17 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
   }
 
   function openInvitation() {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    setStarting(true);
     playMusic();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       dismiss();
       return;
     }
-    setPlaying(true);
     skipRef.current?.focus();
     if (envelope) {
+      setPlaying(true);
       timeoutRef.current = window.setTimeout(finishOpening, 1650);
       return;
     }
@@ -91,7 +104,7 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
       {musicUrl && <audio ref={musicRef} loop preload="none" src={musicUrl}
         onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />}
       {musicUrl && !introOpen && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.pageMusic} />}
-      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
+      <dialog ref={dialogRef} className={styles.dialog} data-revealing={revealing} data-film={!envelope} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
         event.preventDefault();
         dismiss();
       }}>
@@ -111,13 +124,16 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
           </div>
         ) : (
           <>
-            <video ref={videoRef} className={styles.film} muted playsInline preload="none"
+            <video ref={videoRef} className={styles.film} data-playing={playing} muted playsInline preload="auto"
               poster="/punjabi-wedding/opening-poster.webp" src="/punjabi-wedding/opening.mp4"
-              aria-hidden="true" onEnded={finishOpening} onError={() => { if (playing) finishOpening(); }} />
+              aria-hidden="true" onPlaying={() => setPlaying(true)} onEnded={finishOpening}
+              onError={() => { if (openingRef.current) finishOpening(); }} />
             <div className={styles.intro} hidden={playing}>
               <p className={styles.kicker}>Together with their families</p>
               <h2 id="punjabi-intro-title">{title}</h2>
-              <button className={styles.open} type="button" onClick={openInvitation}>Open invitation</button>
+              <button className={styles.open} type="button" onClick={openInvitation} disabled={starting}>
+                {starting ? "Opening…" : "Open invitation"}
+              </button>
             </div>
           </>
         )}

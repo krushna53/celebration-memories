@@ -14,6 +14,13 @@
 }
 
 .dialog::backdrop { background: #362522; }
+.dialog[data-film="true"] {
+  background: #362522 url("/punjabi-wedding/opening-poster.webp") center / cover no-repeat;
+}
+
+.dialog, .dialog::backdrop { transition: opacity .36s ease-out; }
+.dialog[data-revealing="true"], .dialog[data-revealing="true"]::backdrop { opacity: 0; }
+
 :global(html):has(.dialog[open]) { overflow: hidden; }
 
 .film {
@@ -23,6 +30,8 @@
   height: 100%;
   object-fit: cover;
 }
+
+.film[data-playing="false"] { opacity: 0; }
 
 .intro {
   position: absolute;
