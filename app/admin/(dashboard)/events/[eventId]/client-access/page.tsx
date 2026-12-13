@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { AdminWeddingAudio } from "@/features/client-access/admin-wedding-audio";
+import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { ClientAccessAdminPanel } from "@/features/client-access/admin-panel";
 import { idSchema } from "@/features/client-access/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -13,7 +15,7 @@ export default async function AdminClientAccessPage({ params }: { params: Promis
 
   const db = supabaseAdmin();
   const [event, invitations, activity] = await Promise.all([
-    db.from("events").select("event_title, timezone").eq("id", eventId).eq("status", "active").maybeSingle(),
+    db.from("events").select("event_title, timezone, slug, design_config").eq("id", eventId).eq("status", "active").maybeSingle(),
     db.from("client_event_access").select("id,email,expires_at,accepted_at,revoked_at").eq("event_id", eventId).order("issued_at", { ascending: false }),
     db.from("client_event_activity").select("id,access_id,action,created_at").eq("event_id", eventId).order("created_at", { ascending: false }).limit(50),
   ]);
@@ -29,6 +31,9 @@ export default async function AdminClientAccessPage({ params }: { params: Promis
       <Link href="/admin/events" className="text-sm underline">All Events</Link>
       <h1 className="font-display text-3xl">Client Event Access</h1>
       <p>{event.data.event_title}</p>
+      {event.data.slug === PUNJABI_DEMO_SLUG && (
+        <AdminWeddingAudio eventId={eventId} initialAudio={event.data.design_config?.invitationAudio ?? ""} />
+      )}
       <ClientAccessAdminPanel eventId={eventId}
         invites={invitations.data.map((row) => ({
           id: row.id, email: row.email, expires: format.format(new Date(row.expires_at)),

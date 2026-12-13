@@ -5,7 +5,7 @@ import { useAutoScroll } from "@/features/sacred-garden/components/garden/useAut
 import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelope"; title: string; seal: string }) {
+export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" | "envelope"; title: string; seal: string; musicUrl: string | null }) {
   const envelope = mode === "envelope";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -88,9 +88,9 @@ export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelop
           <noscript><style>{`.${styles.initialCover}{display:none}`}</style></noscript>
         </>
       )}
-      <audio ref={musicRef} loop preload="none" src="/punjabi-wedding/wedding-music.mp3"
-        onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
-      {!introOpen && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.pageMusic} />}
+      {musicUrl && <audio ref={musicRef} loop preload="none" src={musicUrl}
+        onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />}
+      {musicUrl && !introOpen && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.pageMusic} />}
       <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
         event.preventDefault();
         dismiss();
@@ -121,7 +121,7 @@ export function OpeningIntro({ mode, title, seal }: { mode: "curtain" | "envelop
             </div>
           </>
         )}
-        {playing && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.introMusic} />}
+        {musicUrl && playing && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.introMusic} />}
         <button ref={skipRef} type="button" className={styles.skip} onClick={dismiss}>Skip intro</button>
       </dialog>
     </>

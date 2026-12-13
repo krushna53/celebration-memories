@@ -60,7 +60,6 @@
 }
 .nav a:hover, .links a:hover { background: #eddac7; }
 
-.demo { padding: .65rem 1rem; background: #eee0cf; text-align: center; font-size: .84rem; }
 .welcome, .schedule, .details, .rsvp, .guestTools, .closing {
   padding: clamp(2.75rem, 7vw, 6rem) 1rem;
   text-align: center;
@@ -122,23 +121,23 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: clamp(35rem, 65vw, 53rem);
-  padding-top: clamp(20rem, 36vw, 34rem);
+  display: block;
+  min-height: 0;
+  padding: 0 0 clamp(1.5rem, 5vw, 4rem);
+  background: #f5e6d4;
 }
 
 .portrait {
-  z-index: -2;
-  object-fit: cover;
-  object-position: center top;
+  display: block;
+  width: min(100%, 86rem);
+  height: auto;
+  margin: 0 auto;
   transform-origin: center top;
 }
 
-.portraitHero::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  content: "";
-  background: linear-gradient(to bottom, transparent 50%, #351f173d 100%);
+.portraitHero .invite {
+  width: min(calc(100% - 2rem), 46rem);
+  margin: 1rem auto 0;
 }
 
 .site:not(:has(dialog[open], [data-curtain])) .portrait {
@@ -146,7 +145,7 @@
 }
 
 @keyframes portrait-reveal {
-  from { transform: scale(1.06); }
+  from { transform: scale(.985); opacity: .88; }
   to { transform: scale(1); }
 }
 
@@ -178,7 +177,6 @@
 .floralDemo :is(.countdown, .rsvp, .guestTools)::before { opacity: .43; }
 
 @media (max-width: 36rem) {
-  .portraitHero { background-size: cover; }
   .floralDemo :is(.welcome, .countdown, .schedule, .details, .rsvp, .guestTools, .closing)::before {
     top: -.8rem;
     opacity: .38;
@@ -187,4 +185,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .site:not(:has(dialog[open], [data-curtain])) .portrait { animation: none; }
+}
+
+
+.venueMap {
+  display: block;
+  width: min(100%, 64rem);
+  height: clamp(16rem, 40vw, 24rem);
+  margin: 1.5rem auto 0;
+  border: 1px solid #d1b392;
+  border-radius: .4rem;
+  background: #f3e6da;
 }

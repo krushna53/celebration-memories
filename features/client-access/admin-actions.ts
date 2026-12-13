@@ -7,6 +7,7 @@ import { sendClientEventInvitation } from "@/lib/email";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { getEventById } from "@/services/events";
+import { PUNJABI_DEMO_SLUG } from "./wedding-fields";
 import { emailSchema, idSchema, tokenHash } from "./server";
 
 export interface InvitationResult {
@@ -57,4 +58,39 @@ export async function manageClientInvitation(eventId: string, _: InvitationResul
     message: sent ? "Invitation emailed. The link is valid for 24 hours."
       : "The invitation is ready. Email delivery could not be confirmed. Copy the link or share it in WhatsApp.",
   };
+}
+
+export async function saveWeddingAudio(eventId: string, _: InvitationResult, form: FormData): Promise<InvitationResult> {
+  if ((await getCurrentAdmin())?.role !== "owner" || !idSchema.safeParse(eventId).success) {
+    return { message: "You don’t have permission to edit the invitation music." };
+  }
+  const event = await getEventById(eventId);
+  if (!event || event.slug !== PUNJABI_DEMO_SLUG) return { message: "Wedding invitation unavailable." };
+  const mode = form.get("mode");
+  let audio = "";
+  if (mode === "custom") {
+    try {
+      const raw = String(form.get("audio") ?? "").trim();
+      if (raw.length > 2048) throw new Error();
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error();
+      audio = url.href;
+    } catch {
+      return { message: "Enter a direct HTTPS link to an audio file." };
+    }
+  } else if (mode === "off") {
+    audio = "off";
+  } else if (mode !== "original") {
+    return { message: "Select an invitation audio option." };
+  }
+
+  const { data, error } = await supabaseAdmin().from("events")
+    .update({ design_config: { ...event.designConfig, invitationAudio: audio } })
+    .eq("id", eventId).eq("slug", PUNJABI_DEMO_SLUG).eq("updated_at", event.updatedAt)
+    .select("id").maybeSingle();
+  if (error || !data) return { message: "The wedding settings could not be saved. Reload the event and try again." };
+  revalidatePath(`/events/${event.slug}`, "layout");
+  revalidatePath(`/client-dashboard/events/${eventId}/preview`);
+  revalidatePath(`/admin/events/${eventId}/client-access`);
+  return { message: "Invitation music saved." };
 }

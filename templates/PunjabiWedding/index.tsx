@@ -8,6 +8,8 @@ import { GallerySectionServer } from "@/features/gallery/gallery-section-server"
 import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
 import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
 import { ceremonies, PUNJABI_DEMO_SLUG, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { buildMapsEmbedUrl, buildMapsSearchUrl, resolveVenueMapLinks } from "@/lib/maps";
+import { supabaseServer } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/constants";
 import { computeRsvpPrice } from "@/lib/rsvp-pricing";
 import type { BirthdayTemplateProps } from "@/lib/templates";
@@ -32,9 +34,11 @@ async function WeddingRsvp({ event, title }: { event: EventRecord; title: string
   );
 }
 
-export default function PunjabiWedding({ event, displayData, galleryPhotos }: BirthdayTemplateProps) {
+export default async function PunjabiWedding({ event, displayData, galleryPhotos }: BirthdayTemplateProps) {
   const design = event?.designConfig ?? {};
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
+  const guestUser = demo ? (await (await supabaseServer()).auth.getUser()).data.user : null;
+  const hideHeader = demo && (!guestUser || guestUser.is_anonymous);
   const showCaricature = demo && design.coupleCaricature !== "none";
   const caricature = design.coupleCaricature === "without-turban"
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
@@ -48,8 +52,8 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
   const path = event ? `/events/${encodeURIComponent(event.slug)}` : null;
   const heroIntro = design.heroIntro || (event?.hostedBy ? `${event.hostedBy} invite you to celebrate` : "");
   const date = event && !event.datePollOpen ? formatEventDate(event.startAt, event.timezone) : null;
-  const publicRsvp = event?.publicRsvpEnabled && event.pageStatus === "published";
-  const showGallery = design.gallery !== "false";
+  const publicRsvp = !demo && event?.publicRsvpEnabled && event.pageStatus === "published";
+  const showGallery = !demo && design.gallery !== "false";
   const share = path && design.whatsapp !== "false"
     ? `https://wa.me/?text=${encodeURIComponent(`${design.shareMessage || `You’re invited to ${event?.eventTitle || title}.`} ${new URL(path, SITE_URL).href}`)}`
     : null;
@@ -61,9 +65,14 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
     const name = design[`${key}Title`];
     return time || venue || details || name ? [{ key, name: name || label, time, venue, details }] : [];
   });
-  const directions = event?.mapsUrl && /^https?:\/\//i.test(event.mapsUrl) ? event.mapsUrl : null;
+  const mapQuery = event?.venueAddress?.trim() || event?.venueName?.trim();
+  const mapLinks = resolveVenueMapLinks(event?.mapsUrl ?? null, event?.mapsEmbedUrl ?? null);
+  const directions = mapLinks.mapsUrl && /^https?:\/\//i.test(mapLinks.mapsUrl)
+    ? mapLinks.mapsUrl : mapQuery ? buildMapsSearchUrl(mapQuery) : null;
+  const mapEmbed = mapLinks.mapsEmbedUrl && /^https:\/\/(?:www\.|maps\.)?google\.com\/maps(?:[/?]|$)/i.test(mapLinks.mapsEmbedUrl)
+    ? mapLinks.mapsEmbedUrl : mapQuery ? buildMapsEmbedUrl(mapQuery) : null;
   const showVenue = event?.venueName || event?.venueAddress || directions;
-  const showGuestTools = path && (event?.publicMemoriesEnabled || showGallery || design.display !== "false" || share);
+  const showGuestTools = !demo && path && (event?.publicMemoriesEnabled || showGallery || design.display !== "false" || share);
   const navLinks = [
     ...(schedule.length ? [{ label: "Schedule", href: "#ceremonies" }] : []),
     ...(showVenue || event?.dressCode || design.gift || event?.additionalNotes ? [{ label: "Guest details", href: "#guest-details" }] : []),
@@ -73,15 +82,14 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
 
   return (
     <TemplateThemeWrapper theme={punjabiWeddingTheme} overrides={event?.themeOverrides}>
-      <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo}>
+      <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
         <div className={demo ? `${styles.site} ${styles.floralDemo}` : styles.site}>
-          {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} />}
+          {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} musicUrl={design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           <header className={showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
-            {showCaricature && <Image src={caricature} fill priority sizes="100vw"
+            {showCaricature && <Image src={caricature} width={1440} height={960} priority sizes="100vw"
               alt="Hand-drawn caricature of the fictional Punjabi wedding couple" className={styles.portrait} />}
             <div className={styles.invite}>
-              {demo && <p className={styles.kicker}>EveryMoment wedding demo</p>}
               {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
               <h1 id="punjabi-wedding-title" tabIndex={-1}>{title}</h1>
               {date && <time dateTime={event?.startAt}>{date}</time>}
@@ -94,7 +102,6 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
               )}
             </div>
           </header>
-          {demo && <p className={styles.demo}>Sample invitation. All names, dates, venues and ceremony details are demonstration content.</p>}
           {(event?.wishMessage || design.brideParents || design.groomParents) && (
             <section id="welcome" className={styles.welcome}>
               <p className={styles.kicker}>With the blessings of our families</p>
@@ -135,6 +142,10 @@ export default function PunjabiWedding({ event, displayData, galleryPhotos }: Bi
                 {design.gift && <div><h3>Gift preferences</h3><p className={styles.prose}>{design.gift}</p></div>}
                 {event?.additionalNotes && <div><h3>Good to know</h3><p className={styles.prose}>{event.additionalNotes}</p></div>}
               </div>
+              {mapEmbed && (
+                <iframe className={styles.venueMap} src={mapEmbed} title={`Google Map for ${event?.venueName || "the wedding venue"}`}
+                  loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+              )}
             </section>
           )}
           {event && publicRsvp && <WeddingRsvp event={event} title={design.rsvpTitle || "Will you join us?"} />}
