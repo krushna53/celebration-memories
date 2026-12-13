@@ -1,0 +1,214 @@
+"use client";
+
+import { useDeferredValue, useEffect, useState, useTransition } from "react";
+import { appearanceFields, eventPreviewFields, invitationPreviewFields, scheduleFields, themes, type PreviewDraft } from "./model";
+import { sealMonogramLimit, weddingCaricatureOptions } from "@/features/client-access/wedding-fields";
+
+import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
+import { placeFullAddress } from "@/lib/place-search";
+import { shareWeddingPreview } from "./actions";
+
+const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
+const button = "rounded-lg border border-stone-300 px-3 py-2 text-sm";
+type DraftFieldProps = { label: string; value: string; change: (value: string) => void; type?: string; limit?: number; multiline?: boolean; rows?: number };
+
+function DraftField({ label, value, change, type, limit = 240, multiline, rows = 3 }: DraftFieldProps) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      {label}
+      {multiline
+        ? <textarea className={control} rows={rows} value={value} maxLength={limit} onChange={(event) => change(event.target.value)} />
+        : <input className={control} value={value} type={type} maxLength={limit} onChange={(event) => change(event.target.value)} />}
+    </label>
+  );
+}
+
+export function WeddingPreviewEditor({ path, initial, original }: { path: string; initial: PreviewDraft; original: PreviewDraft }) {
+  const [draft, setDraft] = useState(initial);
+  const [artwork, setArtwork] = useState<{ url: string; name: string }>();
+  const [artworkError, setArtworkError] = useState("");
+  useEffect(() => () => {
+    if (artwork) URL.revokeObjectURL(artwork.url);
+  }, [artwork]);
+  function chooseArtwork(file: File) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+      setArtworkError("Choose a JPG, PNG, or WebP image up to 5 MB.");
+      return;
+    }
+    setArtworkError("");
+    setArtwork({ url: URL.createObjectURL(file), name: file.name });
+  }
+  const [mobile, setMobile] = useState(false);
+  const [sharing, startSharing] = useTransition();
+  const [shareResult, setShareResult] = useState<{ url?: string; error?: string; draft: PreviewDraft }>();
+  const deferred = useDeferredValue(draft);
+  function draftChanges(snapshot: PreviewDraft) {
+    const changes: Record<string, string> = {};
+    for (const [key, value] of Object.entries(snapshot.fields)) {
+      if (value !== original.fields[key]) changes[key] = value;
+    }
+    if (JSON.stringify(snapshot.schedule) !== JSON.stringify(original.schedule)) changes.schedule = JSON.stringify(snapshot.schedule);
+    return changes;
+  }
+
+  const localArtwork: Record<string, string> = artwork ? { artwork: artwork.url } : {};
+  const fullUrl = `${path}?${new URLSearchParams({ ...draftChanges(draft), ...localArtwork, view: "invitation" })}`;
+  const previewUrl = `${path}?${new URLSearchParams({ ...draftChanges(deferred), ...localArtwork, view: "inline" })}`;
+  const share = shareResult?.draft === draft ? shareResult : undefined;
+
+  function createShareLink() {
+    startSharing(async () => {
+      try {
+        const result = await shareWeddingPreview({ ...draft.fields, schedule: JSON.stringify(draft.schedule) });
+        setShareResult(result.token
+          ? { draft, url: new URL(`${path}?share=${result.token}`, window.location.origin).href }
+          : { draft, error: result.error });
+      } catch {
+        setShareResult({ draft, error: "A share link could not be created. Try again." });
+      }
+    });
+  }
+
+  function update(key: string, value: string) {
+    setDraft((current) => ({ ...current, fields: { ...current.fields, [key]: value } }));
+  }
+
+  function move(from: number, to: number) {
+    setDraft((current) => {
+      const schedule = [...current.schedule];
+      const [item] = schedule.splice(from, 1);
+      if (!item || to < 0 || to >= current.schedule.length) return current;
+      schedule.splice(to, 0, item);
+      return { ...current, schedule };
+    });
+  }
+
+  function changeCeremony(id: string, property: (typeof scheduleFields)[number][0], value: string) {
+    setDraft((current) => ({
+      ...current,
+      schedule: current.schedule.map((item) => item.key === id ? { ...item, [property]: value } : item),
+    }));
+  }
+
+  return (
+    <main className="mx-auto max-w-[100rem] px-4 py-8 text-stone-900">
+      <h1 className="font-display text-3xl">Wedding invitation preview editor</h1>
+      <p className="mt-2 text-sm text-stone-600">Try different designs and opening styles. Edits here apply to your preview.</p>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
+        <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
+          <h2 className="text-lg font-semibold">Opening and artwork</h2>
+          <label className="grid gap-1 text-sm font-medium">
+            Invitation opening
+            <select className={control} value={draft.fields.openingStyle} onChange={(event) => update("openingStyle", event.target.value)}>
+              <option value="curtain">Silk curtain and envelope film</option>
+              <option value="envelope">Wax-sealed envelope</option>
+              <option value="ribbon">Ribbon-tied envelope</option>
+              <option value="none">Go straight to the invitation</option>
+            </select>
+          </label>
+          {draft.fields.openingStyle === "envelope" && <DraftField label="Wax seal initials" value={draft.fields.sealMonogram ?? ""} limit={sealMonogramLimit}
+            change={(value) => update("sealMonogram", value)} />}
+          <label className="grid gap-1 text-sm font-medium">
+            Couple artwork
+            <select className={control} value={artwork ? "custom" : draft.fields.coupleCaricature} onChange={(event) => {
+              if (event.target.value === "custom") return;
+              setArtwork(undefined);
+              update("coupleCaricature", event.target.value);
+            }}>
+              {artwork && <option value="custom">Custom caricature</option>}
+              {weddingCaricatureOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            Upload custom caricature
+            <input className={control} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) chooseArtwork(file);
+              event.currentTarget.value = "";
+            }} />
+          </label>
+          {artworkError && <p role="alert" className="text-sm text-red-800">{artworkError}</p>}
+          {artwork && <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="break-all">{artwork.name}</span>
+            <button type="button" className={button} onClick={() => setArtwork(undefined)}>Remove custom artwork</button>
+            <p className="basis-full text-stone-600">Custom artwork is visible in this browser while the editor is open. Choose a built-in option to share a link.</p>
+          </div>}
+          <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Preview the opening</a>
+          <h2 className="text-lg font-semibold">Design</h2>
+          <label className="grid gap-1 text-sm font-medium">
+            Wedding design
+            <select value={draft.fields.weddingTheme} className={control} onChange={(event) => update("weddingTheme", event.target.value)}>
+              {themes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          {appearanceFields.map(([key, label, options]) => (
+            <label key={key} className="grid gap-1 text-sm font-medium">
+              {label}
+              <select className={control} value={draft.fields[key]} onChange={(event) => update(key, event.target.value)}>
+                {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          ))}
+          <details open className="rounded-lg border border-stone-200 p-3">
+            <summary className="cursor-pointer font-medium">Wedding information</summary>
+            <div className="mt-4 grid gap-3">
+              {invitationPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
+                change={(value) => update(key, value)} limit={key === "gift" || key === "closing" ? 2000 : 240} />)}
+              <div className="grid gap-1">
+                <p className="text-sm font-medium">Find the wedding venue</p>
+                <VenueAutocomplete inputClassName={control} onSelect={(place) => setDraft((current) => ({
+                  ...current, fields: { ...current.fields, venueName: place.name, venueAddress: placeFullAddress(place) },
+                }))} />
+              </div>
+              {eventPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
+                change={(value) => update(key, value)} limit={2000} multiline={key === "wishMessage" || key === "dressCode"} rows={key === "wishMessage" ? 7 : 3} />)}
+              <DraftField label="Wedding date and time" type="datetime-local" value={draft.fields.startAt ?? ""} change={(value) => update("startAt", value)} />
+            </div>
+          </details>
+          <details className="rounded-lg border border-stone-200 p-3">
+            <summary className="cursor-pointer font-medium">Ceremony schedule</summary>
+            {draft.schedule.map((item, index) => (
+              <fieldset key={item.key} className="mt-4 grid gap-2 rounded border border-stone-200 p-2">
+                <legend className="font-medium">{item.name || "New ceremony"}</legend>
+                {scheduleFields.map(([key, label]) => <DraftField key={key} label={label} value={item[key]} limit={2000}
+                  change={(value) => changeCeremony(item.key, key, value)} multiline={key === "details"} />)}
+                <div className="flex flex-wrap gap-1">
+                  <button className={button} type="button" aria-label={`Move ${item.name || "ceremony"} up`} disabled={!index} onClick={() => move(index, index - 1)}>Up</button>
+                  <button className={button} type="button" aria-label={`Move ${item.name || "ceremony"} down`} disabled={index === draft.schedule.length - 1} onClick={() => move(index, index + 1)}>Down</button>
+                  <button className={button} type="button" onClick={() => setDraft((current) => ({
+                    ...current, schedule: current.schedule.filter(({ key }) => key !== item.key),
+                  }))}>Remove</button>
+                </div>
+              </fieldset>
+            ))}
+            <button type="button" className={`${button} mt-3`} disabled={draft.schedule.length >= 24} onClick={() => setDraft((current) => ({
+              ...current, schedule: [...current.schedule, { key: crypto.randomUUID(), name: "", time: "", venue: "", details: "" }],
+            }))}>Add ceremony</button>
+          </details>
+          <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setDraft(original); }}>Reset to published settings</button>
+        </section>
+        <section className="min-w-0 lg:sticky lg:top-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto font-semibold">Invitation preview</h2>
+            <button className={button} type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
+            <button className={button} type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
+            <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open full preview</a>
+            <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
+              {sharing ? "Creating link…" : "Create share link"}
+            </button>
+          </div>
+          {!artwork && share?.url && <div className="mb-3 grid gap-2 text-sm">
+            <label className="grid gap-1">Read-only link · expires in 7 days
+              <input className={control} value={share.url} readOnly onFocus={(event) => event.target.select()} />
+            </label>
+            <a href={`https://wa.me/?text=${encodeURIComponent(share.url)}`} target="_blank" rel="noreferrer"
+              className="underline">Share on WhatsApp</a>
+          </div>}
+          {share?.error && <p role="alert" className="mb-3 text-sm text-red-800">{share.error}</p>}
+          <iframe className={`mx-auto block h-[75vh] w-full rounded-lg border border-stone-300 ${mobile ? "max-w-[390px]" : ""}`}
+            src={previewUrl} title="Wedding invitation preview" />
+        </section>
+      </div>
+    </main>
+  );
+}

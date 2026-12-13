@@ -61,6 +61,7 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
                 onChange={(event) => setOpeningStyle(resolveWeddingOpeningStyle(event.target.value, curtainAvailable))}>
                 <option value="none">Go straight to the invitation</option>
                 <option value="envelope">Wax-sealed envelope</option>
+                <option value="ribbon">Ribbon-tied envelope</option>
                 {curtainAvailable && <option value="curtain">Silk curtain and envelope film</option>}
               </select>
             </label>

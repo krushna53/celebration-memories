@@ -7,9 +7,10 @@ import { PageViewBeacon } from "@/features/analytics/page-view-beacon";
 import { GallerySectionServer } from "@/features/gallery/gallery-section-server";
 import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
 import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
-import { ceremonies, PUNJABI_DEMO_SLUG, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { PUNJABI_DEMO_SLUG, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import { buildMapsEmbedUrl, buildMapsSearchUrl, resolveVenueMapLinks } from "@/lib/maps";
 import { supabaseServer } from "@/lib/supabase/server";
+import { weddingSchedule } from "@/features/wedding-preview/model";
 import { SITE_URL } from "@/lib/constants";
 import { computeRsvpPrice } from "@/lib/rsvp-pricing";
 import type { BirthdayTemplateProps } from "@/lib/templates";
@@ -22,6 +23,7 @@ import { OpeningIntro } from "./opening-intro";
 import { WeddingCountdown } from "./countdown";
 import { punjabiWeddingTheme } from "./theme";
 import styles from "./wedding.module.css";
+import layouts from "./wedding-layouts.module.css";
 
 async function WeddingRsvp({ event, title }: { event: EventRecord; title: string }) {
   const [rsvpConfig, whatsapp] = await Promise.all([getRsvpConfig(event.id), getEventWhatsAppSettings(event.id)]);
@@ -39,10 +41,11 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
   const guestUser = demo && !preview ? (await (await supabaseServer()).auth.getUser()).data.user : null;
   const hideHeader = demo && (!guestUser || guestUser.is_anonymous);
-  const showCaricature = demo && design.coupleCaricature !== "none";
-  const caricature = design.coupleCaricature === "without-turban"
+  const customArtwork = preview ? design.localPreviewArtwork : undefined;
+  const showCaricature = demo && (customArtwork || design.coupleCaricature !== "none");
+  const caricature = customArtwork || (design.coupleCaricature === "without-turban"
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
-    : "/punjabi-wedding/couple-caricature.webp";
+    : "/punjabi-wedding/couple-caricature.webp");
   const opening = resolveWeddingOpeningStyle(design.openingStyle, demo);
   const seal = design.sealMonogram?.trim() || [design.bride, design.groom]
     .map((name) => name?.trim().match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase())
@@ -57,14 +60,10 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const share = path && design.whatsapp !== "false"
     ? `https://wa.me/?text=${encodeURIComponent(`${design.shareMessage || `You’re invited to ${event?.eventTitle || title}.`} ${new URL(path, SITE_URL).href}`)}`
     : null;
-  const schedule = ceremonies.flatMap(([key, label]) => {
-    if (design[`${key}Visible`] === "false") return [];
-    const time = design[`${key}Time`];
-    const venue = design[`${key}Venue`];
-    const details = design[`${key}Details`];
-    const name = design[`${key}Title`];
-    return time || venue || details || name ? [{ key, name: name || label, time, venue, details }] : [];
-  });
+  const schedule = weddingSchedule(design);
+  const layout = design.weddingTheme === "editorial" ? layouts.editorial
+    : design.weddingTheme === "phulkari" ? layouts.phulkari
+    : design.weddingTheme === "cinematic" ? layouts.cinematic : design.weddingTheme === "royal" ? layouts.royal : "";
   const mapQuery = event?.venueAddress?.trim() || event?.venueName?.trim();
   const mapLinks = resolveVenueMapLinks(event?.mapsUrl ?? null, event?.mapsEmbedUrl ?? null);
   const directions = mapLinks.mapsUrl && /^https?:\/\//i.test(mapLinks.mapsUrl)
@@ -83,12 +82,13 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   return (
     <TemplateThemeWrapper theme={punjabiWeddingTheme} overrides={event?.themeOverrides}>
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
-        <div className={demo ? `${styles.site} ${styles.floralDemo}` : styles.site}>
+        <div className={`${styles.site} ${layout} ${layouts.custom} ${demo ? styles.floralDemo : ""}`}
+          data-palette={design.weddingPalette} data-typography={design.weddingTypography} data-decoration={design.weddingDecoration}>
           {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} musicUrl={design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           <header className={showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
-            {showCaricature && <Image src={caricature} width={1440} height={960} priority sizes="100vw"
-              alt="Hand-drawn caricature of the fictional Punjabi wedding couple" className={styles.portrait} />}
+            {showCaricature && <Image src={caricature} width={1440} height={960} priority={!customArtwork} unoptimized={Boolean(customArtwork)} sizes="100vw"
+              alt={customArtwork ? "Custom couple caricature" : "Hand-drawn caricature of the fictional Punjabi wedding couple"} className={styles.portrait} />}
             <div className={styles.invite}>
               {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
               <h1 id="punjabi-wedding-title" tabIndex={-1}>{title}</h1>

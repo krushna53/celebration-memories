@@ -5,8 +5,9 @@ import { useAutoScroll } from "@/features/sacred-garden/components/garden/useAut
 import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" | "envelope"; title: string; seal: string; musicUrl: string | null }) {
-  const envelope = mode === "envelope";
+export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" | "envelope" | "ribbon"; title: string; seal: string; musicUrl: string | null }) {
+  const envelope = mode !== "curtain";
+  const ribbon = mode === "ribbon";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const musicRef = useRef<HTMLAudioElement>(null);
@@ -115,12 +116,13 @@ export function OpeningIntro({ mode, title, seal, musicUrl }: { mode: "curtain" 
               <div className={styles.letter} aria-hidden="true">{title}</div>
               <div className={styles.envelopePocket} aria-hidden="true" />
               <div className={styles.envelopeFlap} aria-hidden="true" />
-              <button className={styles.waxSeal} type="button" aria-label="Open wax-sealed invitation"
+              <button className={ribbon ? styles.ribbon : styles.waxSeal} type="button"
+                aria-label={ribbon ? "Untie the ribbon" : "Open wax-sealed invitation"}
                 onClick={openInvitation} disabled={playing}>
-                {seal || "❋"}
+                {ribbon ? <span aria-hidden="true" /> : seal || "❋"}
               </button>
             </div>
-            <p className={styles.envelopePrompt} aria-hidden="true">Tap the seal to open</p>
+            <p className={styles.envelopePrompt} aria-hidden="true">{ribbon ? "Tap the ribbon to open" : "Tap the seal to open"}</p>
           </div>
         ) : (
           <>

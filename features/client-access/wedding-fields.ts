@@ -43,8 +43,8 @@ export const weddingOptions = [
 export const weddingOpeningFields = ["openingStyle", "sealMonogram", "coupleCaricature"] as const;
 export const sealMonogramLimit = 12;
 
-export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): value is "none" | "envelope" | "curtain" {
-  return value === "none" || value === "envelope" || (curtainAvailable && value === "curtain");
+export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): value is "none" | "envelope" | "ribbon" | "curtain" {
+  return value === "none" || value === "envelope" || value === "ribbon" || (curtainAvailable && value === "curtain");
 }
 
 export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean) {
