@@ -34,10 +34,10 @@ async function WeddingRsvp({ event, title }: { event: EventRecord; title: string
   );
 }
 
-export default async function PunjabiWedding({ event, displayData, galleryPhotos }: BirthdayTemplateProps) {
+export default async function PunjabiWedding({ event, displayData, galleryPhotos, preview = false }: BirthdayTemplateProps & { preview?: boolean }) {
   const design = event?.designConfig ?? {};
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
-  const guestUser = demo ? (await (await supabaseServer()).auth.getUser()).data.user : null;
+  const guestUser = demo && !preview ? (await (await supabaseServer()).auth.getUser()).data.user : null;
   const hideHeader = demo && (!guestUser || guestUser.is_anonymous);
   const showCaricature = demo && design.coupleCaricature !== "none";
   const caricature = design.coupleCaricature === "without-turban"
@@ -85,7 +85,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
         <div className={demo ? `${styles.site} ${styles.floralDemo}` : styles.site}>
           {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} musicUrl={design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
-          {event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
+          {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           <header className={showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
             {showCaricature && <Image src={caricature} width={1440} height={960} priority sizes="100vw"
               alt="Hand-drawn caricature of the fictional Punjabi wedding couple" className={styles.portrait} />}
@@ -144,7 +144,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               </div>
               {mapEmbed && (
                 <iframe className={styles.venueMap} src={mapEmbed} title={`Google Map for ${event?.venueName || "the wedding venue"}`}
-                  loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+                  loading="lazy" referrerPolicy={preview ? "no-referrer" : "no-referrer-when-downgrade"} allowFullScreen />
               )}
             </section>
           )}
