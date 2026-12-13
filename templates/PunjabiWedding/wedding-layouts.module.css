@@ -156,6 +156,8 @@
   border-radius: 25% 25% 1rem 1rem / 2.4rem 2.4rem 1rem 1rem;
   background: radial-gradient(ellipse at center, var(--paper) 52%, var(--wash));
 }
+.royal .hero:has(.artwork) { background-image: none; }
+.royal .hero:has(.artwork) .invitation { margin-top: 1rem; }
 .phulkari .hero { background-color: #a60745; }
 .phulkari .invitation {
   border: 4px dashed #e29335;

@@ -55,8 +55,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const caricature = customArtwork || (artworkChoice === "without-turban"
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
     : selectedTheme === "phulkari" ? "/punjabi-wedding/phulkari-couple.webp"
-      : selectedTheme === "royal" && artworkChoice === "theme-default" ? "/punjabi-wedding/royal-couple-editorial.webp"
-        : "/punjabi-wedding/couple-caricature.webp");
+      : "/punjabi-wedding/couple-caricature.webp");
   const countdownArtwork = event && !event.datePollOpen && design.countdown !== "false"
     ? <WeddingCountdown date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} /> : null;
   const opening = resolveWeddingOpeningStyle(design.openingStyle, demo);

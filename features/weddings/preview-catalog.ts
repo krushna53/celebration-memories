@@ -1,4 +1,7 @@
+import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import type { WeddingThemeId } from "@/lib/wedding-themes";
+
+export const weddingDesignsHref = `/events/${PUNJABI_DEMO_SLUG}/designs`;
 
 interface WeddingPreviewDesign {
   slug: string;
@@ -9,7 +12,7 @@ interface WeddingPreviewDesign {
 }
 
 export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
-  { slug: "royal-punjabi-palace", label: "Royal Punjabi Palace", theme: "royal", opening: "curtain-gold", image: "royal-couple-editorial.webp" },
+  { slug: "royal-punjabi-palace", label: "Royal Punjabi Palace", theme: "royal", opening: "curtain-gold", image: "couple-caricature.webp" },
   { slug: "modern-luxury", label: "Modern Luxury", theme: "editorial", opening: "ivory-rose", image: "editorial-decor.webp" },
   { slug: "punjabi-phulkari", label: "Punjabi Phulkari", theme: "phulkari", opening: "curtain-phulkari", image: "phulkari-couple.webp" },
   { slug: "cinematic-wedding", label: "Cinematic Wedding", theme: "cinematic", opening: "curtain-velvet", image: "cinematic-decor.webp" },

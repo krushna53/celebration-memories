@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
+import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { SiteShell } from "@/components/layout/site-shell";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -173,6 +174,7 @@ const FEATURE_GROUPS = [
  */
 export const PLATFORM_NAV_LINKS = [
   { label: "Samples", href: "/samples" },
+  { label: "Wedding Designs", href: weddingDesignsHref },
   { label: "Pricing", href: "/pricing" },
   { label: "Corporate", href: "/corporate" },
   { label: "AI Image Tool", href: "/ai-invitation-image" },
