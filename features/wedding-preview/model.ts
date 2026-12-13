@@ -1,8 +1,8 @@
-import { z } from "zod";
-import { ceremonies, isWeddingTheme, weddingThemes, weddingSectionText, isWeddingCaricature, isWeddingOpeningStyle, resolveWeddingOpeningStyle, sealMonogramLimit } from "@/features/client-access/wedding-fields";
+import { isWeddingTheme, weddingThemes, weddingSectionText, isWeddingCaricature, isWeddingOpeningStyle, resolveWeddingOpeningStyle, sealMonogramLimit } from "@/features/client-access/wedding-fields";
 import { buildMapsSearchUrl } from "@/lib/maps";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
 import type { EventRecord } from "@/types/event";
+import { parseSchedule, weddingSchedule, type PreviewCeremony } from "@/lib/wedding-content";
 
 export const themes = weddingThemes;
 
@@ -22,32 +22,11 @@ export const invitationPreviewFields = [
   ["brideParents", "Bride’s parents"], ["groomParents", "Groom’s parents"],
   ["heroIntro", "Invitation line"], ["hashtag", "Wedding hashtag"],
   ["gift", "Gift preferences"], ["closing", "Closing message"],
+  ["accommodation", "Accommodation"], ["travel", "Travel information"], ["coupleStory", "Couple story"],
+  ["heroImage", "Hero image HTTPS URL"],
 ] as const;
 
-export const scheduleFields = [["name","Ceremony name"],["time","Date and time"],["venue","Venue"],["details","Description"]] as const;
-const text = z.string().trim().max(2000);
-const scheduleEntry = z.object({ key: z.string().max(64), name: text, time: text, venue: text, details: text });
-export const scheduleSchema = z.array(scheduleEntry).max(24).refine(
-  (entries) => new Set(entries.map(({ key }) => key)).size === entries.length,
-);
-export type PreviewCeremony = z.infer<typeof scheduleEntry>;
 export type PreviewDraft = { fields: Record<string, string>; schedule: PreviewCeremony[] };
-
-function parseSchedule(input: unknown) {
-  if (typeof input !== "string" || input.length > 16000) return undefined;
-  try {
-    const result = scheduleSchema.safeParse(JSON.parse(input));
-    return result.success ? result.data : undefined;
-  } catch { return undefined; }
-}
-
-export function weddingSchedule(design: Record<string, string>): PreviewCeremony[] {
-  return parseSchedule(design.ceremonySchedule) ?? ceremonies.flatMap(([key, label]) => {
-    if (design[`${key}Visible`] === "false") return [];
-    const [name, time, venue, details] = ["Title", "Time", "Venue", "Details"].map((part) => design[`${key}${part}`] ?? "");
-    return name || time || venue || details ? [{ key, name: name || label, time: time ?? "", venue: venue ?? "", details: details ?? "" }] : [];
-  });
-}
 
 export function readWeddingPreview(event: EventRecord, search: Record<string, string | string[] | undefined>) {
   const design = { ...event.designConfig };
@@ -58,7 +37,7 @@ export function readWeddingPreview(event: EventRecord, search: Record<string, st
     return fields[key] = typeof raw === "string" && raw.length <= limit ? raw.trim() : fallback;
   }
   for (const [key] of eventPreviewFields) preview[key] = value(key, event[key] ?? "", 2000);
-  for (const [key] of invitationPreviewFields) design[key] = value(key, design[key], key === "closing" || key === "gift" ? 2000 : 240);
+  for (const [key] of invitationPreviewFields) design[key] = value(key, design[key], ["closing", "gift", "accommodation", "travel", "coupleStory", "heroImage"].includes(key) ? 2000 : 240);
   design.openingStyle = resolveWeddingOpeningStyle(value("openingStyle", design.openingStyle), true);
   if (!isWeddingOpeningStyle(fields.openingStyle, true)) fields.openingStyle = design.openingStyle;
   const art = value("coupleCaricature", design.coupleCaricature);

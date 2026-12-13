@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
+import { readWeddingSettings } from "@/features/weddings/settings-data";
 import { requireClientEvent } from "./server";
 import { ceremonyFields, eventFields } from "./editor-fields";
-import { ceremonies, isWeddingTheme, isWeddingCaricature, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingCaricature, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions } from "./wedding-fields";
 
 export interface EditorResult {
   message?: string;
@@ -51,12 +52,9 @@ export async function saveClientEvent(eventId: string, state: EditorResult, form
 
   let wedding: Record<string, string> | null = null;
   if (event.templateSlug === PUNJABI_TEMPLATE) {
-    wedding = {};
-    const theme = form.get("weddingTheme");
-    if (theme !== null) {
-      if (theme !== "" && !isWeddingTheme(theme)) return fail("Choose a valid wedding design.");
-      wedding.weddingTheme = theme;
-    }
+    const result = readWeddingSettings(form);
+    if (result.error || !result.settings) return fail(result.error ?? "Check your wedding settings.");
+    wedding = result.settings;
     const openingStyle = form.get("openingStyle");
     if (openingStyle !== null) {
       if (!isWeddingOpeningStyle(openingStyle, event.slug === PUNJABI_DEMO_SLUG)) {
@@ -74,19 +72,21 @@ export async function saveClientEvent(eventId: string, state: EditorResult, form
       }
       wedding.coupleCaricature = caricature;
     }
-    for (const { key, label } of weddingTextFields) {
-      const value = String(form.get(key) ?? "").trim();
-      if (value.length > 3000) return fail(`Shorten the ${label.toLowerCase()} field.`);
-      wedding[key] = value;
-    }
-    for (const [key, label] of ceremonies) {
-      wedding[`${key}Visible`] = String(form.has(`${key}Visible`));
-      for (const [suffix] of ceremonyFields) {
-        const field = `${key}${suffix}`;
-        const value = String(form.get(field) ?? "").trim();
-        if (value.length > 2000) return fail(`Shorten the fields for ${label}.`);
-        wedding[field] = value;
+    if (!form.has("ceremonySchedule") && !event.designConfig?.ceremonySchedule) {
+      for (const [key, label] of ceremonies) {
+        if (!form.has(`${key}Title`)) continue;
+        wedding[`${key}Visible`] = String(form.has(`${key}Visible`));
+        for (const [suffix] of ceremonyFields) {
+          const field = `${key}${suffix}`;
+          const text = String(form.get(field) ?? "").trim();
+          if (text.length > 2000) return fail(`Shorten the fields for ${label}.`);
+          wedding[field] = text;
+        }
       }
+    }
+    if (event.slug === PUNJABI_DEMO_SLUG && form.has("ceremonySchedule")) {
+      wedding.weddingRsvp = String(form.has("weddingRsvp"));
+      wedding.weddingGallery = String(form.has("weddingGallery"));
     }
     for (const [key] of weddingOptions) wedding[key] = String(form.has(key));
   }

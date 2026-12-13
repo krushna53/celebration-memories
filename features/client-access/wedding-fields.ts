@@ -2,26 +2,9 @@ export const PUNJABI_TEMPLATE = "punjabi-wedding";
 export const PUNJABI_DEMO_SLUG = "simran-arjun-punjabi-wedding";
 export const PUNJABI_ART = "/punjabi-wedding/palace.webp";
 
-export const ceremonies = [
-  ["mehendi", "Mehendi"],
-  ["sagan", "Sagan"],
-  ["haldi", "Haldi"],
-  ["sangeet", "Sangeet Night"],
-  ["baraat", "Baraat"],
-  ["anand", "Anand Karaj"],
-  ["reception", "Reception"],
-] as const;
+export { ceremonies } from "@/lib/wedding-content";
 
-export const weddingThemes = [
-  ["royal", "Royal Punjabi Palace"],
-  ["editorial", "Modern Luxury"],
-  ["phulkari", "Punjabi Phulkari"],
-  ["cinematic", "Cinematic Wedding"],
-] as const;
-
-export function isWeddingTheme(value: unknown): value is (typeof weddingThemes)[number][0] {
-  return weddingThemes.some(([id]) => id === value);
-}
+export { isWeddingTheme, weddingThemes } from "@/lib/wedding-themes";
 
 export const weddingSectionText = [
   { key: "exploreLabel", label: "Explore button", fallback: "Explore Our Wedding Celebrations" },
@@ -34,6 +17,10 @@ export const weddingSectionText = [
   { key: "directionsLabel", label: "Map button", fallback: "Open Google Maps" },
   { key: "dressCodeTitle", label: "Dress code heading", fallback: "Dress code" },
   { key: "giftTitle", label: "Gifts heading", fallback: "Gift preferences" },
+  { key: "accommodationTitle", label: "Accommodation heading", fallback: "Accommodation" },
+  { key: "travelTitle", label: "Travel heading", fallback: "Travel information" },
+  { key: "storyTitle", label: "Story heading", fallback: "Our story" },
+  { key: "videoTitle", label: "Wedding film heading", fallback: "Wedding film" },
   { key: "notesTitle", label: "Notes heading", fallback: "Good to know" },
 ] as const;
 
@@ -50,6 +37,10 @@ export const weddingTextFields = [
   { key: "uploadLabel", label: "Photo and video sharing link" },
   { key: "galleryLabel", label: "Gallery link" },
   { key: "displayLabel", label: "Big-screen display link" },
+  { key: "accommodation", label: "Accommodation", multiline: true },
+  { key: "travel", label: "Travel information", multiline: true },
+  { key: "coupleStory", label: "Couple story", multiline: true },
+  { key: "heroImage", label: "Hero image HTTPS URL" },
   { key: "gift", label: "Gift preferences", multiline: true },
   { key: "closing", label: "Closing invitation", multiline: true },
   { key: "shareMessage", label: "WhatsApp share message", multiline: true },

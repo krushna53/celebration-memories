@@ -1,9 +1,10 @@
 "use client";
 
 import { useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
-import { appearanceFields, eventPreviewFields, invitationPreviewFields, scheduleFields, themes, type PreviewDraft } from "./model";
+import { appearanceFields, eventPreviewFields, invitationPreviewFields, themes, type PreviewDraft } from "./model";
 import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
+import { scheduleFields } from "@/lib/wedding-content";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
 import { shareWeddingPreview } from "./actions";
@@ -116,6 +117,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
     <main className="mx-auto max-w-[100rem] px-4 py-8 text-stone-900">
       <h1 className="font-display text-3xl">Wedding invitation preview editor</h1>
       <p className="mt-2 text-sm text-stone-600">Try different designs and opening styles. Edits here apply to your preview.</p>
+      <a className="mt-3 inline-block text-sm underline" href={`${path.replace(/\/edit$/, "")}/designs`}>See ten wedding design previews</a>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
@@ -181,7 +183,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             <summary className="cursor-pointer font-medium">Wedding information</summary>
             <div className="mt-4 grid gap-3">
               {invitationPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
-                change={(value) => update(key, value)} limit={key === "gift" || key === "closing" ? 2000 : 240} />)}
+                change={(value) => update(key, value)} limit={["gift", "closing", "accommodation", "travel", "coupleStory", "heroImage"].includes(key) ? 2000 : 240} multiline={["gift", "closing", "accommodation", "travel", "coupleStory"].includes(key)} />)}
               <div className="grid gap-1">
                 <p className="text-sm font-medium">Find the wedding venue</p>
                 <VenueAutocomplete inputClassName={control} onSelect={(place) => setDraft((current) => ({
@@ -206,7 +208,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             {draft.schedule.map((item, index) => (
               <fieldset key={item.key} className="mt-4 grid gap-2 rounded border border-stone-200 p-2">
                 <legend className="font-medium">{item.name || "New ceremony"}</legend>
-                {scheduleFields.map(([key, label]) => <DraftField key={key} label={label} value={item[key]} limit={2000}
+                {scheduleFields.map(([key, label]) => <DraftField key={key} label={label} value={item[key] ?? ""} limit={2000}
                   change={(value) => changeCeremony(item.key, key, value)} multiline={key === "details"} />)}
                 <div className="flex flex-wrap gap-1">
                   <button className={button} type="button" aria-label={`Move ${item.name || "ceremony"} up`} disabled={!index} onClick={() => move(index, index - 1)}>Up</button>

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { utcIsoToZonedInputValue } from "@/lib/timezone";
 import { saveClientEvent } from "./editor-actions";
-import { ceremonyFields, eventFields, type ClientEditableEvent } from "./editor-fields";
-import { ceremonies, isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingCurtainFilms, weddingEnvelopeFilms, weddingThemes, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { eventFields, type ClientEditableEvent } from "./editor-fields";
+import { WeddingScheduleEditor } from "@/features/weddings/schedule-editor";
+import { isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingCurtainFilms, weddingEnvelopeFilms, weddingThemes, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 const inputClass = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 const fieldsetClass = "grid min-w-0 gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 sm:p-6";
@@ -97,16 +98,7 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
           </fieldset>
           <fieldset className={fieldsetClass} disabled={pending}>
             <legend className="px-1 text-xl font-semibold">Ceremony schedule</legend>
-            {ceremonies.map(([key, label]) => (
-              <details key={key} className="rounded-lg border border-stone-200 bg-white p-3 sm:col-span-2">
-                <summary className="cursor-pointer font-medium">{design[`${key}Title`] || label}</summary>
-                <div className="mt-3 grid gap-3">
-                  <Toggle name={`${key}Visible`} label={`Show ${label}`} value={design[`${key}Visible`] !== "false"} />
-                  {ceremonyFields.map(([suffix, label]) => <TextField key={suffix} label={label}
-                    name={`${key}${suffix}`} value={design[`${key}${suffix}`]} multiline={suffix === "Details"} limit={2000} />)}
-                </div>
-              </details>
-            ))}
+            <WeddingScheduleEditor design={design} />
           </fieldset>
         </>
       )}
@@ -114,6 +106,10 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
         <legend className="px-1 text-xl font-semibold">Guest features</legend>
         <Toggle name="publicRsvpEnabled" label="Enable public RSVP" value={event.publicRsvpEnabled} />
         <Toggle name="publicMemoriesEnabled" label="Enable public photo and video uploads" value={event.publicMemoriesEnabled} />
+        {wedding && curtainAvailable && <>
+          <Toggle name="weddingRsvp" label="Show RSVP on the wedding page" value={design.weddingRsvp === "true"} />
+          <Toggle name="weddingGallery" label="Show the gallery on the wedding page" value={design.weddingGallery === "true"} />
+        </>}
         {wedding && weddingOptions.map(([key, label]) =>
           <Toggle key={key} name={key} label={label} value={design[key] !== "false"} />)}
       </fieldset>
