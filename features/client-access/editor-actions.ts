@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
 import { requireClientEvent } from "./server";
 import { ceremonyFields, eventFields } from "./editor-fields";
-import { ceremonies, isWeddingCaricature, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingTheme, isWeddingCaricature, isWeddingOpeningStyle, PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE, sealMonogramLimit, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 export interface EditorResult {
   message?: string;
@@ -52,6 +52,11 @@ export async function saveClientEvent(eventId: string, state: EditorResult, form
   let wedding: Record<string, string> | null = null;
   if (event.templateSlug === PUNJABI_TEMPLATE) {
     wedding = {};
+    const theme = form.get("weddingTheme");
+    if (theme !== null) {
+      if (theme !== "" && !isWeddingTheme(theme)) return fail("Choose a valid wedding design.");
+      wedding.weddingTheme = theme;
+    }
     const openingStyle = form.get("openingStyle");
     if (openingStyle !== null) {
       if (!isWeddingOpeningStyle(openingStyle, event.slug === PUNJABI_DEMO_SLUG)) {

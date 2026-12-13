@@ -12,6 +12,31 @@ export const ceremonies = [
   ["reception", "Reception"],
 ] as const;
 
+export const weddingThemes = [
+  ["royal", "Royal Punjabi Palace"],
+  ["editorial", "Modern Luxury"],
+  ["phulkari", "Punjabi Phulkari"],
+  ["cinematic", "Cinematic Wedding"],
+] as const;
+
+export function isWeddingTheme(value: unknown): value is (typeof weddingThemes)[number][0] {
+  return weddingThemes.some(([id]) => id === value);
+}
+
+export const weddingSectionText = [
+  { key: "exploreLabel", label: "Explore button", fallback: "Explore Our Wedding Celebrations" },
+  { key: "welcomeKicker", label: "Welcome introduction", fallback: "With the blessings of our families" },
+  { key: "welcomeTitle", label: "Welcome heading", fallback: "Welcome to our wedding" },
+  { key: "countdownTitle", label: "Countdown heading", fallback: "Counting down to the wedding" },
+  { key: "scheduleTitle", label: "Ceremonies heading", fallback: "Wedding Ceremonies" },
+  { key: "guestDetailsTitle", label: "Guest details heading", fallback: "For our guests" },
+  { key: "venueTitle", label: "Venue heading", fallback: "Venue & directions" },
+  { key: "directionsLabel", label: "Map button", fallback: "Open Google Maps" },
+  { key: "dressCodeTitle", label: "Dress code heading", fallback: "Dress code" },
+  { key: "giftTitle", label: "Gifts heading", fallback: "Gift preferences" },
+  { key: "notesTitle", label: "Notes heading", fallback: "Good to know" },
+] as const;
+
 export const weddingTextFields = [
   { key: "bride", label: "Bride’s name" },
   { key: "groom", label: "Groom’s name" },
@@ -19,9 +44,7 @@ export const weddingTextFields = [
   { key: "groomParents", label: "Groom’s parents" },
   { key: "hashtag", label: "Wedding hashtag" },
   { key: "heroIntro", label: "Hero invitation line" },
-  { key: "welcomeTitle", label: "Welcome heading" },
-  { key: "countdownTitle", label: "Countdown heading" },
-  { key: "scheduleTitle", label: "Ceremonies heading" },
+  ...weddingSectionText,
   { key: "rsvpTitle", label: "RSVP heading" },
   { key: "memoriesTitle", label: "Guest sharing heading" },
   { key: "uploadLabel", label: "Photo and video sharing link" },
@@ -52,6 +75,7 @@ export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boo
 }
 
 export const weddingCaricatureOptions = [
+  ["theme-default", "Design default"],
   ["with-turban", "Caricature with turban"],
   ["without-turban", "Caricature without turban"],
   ["none", "No caricature"],

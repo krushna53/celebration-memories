@@ -1,125 +1,3 @@
-.royal {
-  --color-gold-500: #98703d;
-}
-.royal :is([id="welcome"],[id="guest-details"]) h2::after {
-  display: block;
-  content: "❧";
-  color: #9a7345;
-  font-size: .65em;
-  margin: .4em auto 0;
-}
-.royal [id="ceremonies"] li {
-  border-radius: 4rem 4rem .2rem .2rem;
-  padding: 2rem 1.25rem 1.1rem;
-}
-
-.editorial {
-  --color-gold-500: #86634e;
-  background: #f8f5f0;
-}
-.editorial > header {
-  display: grid;
-  grid-template-columns: 1.05fr .95fr;
-  align-items: stretch;
-  padding: 0;
-  min-height: clamp(30rem, 55vw, 53rem);
-  background-color: #dfcbb9;
-}
-.editorial > header > img { width: 100%; height: 100%; object-fit: cover; }
-.editorial > header > div {
-  display: grid;
-  align-content: center;
-  width: 100%;
-  margin: 0;
-  padding: 2rem;
-  box-shadow: none;
-  outline: 0;
-  border: 0;
-  background: #f8f3e9;
-  text-align: left;
-}
-.editorial > header nav { justify-content: start; }
-.editorial :is([id="welcome"],[id="ceremonies"],[id="guest-details"],[id="closing"]) {
-  padding-inline: max(6vw, 1.5rem);
-  text-align: left;
-}
-.editorial :is([id="welcome"],[id="closing"]) > p { margin-left: 0; }
-.editorial [id="ceremonies"] ol { display: block; max-width: none; }
-.editorial [id="ceremonies"] li {
-  display: grid;
-  grid-template-columns: minmax(9rem, 1fr) 1fr 2fr;
-  align-items: baseline;
-  gap: .75rem;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid #ac9280;
-}
-.editorial [id="ceremonies"] li > p:last-child { grid-column: 2 / -1; }
-.editorial :is([id="countdown"],[id="closing"]) { background: #e5d9cd; }
-.editorial [id="guest-details"] iframe { border-radius: 0; }
-
-.phulkari {
-  color: #4c173c;
-  background: #fff0d0;
-}
-.phulkari > header, .phulkari :is([id="countdown"],[id="closing"]) {
-  background-color: #6f153f;
-  background-image: repeating-linear-gradient(45deg, transparent 0 12px, #ffb64188 12px 15px, transparent 15px 23px), repeating-linear-gradient(-45deg, transparent 0 12px, #fe5b9a6b 12px 15px, transparent 15px 23px);
-  background-size: 100% 16px;
-  background-repeat: repeat-x;
-  color: #fff1ca;
-}
-.phulkari > header > div { border: 5px double #ca5d28; background: #fff3d3; color: #4c173c; }
-.phulkari :is([id="welcome"],[id="guest-details"]) { background: #ffdf9b; }
-.phulkari :is([id="countdown"],[id="closing"]) h2 { color: #fff1ca; }
-.phulkari [id="ceremonies"] { background: #fff0d0; }
-.phulkari [id="ceremonies"] li {
-  padding: 1.35rem;
-  border: 3px double #c37736;
-  border-radius: 1.25rem .15rem;
-  background: #ffe095;
-}
-.phulkari [id="ceremonies"] li:nth-child(even) { background: #ffc8da; border-color: #ad3c66; }
-.phulkari :is([id="welcome"],[id="guest-details"]) h2::before { display: block; content: "◆ ◇ ◆"; font-size: .38em; color: #9c2a5d; }
-
-.cinematic {
-  color: #f9e1c6;
-  background: #1b1115;
-}
-.cinematic > header {
-  display: grid;
-  align-items: end;
-  min-height: min(90svh, 54rem);
-  padding: 12rem 1rem 3rem;
-  background-color: #2a151b;
-}
-.cinematic > header > img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center top;
-  z-index: -1;
-  filter: brightness(.68) saturate(.77);
-}
-.cinematic > header > div { background: #2a141beb; border-color: #ac8453; outline: 0; color: #f9e1c6; }
-.cinematic > header > div p, .cinematic [id="ceremonies"] li p { color: #f3c89d; }
-.cinematic :is([id="welcome"],[id="countdown"],[id="guest-details"],[id="closing"]) { background: #351a24; }
-.cinematic [id="ceremonies"] { background: #1b1115; }
-.cinematic [id="ceremonies"] ol { max-width: 42rem; grid-template-columns: 1fr; border-left: 1px solid #ba925b; padding-left: 1rem; }
-.cinematic [id="ceremonies"] li { background: #2a151c; border-color: #806646; }
-.cinematic :is([id="welcome"],[id="guest-details"]) a { color: #ffe0a9; }
-.cinematic [id="closing"] { padding-block: 6rem; }
-
-@media (max-width: 44rem) {
-  .editorial > header { grid-template-columns: 1fr; min-height: 0; }
-  .editorial > header > img { height: auto; }
-  .editorial [id="ceremonies"] li { grid-template-columns: 1fr; gap: .2rem; }
-  .editorial [id="ceremonies"] li > p:last-child { grid-column: auto; }
-  .cinematic > header { min-height: 0; padding-top: clamp(12rem, 60vw, 30rem); }
-}
-
 .custom:is([data-palette="beige"], [data-palette="marigold"]) {
   color: #38271e;
   background: var(--wedding-paper);
@@ -150,4 +28,279 @@
   background-position: center bottom;
   background-size: min(55%, 24rem) auto;
   padding-bottom: clamp(5rem, 10vw, 9rem);
+}
+
+.royal {
+  --paper: #fff3da;
+  --wash: #f8e2bb;
+  --ink: #701b21;
+  --body: #35241c;
+  --trim: #b78143;
+  --cta: #781a23;
+  --cta-text: #fff8e7;
+  --card: #fffaed;
+  --scene: url("/punjabi-wedding/royal-decor.webp");
+  --detail: url("/punjabi-wedding/royal-detail.webp");
+}
+.editorial {
+  --paper: #faf5ee;
+  --wash: #eee1d4;
+  --ink: #54351f;
+  --body: #392918;
+  --trim: #a9815d;
+  --cta: transparent;
+  --cta-text: #442a19;
+  --card: #fffaf3;
+  --scene: url("/punjabi-wedding/editorial-decor.webp");
+  --detail: url("/punjabi-wedding/editorial-detail.webp");
+}
+.phulkari {
+  --paper: #fff4d5;
+  --wash: #ffe8ba;
+  --ink: #990447;
+  --body: #431d29;
+  --trim: #d9872c;
+  --cta: #a9004b;
+  --cta-text: #fff8e8;
+  --card: #fff8e4;
+  --scene: url("/punjabi-wedding/phulkari-decor.webp");
+  --detail: url("/punjabi-wedding/phulkari-detail.webp");
+}
+.cinematic {
+  --paper: #320c12;
+  --wash: #21070a;
+  --ink: #ffda90;
+  --body: #fff0dd;
+  --trim: #bd8a46;
+  --cta: #2d0c10c9;
+  --cta-text: #ffe3ae;
+  --card: #350e13;
+  --scene: url("/punjabi-wedding/cinematic-decor.webp");
+  --detail: url("/punjabi-wedding/cinematic-detail.webp");
+}
+
+:is(.royal,.editorial,.phulkari,.cinematic) {
+  color: var(--body);
+  background: var(--paper);
+}
+:is(.royal,.editorial,.phulkari,.cinematic) :is(h1,h2,h3) {
+  color: var(--ink);
+}
+.hero {
+  display: grid;
+  position: relative;
+  text-align: center;
+  background-color: var(--paper);
+  background-image: var(--scene);
+  background-position: center top;
+  background-size: cover;
+}
+.invitation {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .6rem;
+  padding: clamp(1.7rem, 5vw, 4rem) 1.15rem;
+}
+.invitation h1 {
+  max-width: 15ch;
+  font-size: clamp(2.3rem, 6.7vw, 6.3rem);
+  letter-spacing: -.045em;
+}
+.invitation > p {
+  margin: 0;
+  max-width: 36ch;
+  color: inherit;
+}
+.invitation time { font-weight: 600; }
+.artwork {
+  position: relative;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+}
+.artwork img { width: 100%; height: auto; }
+.flourish {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+  color: var(--trim);
+}
+.flourish::before, .flourish::after {
+  content: "";
+  width: clamp(1.3rem, 4vw, 3rem);
+  height: 1px;
+  background: currentColor;
+}
+.heroLinks { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: .45rem; }
+.heroLinks a {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  border: 1px solid var(--trim);
+  border-radius: 99rem;
+  padding: .55rem clamp(.75rem, 3vw, 1.45rem);
+  color: var(--cta-text);
+  background: var(--cta);
+  font-size: .9rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.heroLinks a:hover { filter: brightness(1.15); }
+.heroLinks a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.royal .hero, .phulkari .hero { justify-items: center; background-size: 100% auto; background-repeat: no-repeat; }
+.royal .hero:not(:has(.artwork)), .phulkari .hero:not(:has(.artwork)) { padding-top: clamp(12rem, 39vw, 31rem); }
+.royal .invitation, .phulkari .invitation {
+  margin-top: clamp(-3rem, -4vw, -1rem);
+  width: min(calc(100% - 1.5rem), 54rem);
+  border: 4px double var(--trim);
+  border-radius: 25% 25% 1rem 1rem / 2.4rem 2.4rem 1rem 1rem;
+  background: radial-gradient(ellipse at center, var(--paper) 52%, var(--wash));
+}
+.phulkari .hero { background-color: #a60745; }
+.phulkari .invitation {
+  border: 4px dashed #e29335;
+  box-shadow: 0 0 0 2px #b52465, 0 0 0 5px #fbc84b;
+}
+.phulkari .invitation h1, .phulkari :is([id="welcome"],[id="ceremonies"]) h2 {
+  font-style: italic;
+}
+.editorial .hero {
+  min-height: clamp(31rem, 60vw, 53rem);
+  align-items: center;
+  background-position: center;
+}
+.editorial .invitation { justify-items: start; text-align: start; padding-inline: clamp(1.5rem, 10vw, 10rem); }
+.editorial .invitation h1 {
+  text-transform: uppercase;
+  font-weight: 400;
+  max-width: 10ch;
+  line-height: .98;
+}
+.editorial .invitation .flourish { font-size: 0; margin-block: .65rem; }
+.editorial .invitation .flourish::after { display: none; }
+.editorial .heroLinks a { border-radius: 0; letter-spacing: .08em; text-transform: uppercase; font-size: .75rem; }
+.editorial .artwork, .cinematic .artwork { max-width: 32rem; padding: 1rem; }
+.editorial .artwork img, .cinematic .artwork img { border-radius: 1rem; }
+.cinematic .hero {
+  align-items: center;
+  min-height: clamp(31rem, 68vw, 57rem);
+  padding: clamp(5rem, 13vw, 10rem) 0;
+  background-image: radial-gradient(ellipse at center, #1f04068a, transparent 80%), var(--scene);
+  background-position: center;
+}
+.cinematic .invitation {
+  max-width: 68rem;
+  margin-inline: auto;
+  text-shadow: 0 2px 12px #100406;
+}
+.cinematic .invitation h1 { font-weight: 400; }
+:is(.royal,.editorial,.phulkari,.cinematic) :is([id="welcome"],[id="guest-details"],[id="ceremonies"],[id="closing"],[id="countdown"]) {
+  background: var(--paper);
+}
+:is(.royal,.editorial,.phulkari,.cinematic) :is([id="welcome"],[id="guest-details"],[id="ceremonies"]) {
+  padding-block: clamp(2.6rem, 5vw, 5.25rem);
+}
+:is(.royal,.editorial,.phulkari,.cinematic) [id="countdown"] {
+  color: var(--body);
+  background-color: var(--wash);
+  border-color: var(--trim);
+}
+.royal [id="countdown"] {
+  width: min(calc(100% - 2rem), 53rem);
+  margin: 1rem auto 0;
+  border: 4px double var(--trim);
+  border-radius: 3rem .85rem;
+}
+.editorial [id="countdown"] h2 {
+  font-family: var(--font-sans), sans-serif;
+  text-transform: uppercase;
+  font-size: clamp(.73rem, 1.4vw, 1rem);
+  letter-spacing: .2em;
+}
+.phulkari [id="countdown"] {
+  color: #fff3d4;
+  background: #9a0844;
+  border-block: 5px dotted #ffb440;
+}
+.phulkari [id="countdown"] h2 { color: inherit; }
+.cinematic [id="countdown"] {
+  background: radial-gradient(ellipse at bottom, #601721, var(--wash));
+}
+:is(.royal,.editorial,.phulkari,.cinematic) [id="countdown"] dl {
+  margin-inline: auto;
+  max-width: 32rem;
+  display: grid;
+  gap: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:is(.royal,.editorial,.phulkari,.cinematic) [id="countdown"] dl > div + div {
+  border-inline-start: 1px solid var(--trim);
+}
+:is(.royal,.editorial,.phulkari,.cinematic) [id="countdown"] dt {
+  font-size: clamp(.57rem, 1.5vw, .75rem);
+}
+.royal [id="welcome"] { background: linear-gradient(var(--paper) 35%, #fff1d7e0), var(--scene) center bottom / cover; }
+.editorial [id="welcome"] { background: linear-gradient(#fffaf1db, #fffaf0dc), var(--scene) center / cover; }
+.phulkari [id="welcome"] { border-bottom: 5px dotted #ef8f32; }
+.cinematic [id="welcome"], .cinematic [id="closing"] {
+  background: linear-gradient(#300e14e8, #320c12e8), var(--scene) center / cover;
+}
+.cinematic [id="welcome"] > p:first-child { color: #f9d69c; }
+.cinematic :is([id="welcome"],[id="guest-details"]) :is(a,p) { color: var(--body); }
+
+.sectionTitle {
+  display: inline-block;
+  padding: .45rem clamp(.65rem, 4vw, 2.5rem);
+  border: 4px double var(--trim);
+  border-radius: 2.5rem .65rem;
+}
+.editorial .sectionTitle { border: 0; font-size: clamp(1rem, 2vw, 1.6rem); letter-spacing: .13em; text-transform: uppercase; }
+.phulkari .sectionTitle { border: 4px dotted #d16039; }
+.cinematic .sectionTitle { background: #501019; }
+:is(.royal,.editorial,.phulkari,.cinematic) li.ceremony {
+  display: grid;
+  grid-template-columns: clamp(4.5rem, 21vw, 8.5rem) minmax(0, 1fr);
+  gap: .8rem;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--trim);
+  border-radius: .95rem;
+  background: var(--card);
+  padding: .35rem;
+}
+.ceremony > div { padding: .3rem .35rem .3rem 0; }
+.ceremony h3 { margin: .2rem 0 .4rem; }
+.ceremony p { color: var(--body); }
+.ceremonyArt {
+  border-radius: .7rem;
+  background: var(--detail) center / cover, var(--wash);
+  min-height: 6rem;
+}
+.ceremony:nth-child(even) .ceremonyArt {
+  background-image: var(--scene);
+}
+.custom[data-palette="beige"], .custom[data-palette="marigold"] {
+  --paper: var(--wedding-paper);
+  --wash: var(--wedding-accent);
+  --body: #38271e;
+  --ink: #58292b;
+  --card: var(--wedding-paper);
+}
+.custom[data-typography="sans"] :is(h1,h2,h3) { font-style: normal; }
+.custom[data-decoration="simple"] :is(.hero,[id="welcome"],[id="closing"]) { background-image: none; }
+.custom[data-decoration="simple"] .flourish { display: none; }
+@media (min-width: 55rem) {
+  .royal .artwork, .phulkari .artwork { max-width: 58rem; }
+  .royal .hero, .phulkari .hero { background-size: 100% min(55vw, 41rem); }
+  .royal .invitation, .phulkari .invitation { margin-top: -4.5rem; }
+}
+@media (max-width: 35rem) {
+  .editorial .hero { background-position: 42% top; }
+  .editorial .invitation { padding-inline: 1.75rem; }
+  .cinematic .hero {
+    background-size: cover, 100% 100%;
+    min-height: 30rem;
+    padding-top: 6.5rem;
+  }
+  .cinematic .invitation { padding-inline: 2rem; }
 }

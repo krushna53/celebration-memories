@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useState, useTransition } from "react";
 import { appearanceFields, eventPreviewFields, invitationPreviewFields, scheduleFields, themes, type PreviewDraft } from "./model";
-import { sealMonogramLimit, weddingCaricatureOptions } from "@/features/client-access/wedding-fields";
+import { sealMonogramLimit, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
@@ -163,6 +163,14 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
               {eventPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
                 change={(value) => update(key, value)} limit={2000} multiline={key === "wishMessage" || key === "dressCode"} rows={key === "wishMessage" ? 7 : 3} />)}
               <DraftField label="Wedding date and time" type="datetime-local" value={draft.fields.startAt ?? ""} change={(value) => update("startAt", value)} />
+            </div>
+          </details>
+          <details className="rounded-lg border border-stone-200 p-3">
+            <summary className="cursor-pointer font-medium">Headings and button labels</summary>
+            <div className="mt-4 grid gap-3">
+              {weddingSectionText.map(({ key, label }) => (
+                <DraftField key={key} label={label} value={draft.fields[key] ?? ""} change={(value) => update(key, value)} />
+              ))}
             </div>
           </details>
           <details className="rounded-lg border border-stone-200 p-3">

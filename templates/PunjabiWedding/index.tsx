@@ -1,13 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Camera, MapPin, Monitor, Share2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Camera, MapPin, Monitor, Share2 } from "lucide-react";
 
 import { SiteShell } from "@/components/layout/site-shell";
 import { PageViewBeacon } from "@/features/analytics/page-view-beacon";
 import { GallerySectionServer } from "@/features/gallery/gallery-section-server";
 import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
 import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
-import { PUNJABI_DEMO_SLUG, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { PUNJABI_DEMO_SLUG, isWeddingTheme, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import { buildMapsEmbedUrl, buildMapsSearchUrl, resolveVenueMapLinks } from "@/lib/maps";
 import { supabaseServer } from "@/lib/supabase/server";
 import { weddingSchedule } from "@/features/wedding-preview/model";
@@ -41,11 +41,18 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
   const guestUser = demo && !preview ? (await (await supabaseServer()).auth.getUser()).data.user : null;
   const hideHeader = demo && (!guestUser || guestUser.is_anonymous);
+  const selectedTheme = isWeddingTheme(design.weddingTheme) ? design.weddingTheme : demo ? "royal" : null;
+  const layout = selectedTheme ? layouts[selectedTheme] : "";
+  const illustratedTheme = selectedTheme === "royal" || selectedTheme === "phulkari";
   const customArtwork = preview ? design.localPreviewArtwork : undefined;
-  const showCaricature = demo && (customArtwork || design.coupleCaricature !== "none");
-  const caricature = customArtwork || (design.coupleCaricature === "without-turban"
+  const artworkChoice = design.coupleCaricature || "theme-default";
+  const showCaricature = demo && (customArtwork || artworkChoice === "with-turban" || artworkChoice === "without-turban"
+    || (artworkChoice === "theme-default" && illustratedTheme));
+  const caricature = customArtwork || (artworkChoice === "without-turban"
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
-    : "/punjabi-wedding/couple-caricature.webp");
+    : selectedTheme === "phulkari" ? "/punjabi-wedding/phulkari-couple.webp" : "/punjabi-wedding/couple-caricature.webp");
+  const countdownArtwork = event && !event.datePollOpen && design.countdown !== "false"
+    ? <WeddingCountdown date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} /> : null;
   const opening = resolveWeddingOpeningStyle(design.openingStyle, demo);
   const seal = design.sealMonogram?.trim() || [design.bride, design.groom]
     .map((name) => name?.trim().match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase())
@@ -61,9 +68,6 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
     ? `https://wa.me/?text=${encodeURIComponent(`${design.shareMessage || `You’re invited to ${event?.eventTitle || title}.`} ${new URL(path, SITE_URL).href}`)}`
     : null;
   const schedule = weddingSchedule(design);
-  const layout = design.weddingTheme === "editorial" ? layouts.editorial
-    : design.weddingTheme === "phulkari" ? layouts.phulkari
-    : design.weddingTheme === "cinematic" ? layouts.cinematic : design.weddingTheme === "royal" ? layouts.royal : "";
   const mapQuery = event?.venueAddress?.trim() || event?.venueName?.trim();
   const mapLinks = resolveVenueMapLinks(event?.mapsUrl ?? null, event?.mapsEmbedUrl ?? null);
   const directions = mapLinks.mapsUrl && /^https?:\/\//i.test(mapLinks.mapsUrl)
@@ -82,29 +86,36 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   return (
     <TemplateThemeWrapper theme={punjabiWeddingTheme} overrides={event?.themeOverrides}>
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
-        <div className={`${styles.site} ${layout} ${layouts.custom} ${demo ? styles.floralDemo : ""}`}
+        <div className={`${styles.site} ${layout} ${layouts.custom}`}
           data-palette={design.weddingPalette} data-typography={design.weddingTypography} data-decoration={design.weddingDecoration}>
           {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} musicUrl={design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
-          <header className={showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
-            {showCaricature && <Image src={caricature} width={1440} height={960} priority={!customArtwork} unoptimized={Boolean(customArtwork)} sizes="100vw"
-              alt={customArtwork ? "Custom couple caricature" : "Hand-drawn caricature of the fictional Punjabi wedding couple"} className={styles.portrait} />}
-            <div className={styles.invite}>
+          <header className={selectedTheme ? layouts.hero : showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
+            {showCaricature && (
+              <div className={selectedTheme ? layouts.artwork : undefined}>
+                <Image src={caricature} width={1440} height={960} priority={!customArtwork} unoptimized={Boolean(customArtwork)}
+                  sizes="(min-width: 900px) 1100px, 100vw"
+                  alt={customArtwork ? "Custom couple caricature" : "Illustrated Punjabi wedding couple"} className={styles.portrait} />
+              </div>
+            )}
+            <div className={selectedTheme ? layouts.invitation : styles.invite}>
               {heroIntro && <p className={styles.hosts}>{heroIntro}</p>}
               <h1 id="punjabi-wedding-title" tabIndex={-1}>{title}</h1>
+              {selectedTheme && <span className={layouts.flourish} aria-hidden="true">❧</span>}
               {date && <time dateTime={event?.startAt}>{date}</time>}
               {design.hashtag && <p className={styles.hashtag}>{design.hashtag}</p>}
               {(schedule.length > 0 || publicRsvp) && (
-                <nav aria-label="Wedding invitation" className={styles.nav}>
-                  {schedule.length > 0 && <a href="#ceremonies">Wedding schedule</a>}
+                <nav aria-label="Wedding invitation" className={selectedTheme ? layouts.heroLinks : styles.nav}>
+                  {schedule.length > 0 && <a href="#ceremonies">{design.exploreLabel || "Explore Our Wedding Celebrations"} <ArrowRight size={15} aria-hidden="true" /></a>}
                   {publicRsvp && <a href="#rsvp">RSVP</a>}
                 </nav>
               )}
             </div>
           </header>
+          {countdownArtwork}
           {(event?.wishMessage || design.brideParents || design.groomParents) && (
             <section id="welcome" className={styles.welcome}>
-              <p className={styles.kicker}>With the blessings of our families</p>
+              <p className={styles.kicker}>{design.welcomeKicker || "With the blessings of our families"}</p>
               <h2>{design.welcomeTitle || "Welcome to our wedding"}</h2>
               {event?.wishMessage && <p className={styles.prose}>{event.wishMessage}</p>}
               <div className={styles.families}>
@@ -113,18 +124,19 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               </div>
             </section>
           )}
-          {event && date && design.countdown !== "false" && <WeddingCountdown date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} />}
           {schedule.length > 0 && (
             <section className={styles.schedule} id="ceremonies">
-              <p className={styles.kicker}>The wedding weekend</p>
-              <h2>{design.scheduleTitle || "Ceremonies & celebrations"}</h2>
+              <h2 className={selectedTheme ? layouts.sectionTitle : undefined}>{design.scheduleTitle || "Wedding Ceremonies"}</h2>
               <ol className={styles.ceremonies}>
                 {schedule.map(({ key, name, time, venue, details }) => (
-                  <li key={key}>
-                    {time && <p className={styles.ceremonyTime}>{time}</p>}
-                    <h3>{name}</h3>
-                    {venue && <p className={styles.venue}><MapPin size={15} aria-hidden="true" /> {venue}</p>}
-                    {details && <p className={styles.prose}>{details}</p>}
+                  <li key={key} className={selectedTheme ? layouts.ceremony : undefined}>
+                    {selectedTheme && <span className={layouts.ceremonyArt} aria-hidden="true" />}
+                    <div>
+                      <h3>{name}</h3>
+                      {time && <p className={`${styles.ceremonyTime} ${styles.venue}`}><CalendarDays size={15} aria-hidden="true" /> {time}</p>}
+                      {venue && <p className={styles.venue}><MapPin size={15} aria-hidden="true" /> {venue}</p>}
+                      {details && <p className={styles.prose}>{details}</p>}
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -132,15 +144,15 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
           )}
           {(showVenue || event?.dressCode || design.gift || event?.additionalNotes) && (
             <section className={styles.details} id="guest-details">
-              <h2>For our guests</h2>
+              <h2>{design.guestDetailsTitle || "For our guests"}</h2>
               <div className={styles.detailGrid}>
-                {showVenue && <div><h3>Venue & directions</h3><p>{event?.venueName}</p>
+                {showVenue && <div><h3>{design.venueTitle || "Venue & directions"}</h3><p>{event?.venueName}</p>
                   <p className={styles.prose}>{event?.venueAddress}</p>
-                  {directions && <a href={directions} target="_blank" rel="noreferrer">Open Google Maps</a>}
+                  {directions && <a href={directions} target="_blank" rel="noreferrer">{design.directionsLabel || "Open Google Maps"}</a>}
                 </div>}
-                {event?.dressCode && <div><h3>Dress code</h3><p className={styles.prose}>{event.dressCode}</p></div>}
-                {design.gift && <div><h3>Gift preferences</h3><p className={styles.prose}>{design.gift}</p></div>}
-                {event?.additionalNotes && <div><h3>Good to know</h3><p className={styles.prose}>{event.additionalNotes}</p></div>}
+                {event?.dressCode && <div><h3>{design.dressCodeTitle || "Dress code"}</h3><p className={styles.prose}>{event.dressCode}</p></div>}
+                {design.gift && <div><h3>{design.giftTitle || "Gift preferences"}</h3><p className={styles.prose}>{design.gift}</p></div>}
+                {event?.additionalNotes && <div><h3>{design.notesTitle || "Good to know"}</h3><p className={styles.prose}>{event.additionalNotes}</p></div>}
               </div>
               {mapEmbed && (
                 <iframe className={styles.venueMap} src={mapEmbed} title={`Google Map for ${event?.venueName || "the wedding venue"}`}

@@ -1,15 +1,10 @@
 import { z } from "zod";
-import { ceremonies, isWeddingCaricature, isWeddingOpeningStyle, resolveWeddingOpeningStyle, sealMonogramLimit } from "@/features/client-access/wedding-fields";
+import { ceremonies, isWeddingTheme, weddingThemes, weddingSectionText, isWeddingCaricature, isWeddingOpeningStyle, resolveWeddingOpeningStyle, sealMonogramLimit } from "@/features/client-access/wedding-fields";
 import { buildMapsSearchUrl } from "@/lib/maps";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
 import type { EventRecord } from "@/types/event";
 
-export const themes = [
-  ["royal", "Royal Punjabi Palace"],
-  ["editorial", "Modern Luxury Editorial"],
-  ["phulkari", "Punjabi Phulkari"],
-  ["cinematic", "Cinematic Wedding"],
-] as const;
+export const themes = weddingThemes;
 
 export const appearanceFields = [
   ["weddingPalette", "Palette", [["default", "Design default"], ["beige", "Warm blush beige"], ["marigold", "Marigold gold"]]],
@@ -19,7 +14,7 @@ export const appearanceFields = [
 
 export const eventPreviewFields = [
   ["venueName", "Venue name"], ["venueAddress", "Venue address"],
-  ["wishMessage", "Welcome message"], ["dressCode", "Dress code"],
+  ["wishMessage", "Welcome message"], ["dressCode", "Dress code"], ["additionalNotes", "Guest notes"],
 ] as const;
 
 export const invitationPreviewFields = [
@@ -67,10 +62,11 @@ export function readWeddingPreview(event: EventRecord, search: Record<string, st
   design.openingStyle = resolveWeddingOpeningStyle(value("openingStyle", design.openingStyle), true);
   if (!isWeddingOpeningStyle(fields.openingStyle, true)) fields.openingStyle = design.openingStyle;
   const art = value("coupleCaricature", design.coupleCaricature);
-  fields.coupleCaricature = design.coupleCaricature = isWeddingCaricature(art) ? art : "with-turban";
+  fields.coupleCaricature = design.coupleCaricature = isWeddingCaricature(art) ? art : "theme-default";
   design.sealMonogram = value("sealMonogram", design.sealMonogram, sealMonogramLimit);
+  for (const { key, fallback } of weddingSectionText) design[key] = value(key, design[key] || fallback);
   const theme = value("weddingTheme", design.weddingTheme);
-  fields.weddingTheme = design.weddingTheme = themes.some(([id]) => id === theme) ? theme : "royal";
+  fields.weddingTheme = design.weddingTheme = isWeddingTheme(theme) ? theme : "royal";
   for (const [key,, options] of appearanceFields) {
     const selected = value(key, design[key]);
     fields[key] = design[key] = options.some(([id]) => id === selected) ? selected : "default";

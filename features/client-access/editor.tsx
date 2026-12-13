@@ -5,7 +5,7 @@ import { startTransition, useActionState, useState } from "react";
 import { utcIsoToZonedInputValue } from "@/lib/timezone";
 import { saveClientEvent } from "./editor-actions";
 import { ceremonyFields, eventFields, type ClientEditableEvent } from "./editor-fields";
-import { ceremonies, isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingThemes, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 const inputClass = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 const fieldsetClass = "grid min-w-0 gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 sm:p-6";
@@ -56,6 +56,13 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
           <fieldset className={fieldsetClass} disabled={pending}>
             <legend className="px-1 text-xl font-semibold">Wedding invitation</legend>
             <label className="grid gap-1 text-sm font-medium">
+              Wedding design
+              <select name="weddingTheme" className={inputClass} defaultValue={design.weddingTheme || (curtainAvailable ? "royal" : "")}>
+                {!curtainAvailable && <option value="">Existing design</option>}
+                {weddingThemes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
               Invitation opening
               <select name="openingStyle" className={inputClass} value={openingStyle}
                 onChange={(event) => setOpeningStyle(resolveWeddingOpeningStyle(event.target.value, curtainAvailable))}>
@@ -74,13 +81,13 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
               <label className="grid gap-1 text-sm font-medium">
                 Couple artwork
                 <select name="coupleCaricature" className={inputClass}
-                  defaultValue={isWeddingCaricature(design.coupleCaricature) ? design.coupleCaricature : "with-turban"}>
+                  defaultValue={isWeddingCaricature(design.coupleCaricature) ? design.coupleCaricature : "theme-default"}>
                   {weddingCaricatureOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
             )}
             {weddingTextFields.map((field) => <TextField key={field.key} name={field.key} label={field.label}
-              multiline={"multiline" in field} value={design[field.key]} />)}
+              multiline={"multiline" in field} value={design[field.key] || ("fallback" in field ? field.fallback : undefined)} />)}
           </fieldset>
           <fieldset className={fieldsetClass} disabled={pending}>
             <legend className="px-1 text-xl font-semibold">Ceremony schedule</legend>
