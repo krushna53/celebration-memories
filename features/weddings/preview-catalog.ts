@@ -23,3 +23,12 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "royal-wax-seal", label: "Royal Wax Seal", theme: "royal", opening: "envelope", image: "royal-decor.webp" },
   { slug: "candlelit-envelope", label: "Candlelit Envelope", theme: "cinematic", opening: "burgundy", image: "cinematic-detail.webp" },
 ];
+
+export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
+  const selection = new URLSearchParams({
+    weddingTheme: design.theme,
+    openingStyle: design.opening,
+    coupleCaricature: "theme-default",
+  });
+  return `/events/${PUNJABI_DEMO_SLUG}/edit?${selection}`;
+}

@@ -5,7 +5,9 @@ import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-conte
 import { SITE_NAME } from "@/lib/constants";
 import { notFound } from "next/navigation";
 import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
-import { weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+import { weddingDesignEditHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+
+import { weddingPublicationPriceLabel } from "@/lib/wedding-publication";
 
 export const metadata = { title: "EveryMoment wedding previews", robots: { index: false, follow: false } };
 
@@ -31,6 +33,16 @@ export default async function WeddingDesigns({ params }: { params: Promise<{ slu
                     <span className="text-[#70252b]" aria-hidden="true">↗</span>
                   </div>
                 </Link>
+                <div className="grid grid-cols-2 gap-2.5 px-5 pb-5">
+                  <Link href={weddingDesignEditHref(design)} aria-label={`Edit ${design.label}`}
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#70252b] px-2 text-center text-sm font-semibold text-[#70252b] hover:bg-[#fff8ea]">
+                    Edit design
+                  </Link>
+                  <Link href={`/events/${slug}/designs/${design.slug}/checkout`} aria-label={`Pay ${weddingPublicationPriceLabel} for ${design.label}`}
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#70252b] px-2 text-center text-sm font-semibold text-white hover:bg-[#572027]">
+                    Pay {weddingPublicationPriceLabel}
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
