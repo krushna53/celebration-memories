@@ -242,11 +242,16 @@ button.introMusic { bottom: max(1.2rem, env(safe-area-inset-bottom)); left: max(
 
 .dialog[data-envelope-film="true"],
 .initialCover[data-envelope-film="true"] {
-  background: var(--envelope-poster) center / contain no-repeat, #251616;
+  background: var(--opening-poster) center / contain no-repeat, #251616;
 }
 .dialog[data-envelope-film="true"] .film { object-fit: contain; }
-.intro[data-envelope-film="true"] {
+.intro:is([data-envelope-film="true"], [data-curtain-film="true"]) {
   justify-content: end;
   padding-bottom: max(5rem, calc(env(safe-area-inset-bottom) + 4rem));
   background: linear-gradient(transparent 78%, #1f1011a6);
+}
+
+.dialog[data-curtain-film="true"],
+.initialCover[data-curtain-film="true"] {
+  background: var(--opening-poster) center / cover no-repeat, #251616;
 }

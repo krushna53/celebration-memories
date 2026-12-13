@@ -36,7 +36,7 @@ async function WeddingRsvp({ event, title }: { event: EventRecord; title: string
   );
 }
 
-export default async function PunjabiWedding({ event, displayData, galleryPhotos, preview = false }: BirthdayTemplateProps & { preview?: boolean }) {
+export default async function PunjabiWedding({ event, displayData, galleryPhotos, preview = false, autoPreviewOpening = false }: BirthdayTemplateProps & { preview?: boolean; autoPreviewOpening?: boolean }) {
   const design = event?.designConfig ?? {};
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
   const guestUser = demo && !preview ? (await (await supabaseServer()).auth.getUser()).data.user : null;
@@ -88,7 +88,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
         <div className={`${styles.site} ${layout} ${layouts.custom}`}
           data-palette={design.weddingPalette} data-typography={design.weddingTypography} data-decoration={design.weddingDecoration}>
-          {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} musicUrl={design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
+          {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           <header className={selectedTheme ? layouts.hero : showCaricature ? `${styles.hero} ${styles.portraitHero}` : styles.hero}>
             {showCaricature && (

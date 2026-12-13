@@ -31,13 +31,14 @@ export default async function PublicWeddingEditor({ params, searchParams }: {
     </main>;
   }
   const { preview, draft } = readWeddingPreview(event, shared ?? search);
-  if (shared || search.view === "invitation" || search.view === "inline") {
+  const autoPreviewOpening = !shared && search.view === "inline-opening";
+  if (shared || search.view === "invitation" || search.view === "inline" || autoPreviewOpening) {
     if (!shared && search.view === "inline") preview.designConfig = { ...preview.designConfig, openingStyle: "none" };
     if (!shared && typeof search.artwork === "string" && search.artwork.length < 300
       && /^blob:https?:\/\/[a-z0-9.:-]+\/[a-f0-9-]{36}$/i.test(search.artwork)) {
       preview.designConfig = { ...preview.designConfig, localPreviewArtwork: search.artwork };
     }
-    return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview />;
+    return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview autoPreviewOpening={autoPreviewOpening} />;
   }
   return <WeddingPreviewEditor path={path} initial={draft} original={readWeddingPreview(event, {}).draft} />;
 }

@@ -5,7 +5,7 @@ import { startTransition, useActionState, useState } from "react";
 import { utcIsoToZonedInputValue } from "@/lib/timezone";
 import { saveClientEvent } from "./editor-actions";
 import { ceremonyFields, eventFields, type ClientEditableEvent } from "./editor-fields";
-import { ceremonies, isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingEnvelopeFilms, weddingThemes, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
+import { ceremonies, isWeddingCaricature, PUNJABI_TEMPLATE, resolveWeddingOpeningStyle, sealMonogramLimit, weddingCurtainFilms, weddingEnvelopeFilms, weddingThemes, weddingCaricatureOptions, weddingOptions, weddingTextFields } from "./wedding-fields";
 
 const inputClass = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 const fieldsetClass = "grid min-w-0 gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 sm:p-6";
@@ -72,7 +72,10 @@ export function ClientEventEditor({ event, curtainAvailable }: { event: ClientEd
               {curtainAvailable && <optgroup label="Envelope films">
                 {weddingEnvelopeFilms.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </optgroup>}
-                {curtainAvailable && <option value="curtain">Silk curtain and envelope film</option>}
+                {curtainAvailable && <optgroup label="Curtain films">
+                  <option value="curtain">Silk curtain and envelope film</option>
+                  {weddingCurtainFilms.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </optgroup>}
               </select>
             </label>
             <label className={openingStyle === "envelope" ? "grid gap-1 text-sm font-medium" : "hidden"}>

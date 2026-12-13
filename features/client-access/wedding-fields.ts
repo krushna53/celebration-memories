@@ -74,8 +74,21 @@ export const weddingEnvelopeFilms = [
   ["burgundy", "Candlelit burgundy envelope"],
 ] as const;
 
+export const weddingCurtainFilms = [
+  ["curtain-gold", "Palace gold curtains"],
+  ["curtain-ivory", "Ivory floral curtains"],
+  ["curtain-phulkari", "Phulkari & marigold curtains"],
+  ["curtain-velvet", "Burgundy velvet curtains"],
+] as const;
+
+type WeddingCurtainFilm = (typeof weddingCurtainFilms)[number][0];
+
+export function isWeddingCurtainFilm(value: unknown): value is WeddingCurtainFilm {
+  return weddingCurtainFilms.some(([id]) => value === id);
+}
+
 type WeddingEnvelopeFilm = (typeof weddingEnvelopeFilms)[number][0];
-type WeddingOpeningStyle = "none" | "envelope" | "ribbon" | "curtain" | WeddingEnvelopeFilm;
+type WeddingOpeningStyle = "none" | "envelope" | "ribbon" | "curtain" | WeddingEnvelopeFilm | WeddingCurtainFilm;
 
 export function isWeddingEnvelopeFilm(value: unknown): value is WeddingEnvelopeFilm {
   return weddingEnvelopeFilms.some(([id]) => value === id);
@@ -83,7 +96,7 @@ export function isWeddingEnvelopeFilm(value: unknown): value is WeddingEnvelopeF
 
 export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): value is WeddingOpeningStyle {
   return value === "none" || value === "envelope" || value === "ribbon" ||
-    (curtainAvailable && (value === "curtain" || isWeddingEnvelopeFilm(value)));
+    (curtainAvailable && (value === "curtain" || isWeddingEnvelopeFilm(value) || isWeddingCurtainFilm(value)));
 }
 
 export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean) {

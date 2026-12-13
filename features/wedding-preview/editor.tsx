@@ -1,8 +1,8 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
 import { appearanceFields, eventPreviewFields, invitationPreviewFields, scheduleFields, themes, type PreviewDraft } from "./model";
-import { sealMonogramLimit, weddingEnvelopeFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
+import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
@@ -42,6 +42,9 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
   const [sharing, startSharing] = useTransition();
   const [shareResult, setShareResult] = useState<{ url?: string; error?: string; draft: PreviewDraft }>();
   const deferred = useDeferredValue(draft);
+  const previewPanel = useRef<HTMLElement>(null);
+  const [openingPreview, setOpeningPreview] = useState<{ draft: PreviewDraft; run: number }>();
+  const activeOpening = openingPreview?.draft === draft ? openingPreview : undefined;
   function draftChanges(snapshot: PreviewDraft) {
     const changes: Record<string, string> = {};
     for (const [key, value] of Object.entries(snapshot.fields)) {
@@ -53,7 +56,12 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
 
   const localArtwork: Record<string, string> = artwork ? { artwork: artwork.url } : {};
   const fullUrl = `${path}?${new URLSearchParams({ ...draftChanges(draft), ...localArtwork, view: "invitation" })}`;
-  const previewUrl = `${path}?${new URLSearchParams({ ...draftChanges(deferred), ...localArtwork, view: "inline" })}`;
+  const previewUrl = `${path}?${new URLSearchParams({
+    ...draftChanges(activeOpening ? draft : deferred),
+    ...localArtwork,
+    view: activeOpening ? "inline-opening" : "inline",
+    ...(activeOpening ? { run: String(activeOpening.run) } : {}),
+  })}`;
   const share = shareResult?.draft === draft ? shareResult : undefined;
 
   function createShareLink() {
@@ -67,6 +75,20 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
         setShareResult({ draft, error: "A share link could not be created. Try again." });
       }
     });
+  }
+
+  function playOpening(snapshot: PreviewDraft) {
+    if (snapshot.fields.openingStyle === "none") return;
+    setOpeningPreview((previous) => ({ draft: snapshot, run: (previous?.run ?? 0) + 1 }));
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      previewPanel.current?.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function changeOpening(value: string) {
+    const snapshot = { ...draft, fields: { ...draft.fields, openingStyle: value } };
+    setDraft(snapshot);
+    playOpening(snapshot);
   }
 
   function update(key: string, value: string) {
@@ -99,8 +121,11 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
           <label className="grid gap-1 text-sm font-medium">
             Invitation opening
-            <select className={control} value={draft.fields.openingStyle} onChange={(event) => update("openingStyle", event.target.value)}>
-              <option value="curtain">Silk curtain and envelope film</option>
+            <select className={control} value={draft.fields.openingStyle} onChange={(event) => changeOpening(event.target.value)}>
+              <optgroup label="Curtain films">
+                <option value="curtain">Silk curtain and envelope film</option>
+                {weddingCurtainFilms.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </optgroup>
               <option value="envelope">Wax-sealed envelope</option>
               <option value="ribbon">Ribbon-tied envelope</option>
               <optgroup label="Envelope films">
@@ -198,11 +223,14 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
           </details>
           <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setDraft(original); }}>Reset to published settings</button>
         </section>
-        <section className="min-w-0 lg:sticky lg:top-4">
+        <section ref={previewPanel} className="min-w-0 lg:sticky lg:top-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="mr-auto font-semibold">Invitation preview</h2>
             <button className={button} type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
             <button className={button} type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
+            {draft.fields.openingStyle !== "none" && (
+              <button className={button} type="button" onClick={() => playOpening(draft)}>Replay opening</button>
+            )}
             <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open full preview</a>
             <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
               {sharing ? "Creating link…" : "Create share link"}
@@ -217,7 +245,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
           </div>}
           {share?.error && <p role="alert" className="mb-3 text-sm text-red-800">{share.error}</p>}
           <iframe className={`mx-auto block h-[75vh] w-full rounded-lg border border-stone-300 ${mobile ? "max-w-[390px]" : ""}`}
-            src={previewUrl} title="Wedding invitation preview" />
+            src={previewUrl} title="Wedding invitation preview" allow="autoplay" />
         </section>
       </div>
     </main>
