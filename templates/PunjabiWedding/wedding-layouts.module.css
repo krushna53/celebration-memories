@@ -96,6 +96,7 @@
   background-size: cover;
 }
 .invitation {
+  color: var(--body);
   position: relative;
   display: grid;
   justify-items: center;
