@@ -61,7 +61,7 @@ export async function requireAdminForEditableArea(eventId: string, area: Paramet
 
 /** Event Settings fields that make up the page itself; the rest (RSVP and memories switches, WhatsApp, reminders…) stay open. */
 const contentKeys = [
-  "category", "occasion", "honoreeName", "eventTitle", "hostedBy", "venueName", "venueAddress", "mapsUrl", "mapsEmbedUrl",
+  "slug", "category", "occasion", "honoreeName", "eventTitle", "hostedBy", "venueName", "venueAddress", "mapsUrl", "mapsEmbedUrl",
   "parkingInfo", "startAt", "endAt", "hasEndTime", "dressCode", "timezone", "shortDescription", "occasionDate", "templateSlug",
   "sectionConfig", "additionalNotes", "wishMessage", "customCss", "themeOverrides", "designConfig", "galleryChapterTitles",
 ] as const satisfies readonly (keyof EventUpdateInput)[];

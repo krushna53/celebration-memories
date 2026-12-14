@@ -13,6 +13,7 @@ import { DEFAULT_EVENT_TIMEZONE, zonedInputValueToUtcIso } from "@/lib/timezone"
 import { createDraftEvent, getDraftEventByToken } from "@/services/event-drafts";
 import { getEventById, updateEvent } from "@/services/events";
 import { requireAdminForEvent } from "@/services/admin-auth";
+import { getEventEditWindow, lockedMessage } from "@/services/event-edit-window";
 import type { EventRecord } from "@/types/event";
 import { assertTemplateAllowed } from "@/services/template-access";
 import { createSignedDesignMediaUpload, UploadValidationError } from "@/services/uploads";
@@ -135,7 +136,8 @@ export async function requestEventDesignUploadAction(
   fileSize: number,
 ): Promise<Result<{ bucket: string; path: string; uploadToken: string; contentType: string; ref: string }>> {
   try {
-    await requireAdminForEvent(eventId);
+    const admin = await requireAdminForEvent(eventId);
+    if (admin.role !== "owner" && !(await getEventEditWindow(eventId)).open) return { success: false, error: lockedMessage };
     if (!["image", "video", "audio"].includes(kind)) return { success: false, error: "Unsupported file." };
     const signed = await createSignedDesignMediaUpload({ eventId, kind, contentType, fileSize });
     return {
@@ -150,7 +152,8 @@ export async function requestEventDesignUploadAction(
 /** Dashboard (/admin/wedding-design): saves the design of an event this admin manages. */
 export async function saveEventDesignAction(eventId: string, form: unknown): Promise<Result<{ slug: string }>> {
   try {
-    await requireAdminForEvent(eventId);
+    const admin = await requireAdminForEvent(eventId);
+    if (admin.role !== "owner" && !(await getEventEditWindow(eventId)).open) return { success: false, error: lockedMessage };
     const event = await getEventById(eventId);
     if (!event) return { success: false, error: "Event not found." };
     const error = await applyDesign(event, form, false);

@@ -4,12 +4,15 @@ import { revalidatePath } from "next/cache";
 import { PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdminForEvent } from "@/services/admin-auth";
+import { getEventEditWindow, lockedMessage } from "@/services/event-edit-window";
 import { getEventById } from "@/services/events";
 import { readWeddingSettings } from "./settings-data";
 
 export async function saveWeddingSettings(eventId: string, _state: { message: string }, form: FormData) {
   try {
-    await requireAdminForEvent(eventId);
+    const admin = await requireAdminForEvent(eventId);
+    // Everything here is page content, so it follows the editing window (services/event-edit-window.ts).
+    if (admin.role !== "owner" && !(await getEventEditWindow(eventId)).open) return { message: lockedMessage };
     const event = await getEventById(eventId);
     if (!event || event.templateSlug !== PUNJABI_TEMPLATE) return { message: "This event does not use the wedding template." };
     if (form.get("version") !== event.updatedAt) return { message: "The event changed. Reload before saving your edits." };
