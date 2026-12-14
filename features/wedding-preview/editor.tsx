@@ -9,6 +9,7 @@ import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
 import { weddingDesignSlugFor, weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
+import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-tour-controller";
 import { EditCountdown } from "@/features/weddings/edit-countdown";
 import { saveGuidedWeddingEdits } from "@/features/weddings/guided-actions";
 import { readStoredWeddingDraft, saveWeddingDraft, storeWeddingDraft, weddingDraftForm } from "./draft-storage";
@@ -16,6 +17,35 @@ import { shareWeddingPreview } from "./actions";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg border border-stone-300 px-3 py-2 text-sm";
+/** The editor's walkthrough: where each part of the invitation is filled in. Shown once per browser. */
+function editorTour(own: OwnInvitation | undefined): TourStep[] {
+  return [
+    { href: "design", title: "Choose your design", description: "Pick one of the wedding designs. The preview on the right updates as you change anything." },
+    { href: "opening", title: "Opening animation", description: "How guests first see your invitation: curtains, an envelope or a wax seal. Changing it replays it in the preview." },
+    { href: "artwork", title: "Couple artwork", description: "Keep the design's illustration, or upload your own caricature or photo." },
+    { href: "details", title: "Your wedding details", description: "Start here: the bride's and groom's names, both families, the invitation line, hashtag, venue and the wedding date and time." },
+    { href: "schedule", title: "Ceremony schedule", description: "Open this to add each function (Mehendi, Sangeet, Baraat, Reception…) with its time, venue and a note. Reorder or remove the ones you don't need." },
+    { href: "preview", title: "Live preview", description: "Exactly what your guests will see. Switch between desktop and mobile, or replay the opening." },
+    own
+      ? { href: "save", title: own.live ? "Publish your changes" : "Save your changes", description: own.live ? "Your changes go live on your invitation straight away." : "Saves everything to your account." }
+      : { href: "save", title: "Pay and publish", description: "When it looks right, pay to publish. You'll sign in, choose your web address and share it on WhatsApp. Your edits are kept." },
+  ];
+}
+
+const tourSeenKey = "em-wedding-editor-tour-seen";
+function readTourSeen() {
+  try {
+    return window.localStorage.getItem(tourSeenKey) === "1";
+  } catch {
+    return false;
+  }
+}
+function markEditorTourSeen() {
+  try {
+    window.localStorage.setItem(tourSeenKey, "1");
+  } catch {}
+}
+
 type DraftFieldProps = { label: string; value: string; change: (value: string) => void; type?: string; limit?: number; multiline?: boolean; rows?: number };
 
 function DraftField({ label, value, change, type, limit = 240, multiline, rows = 3 }: DraftFieldProps) {
@@ -59,14 +89,21 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
   const [rsvpQuestions, setRsvpQuestions] = useState(own?.rsvpQuestions ?? "");
   const [saved, setSaved] = useState("");
   const [restored, setRestored] = useState(false);
+  const [tourUnseen] = useState(() => typeof window !== "undefined" && !readTourSeen());
   useEffect(() => {
-    if (own) return; // their own invitation loads from the server, not this browser's demo draft
-    const stored = readStoredWeddingDraft();
-    if (stored) {
-      setDraft({ ...stored.draft, fields: { ...stored.draft.fields, ...requested } });
-      setRsvpQuestions(stored.rsvpQuestions);
+    let first = draft;
+    // Their own invitation loads from the server, not this browser's demo draft.
+    if (!own) {
+      const stored = readStoredWeddingDraft();
+      if (stored) {
+        first = { ...stored.draft, fields: { ...stored.draft.fields, ...requested } };
+        setDraft(first);
+        setRsvpQuestions(stored.rsvpQuestions);
+      }
+      setRestored(true);
     }
-    setRestored(true);
+    // Greet them with the invitation's opening, the way guests will first see it.
+    if (first.fields.openingStyle !== "none") setOpeningPreview({ draft: first, run: 1 });
     // Only on first load: later changes to `requested` come from this page's own state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -180,20 +217,22 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
         <EditCountdown until={own.editableUntil} timezone={own.timezone} />
       </div>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
+        <button type="button" data-tour-id="save" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
           disabled={saving} onClick={saveForCheckout}>
           {saving ? "Saving invitation…" : own ? (own.live ? "Publish changes" : "Save changes") : `Pay ${priceLabel}`}
         </button>
         <span className="text-sm text-stone-600">{own
           ? own.live ? "Changes go live on your invitation straight away." : "Your changes are saved to your account."
           : "Save your edits and continue to sign-in."}</span>
+        <AdminTourController steps={editorTour(own)} autoStart={tourUnseen} onSeen={markEditorTourSeen}
+          triggerClassName="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-stone-100" />
       </div>
       {saveError && <p role="alert" className="mt-2 text-sm text-red-800">{saveError}</p>}
       {saved && <p role="status" className="mt-2 text-sm text-green-800">{saved}</p>}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
-          <label className="grid gap-1 text-sm font-medium">
+          <label data-tour-id="opening" className="grid gap-1 text-sm font-medium">
             Invitation opening
             <select className={control} value={draft.fields.openingStyle} onChange={(event) => changeOpening(event.target.value)}>
               <optgroup label="Curtain films">
@@ -210,7 +249,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
           </label>
           {draft.fields.openingStyle === "envelope" && <DraftField label="Wax seal initials" value={draft.fields.sealMonogram ?? ""} limit={sealMonogramLimit}
             change={(value) => update("sealMonogram", value)} />}
-          <label className="grid gap-1 text-sm font-medium">
+          <label data-tour-id="artwork" className="grid gap-1 text-sm font-medium">
             Couple artwork
             <select className={control} value={artwork ? "custom" : draft.fields.coupleCaricature} onChange={(event) => {
               if (event.target.value === "custom") return;
@@ -238,7 +277,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
           <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Preview the opening</a>
           <DraftField label="Custom RSVP questions, one per line" value={rsvpQuestions} limit={800} multiline change={setRsvpQuestions} />
           <h2 className="text-lg font-semibold">Design</h2>
-          <label className="grid gap-1 text-sm font-medium">
+          <label data-tour-id="design" className="grid gap-1 text-sm font-medium">
             Wedding design
             <select value={draft.fields.weddingTheme} className={control} onChange={(event) => update("weddingTheme", event.target.value)}>
               {themes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -253,7 +292,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
             </label>
           ))}
           <details open className="rounded-lg border border-stone-200 p-3">
-            <summary className="cursor-pointer font-medium">Wedding information</summary>
+            <summary data-tour-id="details" className="cursor-pointer font-medium">Wedding information</summary>
             <div className="mt-4 grid gap-3">
               {invitationPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
                 change={(value) => update(key, value)} limit={["gift", "closing", "accommodation", "travel", "coupleStory", "heroImage"].includes(key) ? 2000 : 240} multiline={["gift", "closing", "accommodation", "travel", "coupleStory"].includes(key)} />)}
@@ -277,7 +316,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
             </div>
           </details>
           <details className="rounded-lg border border-stone-200 p-3">
-            <summary className="cursor-pointer font-medium">Ceremony schedule</summary>
+            <summary data-tour-id="schedule" className="cursor-pointer font-medium">Ceremony schedule</summary>
             {draft.schedule.map((item, index) => (
               <fieldset key={item.key} className="mt-4 grid gap-2 rounded border border-stone-200 p-2">
                 <legend className="font-medium">{item.name || "New ceremony"}</legend>
@@ -298,7 +337,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
           </details>
           <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setDraft(original); }}>Reset to published settings</button>
         </section>
-        <section ref={previewPanel} className="min-w-0 lg:sticky lg:top-4">
+        <section ref={previewPanel} data-tour-id="preview" className="min-w-0 lg:sticky lg:top-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="mr-auto font-semibold">Invitation preview</h2>
             <button className={button} type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>

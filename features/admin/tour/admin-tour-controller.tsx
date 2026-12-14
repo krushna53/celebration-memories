@@ -17,6 +17,10 @@ interface AdminTourControllerProps {
   steps: TourStep[];
   /** True when this admin has never dismissed the tour before — auto-plays once on mount. */
   autoStart: boolean;
+  /** Where "seen" is remembered; defaults to the admin's own flag. The wedding editor uses the browser instead. */
+  onSeen?: () => void;
+  /** Styles the "Take the Tour" button for the page it sits on (the default suits the dark admin header). */
+  triggerClassName?: string;
 }
 
 interface Rect {
@@ -56,7 +60,7 @@ function findTourTarget(href: string): HTMLElement | null {
   return null;
 }
 
-export function AdminTourController({ steps, autoStart }: AdminTourControllerProps) {
+export function AdminTourController({ steps, autoStart, onSeen, triggerClassName }: AdminTourControllerProps) {
   const [open, setOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -161,7 +165,8 @@ export function AdminTourController({ steps, autoStart }: AdminTourControllerPro
     setOpen(false);
     triggerRef.current?.focus({ preventScroll: true });
     if (autoStart) {
-      void markTourSeenAction();
+      if (onSeen) onSeen();
+      else void markTourSeenAction();
     }
   }
 
@@ -180,7 +185,7 @@ export function AdminTourController({ steps, autoStart }: AdminTourControllerPro
         onClick={startTour}
         aria-label="Take the Tour"
         title="Take the Tour"
-        className="tap-target flex items-center justify-center gap-1.5 whitespace-nowrap text-sm text-ivory-100/70 hover:text-gold-300"
+        className={triggerClassName ?? "tap-target flex items-center justify-center gap-1.5 whitespace-nowrap text-sm text-ivory-100/70 hover:text-gold-300"}
       >
         <Compass size={16} /> <span className="hidden sm:inline">Take the Tour</span>
       </button>
