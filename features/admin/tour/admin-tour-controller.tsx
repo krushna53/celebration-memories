@@ -21,6 +21,11 @@ interface AdminTourControllerProps {
   onSeen?: () => void;
   /** Styles the "Take the Tour" button for the page it sits on (the default suits the dark admin header). */
   triggerClassName?: string;
+  /**
+   * "center" brings targets down a long page to the middle of the screen, jumping there at once: smooth
+   * scrolls across a long page were dropped or landed a step late. The admin nav only needs a smooth "nearest".
+   */
+  scrollBlock?: ScrollLogicalPosition;
 }
 
 interface Rect {
@@ -60,7 +65,7 @@ function findTourTarget(href: string): HTMLElement | null {
   return null;
 }
 
-export function AdminTourController({ steps, autoStart, onSeen, triggerClassName }: AdminTourControllerProps) {
+export function AdminTourController({ steps, autoStart, onSeen, triggerClassName, scrollBlock = "nearest" }: AdminTourControllerProps) {
   const [open, setOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -103,7 +108,7 @@ export function AdminTourController({ steps, autoStart, onSeen, triggerClassName
 
     const step = steps[stepIndex];
     const el = step ? findTourTarget(step.href) : null;
-    el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    el?.scrollIntoView({ behavior: scrollBlock === "nearest" ? "smooth" : "instant", inline: "center", block: scrollBlock });
 
     measure();
     const t = setTimeout(measure, 350); // re-measure once the smooth scroll above has settled
@@ -120,7 +125,7 @@ export function AdminTourController({ steps, autoStart, onSeen, triggerClassName
       window.removeEventListener("scroll", measure, true);
       observer.disconnect();
     };
-  }, [open, stepIndex, measure, steps]);
+  }, [open, stepIndex, measure, steps, scrollBlock]);
 
   useEffect(() => {
     if (!open) return;

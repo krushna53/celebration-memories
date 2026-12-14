@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { appearanceFields, eventPreviewFields, invitationPreviewFields, themes, type PreviewDraft } from "./model";
 import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
@@ -90,6 +90,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
   const [saved, setSaved] = useState("");
   const [restored, setRestored] = useState(false);
   const [tourUnseen] = useState(() => typeof window !== "undefined" && !readTourSeen());
+  const tourSteps = useMemo(() => editorTour(own), [own]);
   useEffect(() => {
     let first = draft;
     // Their own invitation loads from the server, not this browser's demo draft.
@@ -224,7 +225,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
         <span className="text-sm text-stone-600">{own
           ? own.live ? "Changes go live on your invitation straight away." : "Your changes are saved to your account."
           : "Save your edits and continue to sign-in."}</span>
-        <AdminTourController steps={editorTour(own)} autoStart={tourUnseen} onSeen={markEditorTourSeen}
+        <AdminTourController steps={tourSteps} autoStart={tourUnseen} onSeen={markEditorTourSeen} scrollBlock="center"
           triggerClassName="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-stone-100" />
       </div>
       {saveError && <p role="alert" className="mt-2 text-sm text-red-800">{saveError}</p>}
