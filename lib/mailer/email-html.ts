@@ -236,9 +236,12 @@ export function renderEmail(
     brand?: Pick<MailerBrand, "logoUrl" | "primaryColor" | "secondaryColor"> | null;
     /** Show the logo in the header (a campaign's "Logo" tick). {{logo}} in the message works either way. */
     headerLogo?: boolean;
+    /** False for a picture of the email shown publicly (LinkedIn / Instagram): no "Unsubscribe" line. */
+    unsubscribeLine?: boolean;
   } = {},
 ): RenderedEmail {
   const unsubscribeHref = options.unsubscribeUrl ? safeHttpUrl(options.unsubscribeUrl) : null;
+  const unsubscribeLine = options.unsubscribeLine !== false;
   const t = THEMES[kind];
   const primary = options.brand ? normalizeHex(options.brand.primaryColor) : null;
   const secondary = options.brand ? normalizeHex(options.brand.secondaryColor) : null;
@@ -261,7 +264,7 @@ export function renderEmail(
     const footerHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
   <tr><td align="center" style="padding:16px 24px 28px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
     <p style="margin:0;font-size:12px;line-height:1.6;color:#6b6a8a;">${sentBy}</p>
-    <p style="margin:4px 0 0;font-size:12px;line-height:1.6;color:#6b6a8a;">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:${linkColor};">Unsubscribe</a>.</p>
+    ${unsubscribeLine ? `<p style="margin:4px 0 0;font-size:12px;line-height:1.6;color:#6b6a8a;">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:${linkColor};">Unsubscribe</a>.</p>` : ""}
   </td></tr>
 </table>`;
     const rendered = renderHtmlEmail(content.html, values, { logoSrc, logoAlt: values.sender_name || "Logo", preheader, footerHtml });
@@ -288,7 +291,7 @@ export function renderEmail(
 <div style="max-width:600px;padding:24px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222222;">
 ${bodyToHtml(body, "#222222", logoSrc, values.sender_name || "Logo").replace(/font-size:16px/g, "font-size:15px")}
 ${link}
-<p style="margin:32px 0 0;font-size:12px;line-height:1.5;color:#888888;">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:#888888;">Unsubscribe</a></p>
+${unsubscribeLine ? `<p style="margin:32px 0 0;font-size:12px;line-height:1.5;color:#888888;">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:#888888;">Unsubscribe</a></p>` : ""}
 </div>
 </body>
 </html>`;
@@ -353,7 +356,7 @@ ${link}
       </td></tr>
       <tr><td class="em-pad" style="padding:20px 40px 32px;border-top:1px solid rgba(0,0,0,0.06);">
         <p style="margin:0;font-size:13px;line-height:1.6;color:${t.muted};">${sentBy}</p>
-        <p style="margin:6px 0 0;font-size:12px;line-height:1.6;color:${t.muted};">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:${linkColor};">Unsubscribe</a>.</p>
+        ${unsubscribeLine ? `<p style="margin:6px 0 0;font-size:12px;line-height:1.6;color:${t.muted};">Don't want these emails? <a href="${unsubscribeHref ? escapeHtml(unsubscribeHref) : "#"}" target="_blank" style="color:${linkColor};">Unsubscribe</a>.</p>` : ""}
       </td></tr>
     </table>
   </td></tr>

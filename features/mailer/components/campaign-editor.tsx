@@ -3,13 +3,19 @@
 import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Send, Trash2, Users } from "lucide-react";
 
+import { campaignCanBeShared } from "@/lib/mailer/social";
+import { automationSettingsOf } from "@/lib/mailer/automations";
+import { defaultAnnouncementSchedule } from "@/lib/mailer/announcements";
+import { CampaignSocialPanel, type CampaignSocialHandle } from "@/features/mailer/components/campaign-social";
+import { NetworkLogo } from "@/features/mailer/components/social-previews";
+
 import { CAMPAIGN_KINDS, type CampaignKind, type MailerCampaignInput, type MailerSender } from "@/types/mailer";
 import { resolveAudience } from "@/lib/mailer/audience";
 import { contactDisplayName } from "@/lib/mailer/email";
-import { LOGO_TOKEN, MAILER_TOKENS, unknownTokens } from "@/lib/mailer/tokens";
+import { LOGO_TOKEN, MAILER_TOKENS, renderTokens, tokenValuesFor, unknownTokens } from "@/lib/mailer/tokens";
 import { BUILT_IN_TEMPLATE_IDS } from "@/lib/mailer/seed";
 import { brandOf } from "@/lib/mailer/brand";
-import { starterEmailHtml } from "@/lib/mailer/email-html";
+import { renderEmail, starterEmailHtml } from "@/lib/mailer/email-html";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
 import { EmailPreview } from "@/features/mailer/components/email-preview";
@@ -78,6 +84,12 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   const [sendersError, setSendersError] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const htmlEditor = useRef<HtmlEmailEditorHandle | null>(null);
+  // "Also share on" (LinkedIn / Instagram) — only for campaign types that can be public.
+  const socialPanel = useRef<CampaignSocialHandle | null>(null);
+  const [posting, setPosting] = useState(false);
+  const [socialCheck, setSocialCheck] = useState<{ networks: ("linkedin" | "instagram")[]; problem: string | null } | null>(null);
+  const shareable = campaignCanBeShared(form.kind);
+  const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
   const isHtml = Boolean(form.html?.trim());
 
   const set = <K extends keyof MailerCampaignInput>(key: K, value: MailerCampaignInput[K]) => {
@@ -88,8 +100,21 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   const audience = useMemo(() => resolveAudience(form.audience, data.contacts, data.lists), [form.audience, data.contacts, data.lists]);
   const event = data.events.find((e) => e.id === form.eventId) ?? null;
   const unknown = unknownTokens([form.subject, form.preheader, form.body, form.ctaLabel].join(" "));
+  // The email as the public sees it on LinkedIn / Instagram: no one's name, "Dear friends".
+  const publicValues = { ...tokenValuesFor(null, event, form.senderName || companyName), first_name: "friends", full_name: "friends" };
+  const renderPublicEmail = (html: string) =>
+    renderEmail(form.kind, { ...form, html, body: html ? plainTextOf(html) : form.body }, publicValues, {
+      brand: brandOf(data),
+      headerLogo: form.showLogo !== false,
+      unsubscribeLine: false,
+    }).html;
+  /** At send time: with the HTML editor's latest edits. */
+  const publicEmailHtml = () => renderPublicEmail(isHtml ? (htmlEditor.current?.flush() ?? form.html ?? "") : "");
+  /** While editing: for the LinkedIn / Instagram preview. */
+  const publicPreviewHtml = mode === "live" && shareable ? renderPublicEmail(isHtml ? (form.html ?? "") : "") : "";
 
-  if (existing && existing.status !== "draft") {
+  // While sending, the campaign turns "sent" before the LinkedIn / Instagram posts go out — keep the page until then.
+  if (existing && existing.status !== "draft" && busy !== "send") {
     return <ErrorText>This campaign has already been sent and can&rsquo;t be edited.</ErrorText>;
   }
 
@@ -144,6 +169,8 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   }
 
   async function openSend() {
+    const social = mode === "live" && shareable ? socialPanel.current : null;
+    setSocialCheck(social && social.selected().length ? { networks: social.selected(), problem: social.blocker() } : null);
     setConfirmSend(true);
     if (mode !== "live") return;
     setSenders(null);
@@ -162,12 +189,28 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
     setConfirmSend(false);
     const campaignId = await save();
     if (!campaignId) return;
+    const social = mode === "live" && shareable && socialPanel.current?.selected().length ? socialPanel.current : null;
     setBusy("send");
+    // The cards and captions are saved first, so a problem there stops everything before any email goes out.
+    if (social) {
+      const problem = await social.prepare(campaignId);
+      if (problem) {
+        setBusy(null);
+        setError(`Nothing was sent — ${problem}`);
+        return;
+      }
+    }
     const result = await run((repo) => repo.sendCampaign(campaignId, mode === "live" ? { senderId: senderId || null } : undefined));
-    setBusy(null);
     if (!result.ok) {
+      setBusy(null);
       setError(result.error);
       return;
+    }
+    // Then the public posts; the campaign page shows how each one went (and can retry a failed one).
+    if (social) {
+      setPosting(true);
+      await social.publish(campaignId);
+      setPosting(false);
     }
     navigate({ name: "campaign", id: campaignId });
   }
@@ -200,7 +243,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
           </button>
           <button type="button" onClick={openSend} disabled={busy !== null} className={primaryButton}>
             {busy === "send" ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-            {busy === "send" && mode === "live" ? "Sending…" : mode === "mock" ? "Send (simulated)" : "Send"}
+            {posting ? "Posting…" : busy === "send" && mode === "live" ? "Sending…" : mode === "mock" ? "Send (simulated)" : "Send"}
           </button>
         </div>
       </div>
@@ -401,6 +444,20 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
               </Field>
             </div>
           </Card>
+
+          {shareable ? (
+            <CampaignSocialPanel
+              ref={socialPanel}
+              live={mode === "live"}
+              campaignId={savedId}
+              kind={form.kind}
+              subject={form.subject}
+              message={renderTokens(form.body, publicValues)}
+              emailHtml={publicEmailHtml}
+              previewHtml={publicPreviewHtml}
+              companyName={companyName}
+            />
+          ) : null}
         </div>
 
         <Card className="xl:sticky xl:top-4 xl:self-start">
@@ -455,6 +512,22 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
                   </select>
                 </Field>
               )}
+              {socialCheck ? (
+                <div className="rounded-xl border border-navy-950/10 px-3 py-2 text-sm text-navy-800">
+                  <p className="font-medium text-navy-950">Also posts publicly, right after the email:</p>
+                  <ul className="mt-1.5 space-y-1">
+                    {socialCheck.networks.map((n) => (
+                      <li key={n} className="flex items-center gap-2">
+                        <NetworkLogo n={n} size={18} /> {n === "linkedin" ? "LinkedIn" : "Instagram"}
+                        {socialPanel.current?.accountName(n) ? <span className="text-navy-700/60">as {socialPanel.current.accountName(n)}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                  {socialCheck.problem ? (
+                    <p className="mt-2 text-red-700">{socialCheck.problem} Fix it under &ldquo;Also share on&rdquo;, or turn the network off.</p>
+                  ) : null}
+                </div>
+              ) : null}
               <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
                 <strong>This sends real email</strong> — each person gets their own copy with an unsubscribe link. Keep this page open
                 until it finishes.
@@ -465,7 +538,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
             <button type="button" onClick={() => setConfirmSend(false)} className={secondaryButton}>
               Cancel
             </button>
-            <button type="button" onClick={send} disabled={mode === "live" && !senderId} className={primaryButton}>
+            <button type="button" onClick={send} disabled={(mode === "live" && !senderId) || Boolean(socialCheck?.problem)} className={primaryButton}>
               <Send size={15} /> {mode === "mock" ? "Simulate send" : "Send now"}
             </button>
           </div>

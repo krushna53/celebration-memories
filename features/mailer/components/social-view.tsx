@@ -108,7 +108,7 @@ export function SocialView() {
                     : !account.configured
                       ? provider === "instagram"
                         ? "Not set up yet — add your Meta app in Instagram Settings."
-                        : "Not set up on the server yet (see .env.example)."
+                        : "Not set up yet — add your LinkedIn app in LinkedIn Settings."
                       : account.connected
                         ? `Connected as ${account.name}${account.expiresAt ? ` · until ${formatMailerDate(account.expiresAt.slice(0, 10))}` : ""}`
                         : provider === "linkedin"
@@ -135,8 +135,8 @@ export function SocialView() {
                     <Link2 size={15} /> Connect
                   </a>
                 )
-              ) : account && provider === "instagram" ? (
-                <button type="button" className={secondaryButton} onClick={() => navigate({ name: "instagram" })}>
+              ) : account ? (
+                <button type="button" className={secondaryButton} onClick={() => navigate({ name: provider })}>
                   Set up
                 </button>
               ) : null}

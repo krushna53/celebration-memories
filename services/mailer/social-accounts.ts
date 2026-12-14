@@ -16,7 +16,8 @@ import { credentialKeysFromEnv, decryptCredential, encryptCredential } from "@/s
  * mailerTenants/{tenantId}/socialAccounts/{provider}. It never reaches the
  * browser.
  *
- * Server env (the app's own LinkedIn / Meta developer apps):
+ * Server env (the app's own LinkedIn / Meta developer apps — the defaults; a
+ * company can save its own on the LinkedIn / Instagram Settings pages):
  *   LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET      — products: "Sign In with LinkedIn using OpenID Connect" + "Share on LinkedIn"
  *   INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET          — "Instagram API with Instagram Login" (business/creator account)
  *   INSTAGRAM_CONFIG_ID (optional)                  — newer Meta apps only offer "Unified login" (Facebook Login
@@ -154,9 +155,114 @@ async function appKeys(provider: SocialProvider, tenantId?: string): Promise<{ i
     const s = await instagramSettings(tenantId);
     return s.appId && s.appSecret ? { id: s.appId, secret: s.appSecret } : null;
   }
-  const id = process.env.LINKEDIN_CLIENT_ID?.trim();
-  const secret = process.env.LINKEDIN_CLIENT_SECRET?.trim();
-  return id && secret ? { id, secret } : null;
+  const s = await linkedinSettings(tenantId);
+  return s.clientId && s.clientSecret ? { id: s.clientId, secret: s.clientSecret } : null;
+}
+
+/**
+ * The LinkedIn developer app used to connect and post. A company can save its
+ * own on the LinkedIn Settings page (mailerTenants/{tenantId}/social/linkedinConfig,
+ * Client Secret encrypted); otherwise LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET
+ * from the server env are used.
+ */
+export interface LinkedInSettings {
+  clientId: string;
+  clientSecret: string;
+  /** LinkedIn-Version header (YYYYMM); empty = automatic. */
+  apiVersion: string;
+  source: "saved" | "server" | "none";
+}
+
+/** What the settings page shows — never the Client Secret itself. */
+export interface LinkedInConfigView {
+  clientId: string;
+  clientSecretSet: boolean;
+  apiVersion: string;
+  /** Saved on the settings page; false = using the server's .env values (if any). */
+  saved: boolean;
+  serverConfigured: boolean;
+  updatedAt: string | null;
+}
+
+interface StoredLinkedInConfig {
+  clientId: string;
+  clientSecret: string; // ciphertext
+  apiVersion: string;
+  updatedAt: string;
+}
+
+const linkedinConfigRef = (tenantId: string) => mailerTenantDoc(tenantId).collection("social").doc("linkedinConfig");
+const linkedinBinding = (tenantId: string) => ({ tenantId, configId: "social-linkedin-app" });
+
+function envLinkedIn(): Omit<LinkedInSettings, "source"> {
+  return {
+    clientId: process.env.LINKEDIN_CLIENT_ID?.trim() ?? "",
+    clientSecret: process.env.LINKEDIN_CLIENT_SECRET?.trim() ?? "",
+    apiVersion: process.env.LINKEDIN_API_VERSION?.trim() ?? "",
+  };
+}
+
+async function storedLinkedInConfig(tenantId: string): Promise<StoredLinkedInConfig | null> {
+  const snap = await linkedinConfigRef(tenantId).get();
+  return snap.exists ? (snap.data() as StoredLinkedInConfig) : null;
+}
+
+/** Saved settings win when they include a Client ID; otherwise the server env (the API version can still be saved alone). */
+export async function linkedinSettings(tenantId: string | undefined): Promise<LinkedInSettings> {
+  const env = envLinkedIn();
+  const saved = tenantId ? await storedLinkedInConfig(tenantId) : null;
+  if (saved?.clientId && saved.clientSecret) {
+    let clientSecret = "";
+    try {
+      clientSecret = decryptCredential(saved.clientSecret, linkedinBinding(tenantId!), keysOrThrow());
+    } catch {
+      throw new MailerError("The saved LinkedIn Client Secret can't be read (the server's encryption key changed). Enter it again in LinkedIn Settings.");
+    }
+    return { clientId: saved.clientId, clientSecret, apiVersion: saved.apiVersion, source: "saved" };
+  }
+  const merged = { ...env, apiVersion: saved?.apiVersion || env.apiVersion };
+  return { ...merged, source: env.clientId && env.clientSecret ? "server" : "none" };
+}
+
+export async function loadLinkedInConfig(tenantId: string): Promise<LinkedInConfigView> {
+  const saved = await storedLinkedInConfig(tenantId);
+  const env = envLinkedIn();
+  return {
+    clientId: saved?.clientId ?? "",
+    clientSecretSet: Boolean(saved?.clientSecret),
+    apiVersion: saved?.apiVersion ?? "",
+    saved: Boolean(saved),
+    serverConfigured: Boolean(env.clientId && env.clientSecret),
+    updatedAt: saved?.updatedAt ?? null,
+  };
+}
+
+/** Saves the company's LinkedIn app. An empty Client Secret keeps the one already saved. */
+export async function saveLinkedInConfig(tenantId: string, input: unknown): Promise<LinkedInConfigView> {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const clientId = field(raw.clientId);
+  const clientSecret = field(raw.clientSecret);
+  const apiVersion = field(raw.apiVersion);
+  if (clientId && !/^[A-Za-z0-9]{8,40}$/.test(clientId)) throw new MailerError("That Client ID doesn't look right — copy it from your LinkedIn app's Auth tab.");
+  if (clientSecret && !/^[A-Za-z0-9._=+/-]{10,200}$/.test(clientSecret)) {
+    throw new MailerError("That Client Secret doesn't look right — copy the Primary Client Secret from your LinkedIn app's Auth tab.");
+  }
+  if (apiVersion && !/^\d{6}$/.test(apiVersion)) throw new MailerError('API version looks like "202510" (year + month) — or leave it empty.');
+
+  const existing = await storedLinkedInConfig(tenantId);
+  let secretCipher = existing?.clientSecret ?? "";
+  if (clientSecret) secretCipher = encryptCredential(clientSecret, linkedinBinding(tenantId), keysOrThrow()).ciphertext;
+  if (!clientId) secretCipher = "";
+  if (clientId && !secretCipher) throw new MailerError("Add the Client Secret too — the Client ID doesn't work without it.");
+
+  const next: StoredLinkedInConfig = { clientId, clientSecret: secretCipher, apiVersion, updatedAt: new Date().toISOString() };
+  await linkedinConfigRef(tenantId).set(next);
+  return loadLinkedInConfig(tenantId);
+}
+
+export async function clearLinkedInConfig(tenantId: string): Promise<LinkedInConfigView> {
+  await linkedinConfigRef(tenantId).delete();
+  return loadLinkedInConfig(tenantId);
 }
 
 export async function socialConfigured(provider: SocialProvider, tenantId?: string): Promise<boolean> {
@@ -498,7 +604,7 @@ export async function socialCredentials(
   tenantId: string,
   provider: SocialProvider,
   fetcher: typeof fetch = fetch,
-): Promise<{ accountId: string; token: string; name: string; graphHost: "facebook" | "instagram"; graphVersion: string }> {
+): Promise<{ accountId: string; token: string; name: string; graphHost: "facebook" | "instagram"; graphVersion: string; apiVersion: string }> {
   const snap = await accountRef(tenantId, provider).get();
   if (!snap.exists) throw new MailerError(`${provider === "linkedin" ? "LinkedIn" : "Instagram"} isn't connected.`);
   const d = snap.data() as StoredAccount;
@@ -530,5 +636,6 @@ export async function socialCredentials(
     }
   }
   const graphVersion = provider === "instagram" ? (await instagramSettings(tenantId)).graphVersion : "";
-  return { accountId: d.accountId, token, name: d.name, graphHost: d.graphHost ?? "instagram", graphVersion };
+  const apiVersion = provider === "linkedin" ? (await linkedinSettings(tenantId)).apiVersion : "";
+  return { accountId: d.accountId, token, name: d.name, graphHost: d.graphHost ?? "instagram", graphVersion, apiVersion };
 }

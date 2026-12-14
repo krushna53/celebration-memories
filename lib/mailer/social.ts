@@ -37,14 +37,114 @@ export interface SocialPost {
   /** Work anniversaries: years per person (same order as the names). */
   years: number[];
   caption: string;
+  /**
+   * Per-network text from the Publish page (LinkedIn and Instagram each get
+   * their own version). A network without one posts `caption`.
+   */
+  captions?: Partial<Record<SocialProvider, string>>;
   /** Set once an admin edits the caption — new names then don't overwrite it. */
   captionEdited: boolean;
-  /** Public JPEG of the card (Instagram fetches it from here). */
+  /** Public JPEG of the square card (the Social posts page; the fallback for both networks). */
   imageUrl: string | null;
+  /**
+   * Each network's own card: a wide 1200×627 one for LinkedIn and a tall
+   * 1080×1350 (4:5) one for Instagram. A network without one posts `imageUrl`.
+   */
+  images?: Partial<Record<SocialProvider, string>>;
+  /** Brand colours, logo and company name the cards were drawn with — a change redraws an unposted draft's cards. */
+  cardKey?: string;
   status: "draft" | "posted" | "dismissed";
   targets: Partial<Record<SocialProvider, SocialTarget>>;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * A campaign's own LinkedIn / Instagram post (Campaign editor → "Also share
+ * on"): a public post that goes out together with the email — a card
+ * (headline + line, brand colours) and a caption per network. Stored per
+ * campaign, separately from the birthday / anniversary drafts.
+ */
+export interface CampaignSocialPost {
+  /** The campaign's id. */
+  id: string;
+  /** Big text on the card, e.g. "Happy Diwali". */
+  headline: string;
+  /** Smaller line under it, e.g. "Wishing you light, joy and prosperity". */
+  subline: string;
+  captions: Partial<Record<SocialProvider, string>>;
+  /**
+   * "email" (default): the picture is the email itself, drawn in the admin's
+   * browser; "card": a simple card from `headline` / `subline`.
+   */
+  imageSource?: "email" | "card";
+  images: Partial<Record<SocialProvider, string>>;
+  /** What the cards were drawn with (headline, line, brand, company) — a change draws them again. */
+  cardKey: string;
+  targets: Partial<Record<SocialProvider, SocialTarget>>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Campaign types that can also be shared publicly — not invitations, which are personal. */
+export const SHAREABLE_CAMPAIGN_KINDS = ["diwali", "new_year", "announcement"] as const;
+
+export function campaignCanBeShared(kind: string): boolean {
+  return (SHAREABLE_CAMPAIGN_KINDS as readonly string[]).includes(kind);
+}
+
+export const CAMPAIGN_HEADLINE_MAX = 60;
+export const CAMPAIGN_SUBLINE_MAX = 120;
+
+/** Removes {{tokens}} — a public post has no recipient to fill them in for. */
+export function withoutTokens(text: string): string {
+  return text
+    .replace(/\{\{\s*[\w.]+\s*\}\}/g, "")
+    .replace(/[ \t]+([,.!?])/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/** The card's starting text for a campaign. */
+export function defaultCampaignCard(kind: string, subject: string): { headline: string; subline: string } {
+  if (kind === "diwali") return { headline: "Happy Diwali", subline: "Wishing you light, joy and prosperity" };
+  if (kind === "new_year") return { headline: "Happy New Year", subline: "Thank you for being part of our journey" };
+  const clean = withoutTokens(subject).replace(/[,\s]+$/, "");
+  return { headline: (clean || "An update from our team").slice(0, CAMPAIGN_HEADLINE_MAX), subline: "" };
+}
+
+export function campaignHashtags(kind: string): string {
+  return kind === "diwali" ? "#HappyDiwali #Diwali #FestivalOfLights" : kind === "new_year" ? "#HappyNewYear #NewYear" : "#Announcement";
+}
+
+/**
+ * The email's own text for a public post: the message (tokens already filled
+ * in for "friends") without the personal greeting line ("Dear friends,") or
+ * leftover {{tokens}}, then the campaign's hashtags.
+ */
+export function captionFromEmail(message: string, kind: string, network: SocialProvider): string {
+  const lines = withoutTokens(message.replace(/\r\n/g, "\n")).split("\n");
+  let first = 0;
+  while (first < lines.length && !lines[first]!.trim()) first += 1;
+  const opener = lines[first]?.trim() ?? "";
+  if (opener.length < 60 && /^(dear|hi|hello|hey|namaste|greetings)\b/i.test(opener)) lines.splice(first, 1);
+  const text = lines
+    .map((l) => l.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const tags = campaignHashtags(kind);
+  const max = NETWORK_TEXT_MAX[network] - tags.length - 2;
+  const fitted = text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+  return [fitted, tags].filter(Boolean).join("\n\n");
+}
+
+/** A simple starting caption (Write with AI does better): the card's text, a sign-off and hashtags. */
+export function defaultCampaignCaption(kind: string, headline: string, subline: string, companyName: string, network: SocialProvider): string {
+  const tags = campaignHashtags(kind);
+  const sign = companyName.trim() ? `— Team ${companyName.trim()}` : "";
+  const lead = `${headline.trim()}${/[!.?]$/.test(headline.trim()) ? "" : "!"}${network === "instagram" ? " ✨" : ""}`;
+  return [lead, subline.trim(), sign, tags].filter(Boolean).join("\n\n");
 }
 
 export interface SocialAccountView {
@@ -72,6 +172,17 @@ export const SOCIAL_TOKENS = [
 
 /** Instagram allows 2,200 characters, LinkedIn 3,000. */
 export const CAPTION_MAX = 2200;
+export const NETWORK_TEXT_MAX: Record<SocialProvider, number> = { linkedin: 3000, instagram: CAPTION_MAX };
+
+/** The text a network posts: its own version from the Publish page, else the shared caption. */
+export function captionFor(post: Pick<SocialPost, "caption" | "captions">, network: SocialProvider): string {
+  return post.captions?.[network]?.trim() || post.caption;
+}
+
+/** The card a network posts: its own design (wide for LinkedIn, tall for Instagram), else the square card. */
+export function imageFor(post: Pick<SocialPost, "imageUrl" | "images">, network: SocialProvider): string | null {
+  return post.images?.[network] || post.imageUrl;
+}
 
 export function defaultSocialSettings(): SocialSettings {
   return {
