@@ -3,7 +3,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { getCashfreeOrder, isCashfreeOrderPaid } from "@/lib/cashfree";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { weddingPublicationPrice } from "@/lib/wedding-publication";
+import { weddingPublicationPriceFor } from "@/lib/wedding-publication";
 import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { cashfreeSettings } from "@/services/cashfree-settings";
 
@@ -36,7 +36,7 @@ export async function reconcileWeddingPublication(id: string, userId?: string) {
   const orderId = weddingOrderPrefix + id;
   const verified = await getCashfreeOrder(orderId);
   if (isCashfreeOrderPaid(verified, {
-    orderId, amount: weddingPublicationPrice.amountPaise / 100, currency: weddingPublicationPrice.currency,
+    orderId, amount: weddingPublicationPriceFor(order.design_slug).amountPaise / 100, currency: weddingPublicationPriceFor(order.design_slug).currency,
   })) {
     const { data, error } = await supabaseAdmin().rpc("confirm_wedding_publication", { target: id });
     if (error) throw error;
