@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
 import { reconcilePlanOrder } from "@/services/plan-orders";
+import { reconcileWeddingPublication, weddingOrderPrefix } from "@/services/wedding-publication-orders";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
  if (Number(request.headers.get("content-length")) > 100_000) return new Response("Too large",{status:413});
@@ -11,7 +12,12 @@ export async function POST(request: Request) {
   if(!await verifyCashfreeWebhook(raw,request.headers.get("x-webhook-timestamp"),request.headers.get("x-webhook-signature"))) return new Response("Invalid signature",{status:401});
   let payload;
   try {payload=JSON.parse(raw);} catch {return new Response("Invalid JSON",{status:400});}
-  const id=typeof payload?.data?.order?.order_id === "string" ? localOrderId(payload.data.order.order_id) : null;
+  const remoteId = payload?.data?.order?.order_id;
+  if (typeof remoteId === "string" && remoteId.startsWith(weddingOrderPrefix)) {
+   await reconcileWeddingPublication(remoteId.slice(weddingOrderPrefix.length));
+   return NextResponse.json({received:true});
+  }
+  const id=typeof remoteId === "string" ? localOrderId(remoteId) : null;
   if(!id) return NextResponse.json({received:true});
   // A fresh provider lookup is authoritative for success, failure and retries.
   await reconcilePlanOrder(id);

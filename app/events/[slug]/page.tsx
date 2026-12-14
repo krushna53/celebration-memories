@@ -1,3 +1,4 @@
+import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -34,7 +35,15 @@ const loadEvent = cache(async (slug: string): Promise<EventRecord | null> => {
 
 export async function generateMetadata({ params }: PublicEventPageProps): Promise<Metadata> {
   const { slug } = await params;
-  return buildEventMetadata(await loadEvent(slug));
+  const event = await loadEvent(slug);
+  const metadata = await buildEventMetadata(event);
+  if (slug !== PUNJABI_DEMO_SLUG || !event?.shortDescription) return metadata;
+  return {
+    ...metadata,
+    description: event.shortDescription,
+    openGraph: { ...metadata.openGraph, description: event.shortDescription },
+    twitter: { ...metadata.twitter, description: event.shortDescription },
+  };
 }
 
 export default async function PublicEventPage({ params }: PublicEventPageProps) {
@@ -52,7 +61,7 @@ export default async function PublicEventPage({ params }: PublicEventPageProps) 
   return (
     <>
       {/* No schema.org Event while the date is still being voted on — its startDate would be a placeholder. */}
-      {event.datePollOpen ? null : <EventJsonLd event={event} />}
+      {event.datePollOpen || event.slug === PUNJABI_DEMO_SLUG ? null : <EventJsonLd event={event} />}
       <EventLandingPage event={event} />
     </>
   );

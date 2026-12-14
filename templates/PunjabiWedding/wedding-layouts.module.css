@@ -1,0 +1,430 @@
+.custom:is([data-palette="beige"], [data-palette="marigold"]) {
+  color: #38271e;
+  background: var(--wedding-paper);
+}
+.custom[data-palette="beige"] {
+  --wedding-paper: #f8eee7;
+  --wedding-accent: #ead4c6;
+}
+.custom[data-palette="marigold"] {
+  --wedding-paper: #fff4d8;
+  --wedding-accent: #edcf85;
+}
+.custom:is([data-palette="beige"], [data-palette="marigold"]) :is(section, [id="ceremonies"] li, header > div) {
+  color: #38271e;
+  background-color: var(--wedding-paper);
+}
+.custom:is([data-palette="beige"], [data-palette="marigold"]) :is([id="closing"], [id="countdown"]) {
+  background-color: var(--wedding-accent);
+}
+.custom[data-typography="sans"] :is(h1,h2,h3) { font-family: var(--font-sans), system-ui, sans-serif; }
+.custom[data-typography="book"] :is(h1,h2,h3) { font-family: "Palatino Linotype", Palatino, "Book Antiqua", serif; }
+.custom[data-decoration="simple"] :is(section, header > div) { background-image: none; }
+.custom[data-decoration="simple"] section::before,
+.custom[data-decoration="simple"] :is(section, section h2)::after { display: none; }
+.custom[data-decoration="florals"] :is([id="welcome"], [id="closing"]) {
+  background-image: url("/punjabi-wedding/fresh-flowers.webp");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: min(55%, 24rem) auto;
+  padding-bottom: clamp(5rem, 10vw, 9rem);
+}
+
+.royal {
+  --paper: #fff8ea;
+  --wash: #f4e5c9;
+  --ink: #70252b;
+  --body: #42352c;
+  --trim: #b38a49;
+  --cta: #781a23;
+  --cta-text: #fff8e7;
+  --card: #fffaed;
+  --scene: url("/punjabi-wedding/royal-decor.webp");
+  --detail: url("/punjabi-wedding/royal-detail.webp");
+}
+.editorial {
+  --paper: #faf5ee;
+  --wash: #eee1d4;
+  --ink: #54351f;
+  --body: #392918;
+  --trim: #a9815d;
+  --cta: transparent;
+  --cta-text: #442a19;
+  --card: #fffaf3;
+  --scene: url("/punjabi-wedding/editorial-decor.webp");
+  --detail: url("/punjabi-wedding/editorial-detail.webp");
+}
+.phulkari {
+  --paper: #fff4d5;
+  --wash: #ffe8ba;
+  --ink: #990447;
+  --body: #431d29;
+  --trim: #d9872c;
+  --cta: #a9004b;
+  --cta-text: #fff8e8;
+  --card: #fff8e4;
+  --scene: url("/punjabi-wedding/phulkari-decor.webp");
+  --detail: url("/punjabi-wedding/phulkari-detail.webp");
+}
+.cinematic {
+  --paper: #320c12;
+  --wash: #21070a;
+  --ink: #ffda90;
+  --body: #fff0dd;
+  --trim: #bd8a46;
+  --cta: #2d0c10c9;
+  --cta-text: #ffe3ae;
+  --card: #350e13;
+  --scene: url("/punjabi-wedding/cinematic-decor.webp");
+  --detail: url("/punjabi-wedding/cinematic-detail.webp");
+}
+
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) {
+  color: var(--body);
+  background: var(--paper);
+}
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) :is(h1,h2,h3) {
+  color: var(--ink);
+}
+.hero {
+  display: grid;
+  position: relative;
+  text-align: center;
+  background-color: var(--paper);
+  background-image: var(--scene);
+  background-position: center top;
+  background-size: cover;
+}
+.invitation {
+  color: var(--body);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .6rem;
+  padding: clamp(1.7rem, 5vw, 4rem) 1.15rem;
+}
+.invitation h1 {
+  max-width: 15ch;
+  font-size: clamp(2.3rem, 6.7vw, 6.3rem);
+  letter-spacing: -.045em;
+}
+.invitation > p {
+  margin: 0;
+  max-width: 36ch;
+  color: inherit;
+}
+.invitation time { font-weight: 600; }
+.artwork {
+  position: relative;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+}
+.artwork img { width: 100%; height: auto; }
+.flourish {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+  color: var(--trim);
+}
+.flourish::before, .flourish::after {
+  content: "";
+  width: clamp(1.3rem, 4vw, 3rem);
+  height: 1px;
+  background: currentColor;
+}
+.heroLinks { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: .45rem; }
+.heroLinks a {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  border: 1px solid var(--trim);
+  border-radius: 99rem;
+  padding: .55rem clamp(.75rem, 3vw, 1.45rem);
+  color: var(--cta-text);
+  background: var(--cta);
+  font-size: .9rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.heroLinks a:hover { filter: brightness(1.15); }
+.heroLinks a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.royal .hero, .phulkari .hero { justify-items: center; background-size: 100% auto; background-repeat: no-repeat; }
+.royal .hero:not(:has(.artwork)), .phulkari .hero:not(:has(.artwork)) { padding-top: clamp(12rem, 39vw, 31rem); }
+.royal .invitation, .phulkari .invitation {
+  margin-top: clamp(-3rem, -4vw, -1rem);
+  width: min(calc(100% - 1.5rem), 54rem);
+  border: 4px double var(--trim);
+  border-radius: 25% 25% 1rem 1rem / 2.4rem 2.4rem 1rem 1rem;
+  background: radial-gradient(ellipse at center, var(--paper) 52%, var(--wash));
+}
+.royal .hero:has(.artwork) { background-image: none; }
+.royal .hero:has(.artwork) .invitation { margin-top: 1rem; }
+.phulkari .hero { background-color: #a60745; }
+.phulkari .invitation {
+  border: 4px dashed #e29335;
+  box-shadow: 0 0 0 2px #b52465, 0 0 0 5px #fbc84b;
+}
+.phulkari .invitation h1, .phulkari :is([id="welcome"],[id="ceremonies"]) h2 {
+  font-style: italic;
+}
+.editorial .hero {
+  min-height: clamp(31rem, 60vw, 53rem);
+  align-items: center;
+  background-position: center;
+}
+.editorial .invitation { justify-items: start; text-align: start; padding-inline: clamp(1.5rem, 10vw, 10rem); }
+.editorial .invitation h1 {
+  text-transform: uppercase;
+  font-weight: 400;
+  max-width: 10ch;
+  line-height: .98;
+}
+.editorial .invitation .flourish { font-size: 0; margin-block: .65rem; }
+.editorial .invitation .flourish::after { display: none; }
+.editorial .heroLinks a { border-radius: 0; letter-spacing: .08em; text-transform: uppercase; font-size: .75rem; }
+.editorial .artwork, .cinematic .artwork { max-width: 32rem; padding: 1rem; }
+.editorial .artwork img, .cinematic .artwork img { border-radius: 1rem; }
+.cinematic .hero {
+  align-items: center;
+  min-height: clamp(31rem, 68vw, 57rem);
+  padding: clamp(5rem, 13vw, 10rem) 0;
+  background-image: radial-gradient(ellipse at center, #1f04068a, transparent 80%), var(--scene);
+  background-position: center;
+}
+.cinematic .invitation {
+  max-width: 68rem;
+  margin-inline: auto;
+  text-shadow: 0 2px 12px #100406;
+}
+.cinematic .invitation h1 { font-weight: 400; }
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) :is([id="welcome"],[id="guest-details"],[id="ceremonies"],[id="closing"],[id="countdown"]) {
+  background: var(--paper);
+}
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) :is([id="welcome"],[id="guest-details"],[id="ceremonies"]) {
+  padding-block: clamp(2.6rem, 5vw, 5.25rem);
+}
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) [id="countdown"] {
+  color: var(--body);
+  background-color: var(--wash);
+  border-color: var(--trim);
+}
+.royal [id="countdown"] {
+  width: min(calc(100% - 2rem), 53rem);
+  margin: 1rem auto 0;
+  border: 4px double var(--trim);
+  border-radius: 3rem .85rem;
+}
+.editorial [id="countdown"] h2 {
+  font-family: var(--font-sans), sans-serif;
+  text-transform: uppercase;
+  font-size: clamp(.73rem, 1.4vw, 1rem);
+  letter-spacing: .2em;
+}
+.phulkari [id="countdown"] {
+  color: #fff3d4;
+  background: #9a0844;
+  border-block: 5px dotted #ffb440;
+}
+.phulkari [id="countdown"] h2 { color: inherit; }
+.cinematic [id="countdown"] {
+  background: radial-gradient(ellipse at bottom, #601721, var(--wash));
+}
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) [id="countdown"] dl {
+  margin-inline: auto;
+  max-width: 32rem;
+  display: grid;
+  gap: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) [id="countdown"] dl > div + div {
+  border-inline-start: 1px solid var(--trim);
+}
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) [id="countdown"] dt {
+  font-size: clamp(.57rem, 1.5vw, .75rem);
+}
+.royal [id="welcome"] { background: linear-gradient(var(--paper) 35%, #fff1d7e0), var(--scene) center bottom / cover; }
+.editorial [id="welcome"] { background: linear-gradient(#fffaf1db, #fffaf0dc), var(--scene) center / cover; }
+.phulkari [id="welcome"] { border-bottom: 5px dotted #ef8f32; }
+.cinematic [id="welcome"], .cinematic [id="closing"] {
+  background: linear-gradient(#300e14e8, #320c12e8), var(--scene) center / cover;
+}
+.cinematic [id="welcome"] > p:first-child { color: #f9d69c; }
+.cinematic :is([id="welcome"],[id="guest-details"]) :is(a,p) { color: var(--body); }
+
+.sectionTitle {
+  display: inline-block;
+  padding: .45rem clamp(.65rem, 4vw, 2.5rem);
+  border: 4px double var(--trim);
+  border-radius: 2.5rem .65rem;
+}
+.editorial .sectionTitle { border: 0; font-size: clamp(1rem, 2vw, 1.6rem); letter-spacing: .13em; text-transform: uppercase; }
+.phulkari .sectionTitle { border: 4px dotted #d16039; }
+.cinematic .sectionTitle { background: #501019; }
+:is(.royal,.editorial,.phulkari,.cinematic,.rajasthani,.christian,.maharashtrian,.southIndian) li.ceremony {
+  display: grid;
+  grid-template-columns: clamp(4.5rem, 21vw, 8.5rem) minmax(0, 1fr);
+  gap: .8rem;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--trim);
+  border-radius: .95rem;
+  background: var(--card);
+  padding: .35rem;
+}
+.ceremony > div { padding: .3rem .35rem .3rem 0; }
+.ceremony h3 { margin: .2rem 0 .4rem; }
+.ceremony p { color: var(--body); }
+.ceremonyArt {
+  border-radius: .7rem;
+  background: var(--detail) center / cover, var(--wash);
+  min-height: 6rem;
+}
+.ceremony:nth-child(even) .ceremonyArt {
+  background-image: var(--scene);
+}
+.custom[data-palette="beige"], .custom[data-palette="marigold"] {
+  --paper: var(--wedding-paper);
+  --wash: var(--wedding-accent);
+  --body: #38271e;
+  --ink: #58292b;
+  --card: var(--wedding-paper);
+}
+.custom[data-typography="sans"] :is(h1,h2,h3) { font-style: normal; }
+.custom[data-decoration="simple"] :is(.hero,[id="welcome"],[id="closing"]) { background-image: none; }
+.custom[data-decoration="simple"] .flourish { display: none; }
+@media (min-width: 55rem) {
+  .royal .artwork, .phulkari .artwork { max-width: 58rem; }
+  .royal .hero, .phulkari .hero { background-size: 100% min(55vw, 41rem); }
+  .royal .invitation, .phulkari .invitation { margin-top: -4.5rem; }
+}
+@media (max-width: 35rem) {
+  .editorial .hero { background-position: 42% top; }
+  .editorial .invitation { padding-inline: 1.75rem; }
+  .cinematic .hero {
+    background-size: cover, 100% 100%;
+    min-height: 30rem;
+    padding-top: 6.5rem;
+  }
+  .cinematic .invitation { padding-inline: 2rem; }
+}
+
+.rajasthani {
+  --paper: #f9eddb;
+  --wash: #f1d4bc;
+  --ink: #7c3828;
+  --body: #482e24;
+  --trim: #a9623c;
+  --cta: #80372b;
+  --cta-text: #fff5e7;
+  --card: #fff1de;
+  --scene: url("/punjabi-wedding/rajasthani-decor.webp");
+  --detail: var(--scene);
+}
+.christian {
+  --paper: #fffbf5;
+  --wash: #eef0e5;
+  --ink: #394b3f;
+  --body: #414339;
+  --trim: #807d59;
+  --cta: #485b4d;
+  --cta-text: #fffaf0;
+  --card: #fcfaf4;
+  --scene: url("/punjabi-wedding/christian-decor.webp");
+  --detail: var(--scene);
+}
+.maharashtrian {
+  --paper: #fff4df;
+  --wash: #f3d8a3;
+  --ink: #75233b;
+  --body: #462322;
+  --trim: #a66c29;
+  --cta: #76253c;
+  --cta-text: #fff7dc;
+  --card: #fff7e9;
+  --scene: url("/punjabi-wedding/maharashtrian-decor.webp");
+  --detail: var(--scene);
+}
+.southIndian {
+  --paper: #fff9e7;
+  --wash: #e5ecd7;
+  --ink: #284632;
+  --body: #343829;
+  --trim: #8e6c35;
+  --cta: #254b37;
+  --cta-text: #fff7e2;
+  --card: #fbf5e6;
+  --scene: url("/punjabi-wedding/south-indian-decor.webp");
+  --detail: var(--scene);
+}
+.rajasthani .hero, .southIndian .hero {
+  background-size: auto, cover;
+  background-image: linear-gradient(#4020191c, #321a21b0), var(--scene);
+  align-items: end;
+  min-height: clamp(32rem, 64vw, 51rem);
+}
+.rajasthani .invitation {
+  width: min(calc(100% - 2rem), 47rem);
+  margin: 2rem auto 0;
+  border: 5px double var(--trim);
+  border-radius: 48% 48% .5rem .5rem / 4.5rem 4.5rem .5rem .5rem;
+  background: var(--paper);
+}
+.christian .hero, .maharashtrian .hero {
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  min-height: clamp(30rem, 56vw, 47rem);
+}
+.christian .hero::before, .maharashtrian .hero::before {
+  content: "";
+  background: var(--scene) center / cover;
+}
+.christian .hero:has(.artwork)::before, .maharashtrian .hero:has(.artwork)::before { display: none; }
+.christian .artwork, .maharashtrian .artwork { display: grid; align-items: center; }
+.christian .invitation, .maharashtrian .invitation {
+  align-content: center;
+  background: var(--paper);
+}
+.christian .invitation h1 { font-style: italic; line-height: 1.02; }
+.christian .heroLinks a { border-radius: .15rem; }
+.christian .sectionTitle { border: 0; border-bottom: 1px solid var(--trim); border-radius: 0; }
+.christian [id="ceremonies"] ol { max-width: 46rem; grid-template-columns: 1fr; }
+.maharashtrian .invitation {
+  border-block: 7px double var(--trim);
+  background: radial-gradient(var(--paper), var(--wash));
+}
+.maharashtrian .sectionTitle { border-radius: 0; border-style: double; }
+.maharashtrian [id="countdown"] { border-block: 5px double var(--trim); }
+.southIndian .invitation {
+  width: min(calc(100% - 2rem), 52rem);
+  margin: 2.75rem auto 0;
+  border: 4px double var(--trim);
+  border-radius: 0;
+  background: linear-gradient(#fff9eff5, var(--paper));
+}
+.southIndian .sectionTitle { border-radius: 0; }
+.southIndian .heroLinks a { border-radius: .3rem; }
+
+.royal [id="ceremonies"] ol { max-width: 58rem; grid-template-columns: minmax(0, 1fr); }
+.royal li.ceremony {
+  grid-template-columns: minmax(5rem, 25%) minmax(0, 1fr);
+  gap: clamp(.8rem, 3vw, 2rem);
+  padding: 0 0 .85rem;
+  border: 0;
+  border-bottom: 1px solid var(--trim);
+  border-radius: 0;
+  background: transparent;
+}
+.royal li.ceremony:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(5rem, 25%); }
+.royal li.ceremony:nth-child(even) > :is(img,span) { grid-column: 2; grid-row: 1; }
+.royal li.ceremony:nth-child(even) > div { grid-column: 1; grid-row: 1; }
+.ceremonyPhoto { width: 100%; height: 100%; object-fit: cover; border-radius: .7rem; }
+.ceremonyDirections { display: inline-block; margin-block-start: .4rem; text-decoration: underline; }
+.memoryFilm { width: min(100%, 52rem); margin: 1.25rem auto 0; border-radius: .75rem; }
+
+@media (max-width: 43rem) {
+  .christian .hero, .maharashtrian .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .christian .hero::before, .maharashtrian .hero::before { aspect-ratio: 3 / 2; }
+  .rajasthani .hero, .southIndian .hero { min-height: 34rem; }
+}
+
+.artworkFallback { display: block; aspect-ratio: 3 / 2; background: var(--scene) center / cover; }

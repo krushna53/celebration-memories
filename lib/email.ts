@@ -342,3 +342,22 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+
+/** Returns a delivery result so the owner can fall back to sharing the link. */
+export async function sendClientEventInvitation(to: string, eventTitle: string, url: string): Promise<boolean> {
+  const client = getClient();
+  if (!client) return false;
+  try {
+    const { error } = await client.emails.send({
+      from: getFromAddress(),
+      to,
+      subject: "Your EveryMoment event editing invitation",
+      html: `<p>You’ve been invited to edit <strong>${escapeHtml(eventTitle)}</strong> on EveryMoment.</p>
+        <p><a href="${escapeHtml(url)}">Accept editing invitation</a></p>
+        <p>Verify this email address with a sign-in code. This invitation expires in 24 hours and can be accepted once.</p>`,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}

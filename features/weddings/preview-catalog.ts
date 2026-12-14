@@ -1,0 +1,35 @@
+import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
+import type { WeddingThemeId } from "@/lib/wedding-themes";
+
+export const weddingDesignsHref = `/events/${PUNJABI_DEMO_SLUG}/designs`;
+
+interface WeddingPreviewDesign {
+  slug: string;
+  label: string;
+  theme: WeddingThemeId;
+  opening: string;
+  image: string;
+}
+
+export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
+  { slug: "royal-punjabi-palace", label: "Royal Punjabi Palace", theme: "royal", opening: "curtain-gold", image: "couple-caricature.webp" },
+  { slug: "royal-punjabi-palace-v2", label: "Royal Punjabi Palace v2", theme: "royalV2", opening: "curtain-gold", image: "royal-palace-v2.webp" },
+  { slug: "modern-luxury", label: "Modern Luxury", theme: "editorial", opening: "ivory-rose", image: "editorial-decor.webp" },
+  { slug: "punjabi-phulkari", label: "Punjabi Phulkari", theme: "phulkari", opening: "curtain-phulkari", image: "phulkari-couple.webp" },
+  { slug: "cinematic-wedding", label: "Cinematic Wedding", theme: "cinematic", opening: "curtain-velvet", image: "cinematic-decor.webp" },
+  { slug: "royal-rajasthani", label: "Royal Rajasthani", theme: "rajasthani", opening: "palace-gold", image: "rajasthani-decor.webp" },
+  { slug: "christian-elegance", label: "Christian Elegance", theme: "christian", opening: "curtain-ivory", image: "christian-decor.webp" },
+  { slug: "maharashtrian-tradition", label: "Maharashtrian Tradition", theme: "maharashtrian", opening: "curtain-gold", image: "maharashtrian-decor.webp" },
+  { slug: "south-indian-heritage", label: "South Indian Heritage", theme: "southIndian", opening: "ivory-wax", image: "south-indian-decor.webp" },
+  { slug: "royal-wax-seal", label: "Royal Wax Seal", theme: "royal", opening: "envelope", image: "royal-decor.webp" },
+  { slug: "candlelit-envelope", label: "Candlelit Envelope", theme: "cinematic", opening: "burgundy", image: "cinematic-detail.webp" },
+];
+
+export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
+  const selection = new URLSearchParams({
+    weddingTheme: design.theme,
+    openingStyle: design.opening,
+    coupleCaricature: "theme-default",
+  });
+  return `/events/${PUNJABI_DEMO_SLUG}/edit?${selection}`;
+}

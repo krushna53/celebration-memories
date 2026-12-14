@@ -64,6 +64,8 @@ function withRefCookie(response: NextResponse, refCode: string | null): NextResp
  *    header is read.
  */
 export async function middleware(request: NextRequest) {
+  // The ChatGPT app's MCP endpoint (app/mcp/route.ts) and its OAuth metadata are called server-to-server: no cookies to set.
+  if (request.nextUrl.pathname === "/mcp" || request.nextUrl.pathname.startsWith("/.well-known/")) return NextResponse.next();
   // Overwrite rather than trust a caller's header. Used only as a safe local
   // post-login destination, never as an authorization credential.
   request.headers.set("x-event-request-path", request.nextUrl.pathname + request.nextUrl.search);
@@ -85,7 +87,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // /signup reads the session like /login does.
-  if (!request.nextUrl.pathname.startsWith("/admin") && request.nextUrl.pathname !== "/login" && !/^\/(events|invite|event-access|event-day|session|share|reels|games|plan|p|media|api|signup)($|\/)/.test(request.nextUrl.pathname)) {
+  if (!request.nextUrl.pathname.startsWith("/admin") && request.nextUrl.pathname !== "/login" && !/^\/(events|invite|client-dashboard|client-access|event-access|event-day|session|share|reels|games|plan|p|media|api|signup)($|\/)/.test(request.nextUrl.pathname)) {
     // Every other route: no session to refresh, just carry the referral cookie forward.
     return finish(NextResponse.next({ request }));
   }

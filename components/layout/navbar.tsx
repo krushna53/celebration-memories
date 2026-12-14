@@ -178,7 +178,11 @@ export function Navbar({
           <Link
             href={homeHref}
             onClick={handleBrandClick}
-            className="flex min-w-0 items-center gap-2 font-display text-base tracking-wide text-gold-300 sm:text-lg"
+            className={cn(
+              "flex min-w-0 items-center gap-2 font-display text-base tracking-wide text-gold-300 sm:text-lg",
+              // the platform logo never gets squeezed out by a long link list
+              honoreeName === SITE_NAME && "shrink-0",
+            )}
           >
             {/*
             The brand mark only ever shows on platform-level pages

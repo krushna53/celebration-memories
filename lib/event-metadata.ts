@@ -1,3 +1,4 @@
+import { PUNJABI_ART, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
 import { cache } from "react";
 import type { Metadata } from "next";
 
@@ -44,7 +45,7 @@ export const resolveEventCoverImage = cache(async function resolveEventCoverImag
     return publicMediaUrl("gallery", event.shareImagePath);
   }
   try {
-    return await getCoverPhoto(event.id);
+    return await getCoverPhoto(event.id) ?? (event.templateSlug === PUNJABI_TEMPLATE ? new URL(PUNJABI_ART, SITE_URL).href : null);
   } catch (err) {
     console.error("resolveEventCoverImage failed to load cover photo:", err);
     return null;

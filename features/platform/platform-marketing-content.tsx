@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
+import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { SiteShell } from "@/components/layout/site-shell";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -172,8 +173,8 @@ const FEATURE_GROUPS = [
  * exist on it.
  */
 export const PLATFORM_NAV_LINKS = [
-  { label: "Samples", href: "/samples" },
-  { label: "Pricing", href: "/pricing" },
+  // one entry for both design galleries: wedding designs and the other sample events are tabs on it (DesignTabs)
+  { label: "Designs", href: weddingDesignsHref },
   { label: "Corporate", href: "/corporate" },
   { label: "AI Image Tool", href: "/ai-invitation-image" },
   { label: "Build RSVP / Form", href: "/forms/new" },

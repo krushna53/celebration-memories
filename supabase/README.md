@@ -242,3 +242,13 @@ reuse `services/storage-usage.ts`'s existing Storage-listing logic
 (already proven to run fine inside a Next Server Component on
 `/admin/storage`) without reimplementing it in Deno. See that route's
 own header comment for the full reasoning.
+
+## Client Event Access
+
+Apply the Client Event Access migration and the Simran–Arjun demo migration before deploying the corresponding app code. The demo seed inserts only `simran-arjun-punjabi-wedding` and leaves an existing row for that slug intact. It starts unpublished and unlisted. After the production build includes the Punjabi Wedding template, publish the demo and make it public from the owner dashboard.
+
+Update the hosted **Confirm signup** and **Magic Link** bodies using the templates above. Both include the Supabase `{{ .Token }}` value for the client portal's email code flow and keep their links for the app's existing auth screens. Confirm that hosted Auth can send mail to external addresses. Admin invitation email uses the application's existing `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. The invite panel also returns a shareable link when email delivery fails.
+
+Owners can open **All Events → Invite Client to Edit**. Returning clients sign in at `/client-access` and see their assigned events at `/client-dashboard`. The portal saves content directly to the event's current version. Platform owners and the existing event management tools still control publication, gallery moderation and uploaded media.
+
+On a staging deployment, smoke-test a new email and an existing EveryMoment account. Verify invitation acceptance happens after code verification, the same link cannot be reused, and resend invalidates the earlier link. Check that the editor and preview reject other event IDs and that revocation takes effect in an already-open editor. The rollback-only database checks are in `supabase/tests/client-event-access.sql`.
