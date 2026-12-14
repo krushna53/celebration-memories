@@ -15,13 +15,13 @@ import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 
 export const metadata = { title: "Wedding invitation checkout", robots: { index: false, follow: false } };
 
-export default async function WeddingPreviewCheckout({ params, searchParams }: { params: Promise<{ slug: string; design: string }>; searchParams: Promise<{ order?: string }> }) {
-  const { slug, design } = await params;
+export default async function WeddingPreviewCheckout({ params, searchParams }: { params: Promise<{ design: string }>; searchParams: Promise<{ order?: string }> }) {
+  const { design } = await params;
   const variant = weddingPreviewCatalog.find((item) => item.slug === design);
-  if (slug !== PUNJABI_DEMO_SLUG || !variant) notFound();
+  if (!variant) notFound();
 
   const checkoutPath = `${weddingDesignsHref}/${variant.slug}/checkout`;
-  const [user, event, query] = await Promise.all([getClientUser(), getEventBySlug(slug), searchParams]);
+  const [user, event, query] = await Promise.all([getClientUser(), getEventBySlug(PUNJABI_DEMO_SLUG), searchParams]);
   if (!event || event.pageStatus !== "published" || event.templateSlug !== "punjabi-wedding") notFound();
   const publisher = user ? (await supabaseAdmin().from("wedding_publication_publishers")
     .select("user_id").eq("event_id", event.id).eq("user_id", user.id).maybeSingle()).data : null;

@@ -1,7 +1,9 @@
 import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import type { WeddingThemeId } from "@/lib/wedding-themes";
 
-export const weddingDesignsHref = `/events/${PUNJABI_DEMO_SLUG}/designs`;
+/** Generic "Designs" gallery URLs: wedding designs and every other occasion (birthdays, reunions…). */
+export const weddingDesignsHref = "/designs/wedding";
+export const otherDesignsHref = "/designs/others";
 
 interface WeddingPreviewDesign {
   slug: string;

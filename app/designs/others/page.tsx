@@ -13,14 +13,14 @@ export const metadata: Metadata = {
   title: "Sample Events — See What You Can Build | EveryMoment",
   description:
     "Explore live sample event pages — a birthday, a college reunion and a workshop — with invites, RSVP, schedules and photo sharing. Then create your own, free.",
-  alternates: { canonical: `${SITE_URL}/samples` },
+  alternates: { canonical: `${SITE_URL}/designs/others` },
 };
 
 /** Public showcase of the sample events (events.is_demo) — the link to share for people to try EveryMoment. */
 export default function SamplesPage() {
   return (
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
-      {/* same frame as the Wedding tab (app/events/[slug]/designs) so switching tabs keeps everything in place */}
+      {/* same frame as the Wedding tab (app/designs/wedding) so switching tabs keeps everything in place */}
       <div className="bg-ivory-50 px-4 pb-24 pt-24 sm:px-8 sm:pt-28">
         <div className="mx-auto max-w-6xl">
           <div>

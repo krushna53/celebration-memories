@@ -21,7 +21,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { SiteShell } from "@/components/layout/site-shell";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -218,7 +218,7 @@ export async function PlatformMarketingContent() {
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <StartBuildingButton size="lg" formClassName="w-full min-w-0 sm:w-auto" className="h-auto min-h-13 w-full whitespace-normal px-4 py-3 sm:px-8">Build Your Event Page — Free to Try</StartBuildingButton>
               <Link
-                href="/samples"
+                href={otherDesignsHref}
                 className="inline-flex min-h-13 w-full items-center justify-center rounded-full border border-gold-400/50 px-8 py-3 text-sm font-semibold text-gold-300 transition-luxury duration-300 hover:border-gold-300 hover:bg-gold-400/10 sm:w-auto"
               >
                 See sample events

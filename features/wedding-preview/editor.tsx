@@ -7,6 +7,7 @@ import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCa
 import { scheduleFields } from "@/lib/wedding-content";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
+import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { shareWeddingPreview } from "./actions";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
@@ -117,7 +118,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
     <main className="mx-auto max-w-[100rem] px-4 py-8 text-stone-900">
       <h1 className="font-display text-3xl">Wedding invitation preview editor</h1>
       <p className="mt-2 text-sm text-stone-600">Try different designs and opening styles. Edits here apply to your preview.</p>
-      <a className="mt-3 inline-block text-sm underline" href={`${path.replace(/\/edit$/, "")}/designs`}>See ten wedding design previews</a>
+      <a className="mt-3 inline-block text-sm underline" href={weddingDesignsHref}>See ten wedding design previews</a>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>

@@ -26,9 +26,17 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // The design galleries used to live under the Punjabi demo event and /samples; old links keep working.
+  async redirects() {
+    return [
+      { source: "/designs", destination: "/designs/wedding", permanent: false },
+      { source: "/events/simran-arjun-punjabi-wedding/designs/:path*", destination: "/designs/wedding/:path*", permanent: true },
+      { source: "/samples", destination: "/designs/others", permanent: true },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS },
-      ...["events", "invite", "event-day", "session", "share", "games", "plan", "reels", "p", "media", "event-access", "client-access", "client-dashboard", "admin", "api/mobile", "api/support-access"].map(route => ({ source: `/${route}/:path*`, headers: [
+      ...["events", "designs", "invite", "event-day", "session", "share", "games", "plan", "reels", "p", "media", "event-access", "client-access", "client-dashboard", "admin", "api/mobile", "api/support-access"].map(route => ({ source: `/${route}/:path*`, headers: [
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Netlify-CDN-Cache-Control", value: "no-store" },
       ] })),
