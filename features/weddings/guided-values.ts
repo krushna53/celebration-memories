@@ -19,7 +19,7 @@ const draftSchema = z.object({
 export const weddingPhotoLimit = 3 * 1024 * 1024;
 
 /** Demo-couple details that would otherwise be published as theirs when left untouched. */
-const demoOnlyFields = ["brideParents", "groomParents", "coupleStory"] as const;
+const demoOnlyFields = ["heroIntro", "brideParents", "groomParents", "coupleStory"] as const;
 
 export interface WeddingDraftInput {
   preview: EventRecord;

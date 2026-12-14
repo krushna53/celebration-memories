@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { appearanceFields, eventPreviewFields, invitationPreviewFields, themes, type PreviewDraft } from "./model";
 import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
@@ -134,7 +134,12 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
   const [mobile, setMobile] = useState(false);
   const [sharing, startSharing] = useTransition();
   const [shareResult, setShareResult] = useState<{ url?: string; error?: string; draft: PreviewDraft }>();
-  const deferred = useDeferredValue(draft);
+  // The preview reloads the whole invitation, so refresh it once typing pauses rather than on every keystroke.
+  const [settled, setSettled] = useState(draft);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(draft), 600);
+    return () => clearTimeout(timer);
+  }, [draft]);
   const previewPanel = useRef<HTMLElement>(null);
   const [openingPreview, setOpeningPreview] = useState<{ draft: PreviewDraft; run: number }>();
   const activeOpening = openingPreview?.draft === draft ? openingPreview : undefined;
@@ -150,7 +155,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
   const localArtwork: Record<string, string> = artwork ? { artwork: artwork.url } : {};
   const fullUrl = `${path}?${new URLSearchParams({ ...draftChanges(draft), ...localArtwork, view: "invitation" })}`;
   const previewUrl = `${path}?${new URLSearchParams({
-    ...draftChanges(activeOpening ? draft : deferred),
+    ...draftChanges(activeOpening ? draft : settled),
     ...localArtwork,
     view: activeOpening ? "inline-opening" : "inline",
     ...(activeOpening ? { run: String(activeOpening.run) } : {}),
