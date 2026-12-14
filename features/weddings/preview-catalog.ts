@@ -35,3 +35,8 @@ export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
   });
   return `/events/${PUNJABI_DEMO_SLUG}/edit?${selection}`;
 }
+
+/** The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor. */
+export function weddingDesignSlugFor(theme: string | undefined, opening: string | undefined): string {
+  return weddingPreviewCatalog.find((design) => design.theme === theme && design.opening === opening)?.slug ?? "custom";
+}

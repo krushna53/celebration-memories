@@ -46,15 +46,18 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
   const guestUser = demo && !preview ? (await (await supabaseServer()).auth.getUser()).data.user : null;
   const hideHeader = demo && (!guestUser || guestUser.is_anonymous);
+  // A couple's paid invitation (guided wedding) looks exactly like the design they previewed on the demo.
+  const catalogueLook = demo || design.guidedWedding === "true";
   const selectedTheme = isWeddingTheme(design.weddingTheme) ? design.weddingTheme : demo ? "royal" : null;
   const layout = selectedTheme ? layouts[selectedTheme] ?? "" : "";
   const composition = selectedTheme ? weddingThemeRegistry[selectedTheme].composition : null;
   // Royal Punjabi Palace v2: its own one-card layout (palace-v2.tsx) instead of the shared sections
   const palace = composition === "palace-card";
   const illustratedTheme = composition === "illustrated-arch" || palace;
-  const customArtwork = (preview ? design.localPreviewArtwork : undefined) || safeWeddingUrl(design.heroImage);
+  const customArtwork = (preview ? design.localPreviewArtwork : undefined) || safeWeddingUrl(design.heroImage)
+    || (design.heroStoragePath ? publicMediaUrl("gallery", design.heroStoragePath) : undefined);
   const artworkChoice = design.coupleCaricature || "theme-default";
-  const showCaricature = Boolean(customArtwork) || (demo && (artworkChoice === "with-turban" || artworkChoice === "without-turban"
+  const showCaricature = Boolean(customArtwork) || (catalogueLook && (artworkChoice === "with-turban" || artworkChoice === "without-turban"
     || (artworkChoice === "theme-default" && illustratedTheme)));
   const caricature = customArtwork || (artworkChoice === "without-turban"
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
@@ -62,7 +65,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
       : "/punjabi-wedding/couple-caricature.webp");
   const countdownArtwork = event && !event.datePollOpen && design.countdown !== "false"
     ? <WeddingCountdown date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} /> : null;
-  const opening = resolveWeddingOpeningStyle(design.openingStyle, demo);
+  const opening = resolveWeddingOpeningStyle(design.openingStyle, catalogueLook);
   const seal = design.sealMonogram?.trim() || [design.bride, design.groom]
     .map((name) => name?.trim().match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase())
     .filter(Boolean)

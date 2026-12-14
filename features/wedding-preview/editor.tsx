@@ -7,7 +7,9 @@ import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCa
 import { scheduleFields } from "@/lib/wedding-content";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
-import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { weddingDesignSlugFor, weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
+import { readStoredWeddingDraft, saveWeddingDraft, storeWeddingDraft } from "./draft-storage";
 import { shareWeddingPreview } from "./actions";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
@@ -25,9 +27,15 @@ function DraftField({ label, value, change, type, limit = 240, multiline, rows =
   );
 }
 
-export function WeddingPreviewEditor({ path, initial, original }: { path: string; initial: PreviewDraft; original: PreviewDraft }) {
+export function WeddingPreviewEditor({ path, initial, original, requested }: {
+  path: string;
+  initial: PreviewDraft;
+  original: PreviewDraft;
+  /** Design choices named in the URL (a design card's "Edit design"), applied over a remembered draft. */
+  requested: Record<string, string>;
+}) {
   const [draft, setDraft] = useState(initial);
-  const [artwork, setArtwork] = useState<{ url: string; name: string }>();
+  const [artwork, setArtwork] = useState<{ url: string; name: string; file: File }>();
   const [artworkError, setArtworkError] = useState("");
   useEffect(() => () => {
     if (artwork) URL.revokeObjectURL(artwork.url);
@@ -38,7 +46,37 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
       return;
     }
     setArtworkError("");
-    setArtwork({ url: URL.createObjectURL(file), name: file.name });
+    setArtwork({ url: URL.createObjectURL(file), name: file.name, file });
+  }
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [rsvpQuestions, setRsvpQuestions] = useState("");
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const stored = readStoredWeddingDraft();
+    if (stored) {
+      setDraft({ ...stored.draft, fields: { ...stored.draft.fields, ...requested } });
+      setRsvpQuestions(stored.rsvpQuestions);
+    }
+    setRestored(true);
+    // Only on first load: later changes to `requested` come from this page's own state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (restored) storeWeddingDraft({ draft, rsvpQuestions });
+  }, [restored, draft, rsvpQuestions]);
+  const priceLabel = weddingPublicationPriceLabelFor(weddingDesignSlugFor(draft.fields.weddingTheme, draft.fields.openingStyle));
+  async function saveForCheckout() {
+    setSaving(true);
+    setSaveError("");
+    try {
+      window.location.assign(await saveWeddingDraft({
+        draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none",
+      }));
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save the invitation.");
+      setSaving(false);
+    }
   }
   const [mobile, setMobile] = useState(false);
   const [sharing, startSharing] = useTransition();
@@ -119,6 +157,12 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
       <h1 className="font-display text-3xl">Wedding invitation preview editor</h1>
       <p className="mt-2 text-sm text-stone-600">Try different designs and opening styles. Edits here apply to your preview.</p>
       <a className="mt-3 inline-block text-sm underline" href={weddingDesignsHref}>See ten wedding design previews</a>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
+          disabled={saving} onClick={saveForCheckout}>{saving ? "Saving invitation…" : `Pay ${priceLabel}`}</button>
+        <span className="text-sm text-stone-600">Save your edits and continue to sign-in.</span>
+      </div>
+      {saveError && <p role="alert" className="mt-2 text-sm text-red-800">{saveError}</p>}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
@@ -165,6 +209,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             <p className="basis-full text-stone-600">Custom artwork is visible in this browser while the editor is open. Choose a built-in option to share a link.</p>
           </div>}
           <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Preview the opening</a>
+          <DraftField label="Custom RSVP questions, one per line" value={rsvpQuestions} limit={800} multiline change={setRsvpQuestions} />
           <h2 className="text-lg font-semibold">Design</h2>
           <label className="grid gap-1 text-sm font-medium">
             Wedding design

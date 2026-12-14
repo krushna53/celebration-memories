@@ -16,7 +16,8 @@ export interface WeddingPublicationOrder {
   event_id: string;
   event_version: string;
   customer_phone: string;
-  status: "pending" | "published" | "review" | "expired";
+  guided_review: boolean;
+  status: "paid" | "pending" | "published" | "review" | "expired";
 }
 
 export async function getWeddingPublicationOrder(id: string, userId?: string) {
@@ -30,7 +31,7 @@ export async function getWeddingPublicationOrder(id: string, userId?: string) {
 
 export async function reconcileWeddingPublication(id: string, userId?: string) {
   const order = await getWeddingPublicationOrder(id, userId);
-  if (!order || order.status === "published" || order.status === "review") return order?.status;
+  if (!order || order.status === "paid" || order.status === "published" || order.status === "review") return order?.status;
   if ((await cashfreeSettings()).environment !== "production") throw new Error("Production Cashfree configuration is required.");
 
   const orderId = weddingOrderPrefix + id;
@@ -38,7 +39,7 @@ export async function reconcileWeddingPublication(id: string, userId?: string) {
   if (isCashfreeOrderPaid(verified, {
     orderId, amount: weddingPublicationPriceFor(order.design_slug).amountPaise / 100, currency: weddingPublicationPriceFor(order.design_slug).currency,
   })) {
-    const { data, error } = await supabaseAdmin().rpc("confirm_wedding_publication", { target: id });
+    const { data, error } = await supabaseAdmin().rpc(order.guided_review ? "confirm_guided_wedding_payment" : "confirm_wedding_publication", { target: id });
     if (error) throw error;
     if (data === "published") revalidatePath(`/events/${PUNJABI_DEMO_SLUG}`, "layout");
     return data as WeddingPublicationOrder["status"];

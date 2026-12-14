@@ -40,5 +40,7 @@ export default async function PublicWeddingEditor({ params, searchParams }: {
     }
     return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview autoPreviewOpening={autoPreviewOpening} />;
   }
-  return <WeddingPreviewEditor path={path} initial={draft} original={readWeddingPreview(event, {}).draft} />;
+  const requested = Object.fromEntries(["weddingTheme", "openingStyle", "coupleCaricature"]
+    .flatMap((key) => key in search ? [[key, draft.fields[key] ?? ""]] : []));
+  return <WeddingPreviewEditor path={path} initial={draft} original={readWeddingPreview(event, {}).draft} requested={requested} />;
 }
