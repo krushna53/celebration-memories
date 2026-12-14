@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { Heart, PartyPopper } from "lucide-react";
 
-import { BUILDER } from "@/lib/constants";
+import { SharePageLink } from "@/features/start/share-page-link";
+import { EditCountdown } from "@/features/weddings/edit-countdown";
+import { BUILDER, SITE_URL } from "@/lib/constants";
+import { getEditWindowSettings, editWindowState } from "@/services/event-edit-window";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const metadata = {
   title: "You're All Set — EveryMoment",
@@ -22,6 +26,10 @@ export default async function WizardSuccessPage({
   searchParams: Promise<{ slug?: string }>;
 }) {
   const { slug } = await searchParams;
+  // The page address is public; the window shows once the payment has made the event live.
+  const { data: event } = slug ? await supabaseAdmin().from("events").select("slug,event_title,honoree_name,editable_until,timezone")
+    .eq("slug", slug).maybeSingle<{ slug: string; event_title: string; honoree_name: string; editable_until: string | null; timezone: string }>() : { data: null };
+  const editing = event?.editable_until ? editWindowState(event.editable_until, await getEditWindowSettings()) : null;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-navy-950 px-4">
@@ -34,6 +42,12 @@ export default async function WizardSuccessPage({
           Payment received — your event site is now live. It can take a moment for
           everything to finish syncing.
         </p>
+        {event ? <SharePageLink url={`${SITE_URL}/events/${event.slug}`} title={event.event_title || event.honoree_name} /> : null}
+        {editing?.open && editing.until ? (
+          <div className="mt-4 text-left">
+            <EditCountdown until={editing.until} timezone={event?.timezone ?? "Asia/Kolkata"} />
+          </div>
+        ) : null}
         <div className="mt-6 flex flex-col gap-2">
           {slug ? (
             <a

@@ -1,4 +1,6 @@
 export const weddingPublicationPrice = { amountPaise: 49_900, currency: "INR" } as const;
+/** Reopening any customer event for editing after its free window has closed (services/event-edit-window.ts). */
+export const editUnlockPrice = { amountPaise: 10_000, currency: "INR" } as const;
 
 /**
  * Designs priced differently from the standard fee. Temporary: Royal Punjabi
@@ -24,3 +26,5 @@ export const weddingPublicationPriceLabel = formatPrice(weddingPublicationPrice.
 export function weddingPublicationPriceLabelFor(designSlug: string) {
   return formatPrice(weddingPublicationPriceFor(designSlug).amountPaise);
 }
+
+export const editUnlockPriceLabel = formatPrice(editUnlockPrice.amountPaise);

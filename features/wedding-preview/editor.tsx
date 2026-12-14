@@ -9,7 +9,9 @@ import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
 import { weddingDesignSlugFor, weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
-import { readStoredWeddingDraft, saveWeddingDraft, storeWeddingDraft } from "./draft-storage";
+import { EditCountdown } from "@/features/weddings/edit-countdown";
+import { saveGuidedWeddingEdits } from "@/features/weddings/guided-actions";
+import { readStoredWeddingDraft, saveWeddingDraft, storeWeddingDraft, weddingDraftForm } from "./draft-storage";
 import { shareWeddingPreview } from "./actions";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
@@ -27,12 +29,16 @@ function DraftField({ label, value, change, type, limit = 240, multiline, rows =
   );
 }
 
-export function WeddingPreviewEditor({ path, initial, original, requested }: {
+/** Editing the couple's own saved invitation (app/account/weddings/[id]/edit) instead of the demo. */
+interface OwnInvitation { eventId: string; live: boolean; editableUntil: string | null; timezone: string; rsvpQuestions: string; accountHref: string }
+
+export function WeddingPreviewEditor({ path, initial, original, requested = {}, own }: {
   path: string;
   initial: PreviewDraft;
   original: PreviewDraft;
   /** Design choices named in the URL (a design card's "Edit design"), applied over a remembered draft. */
-  requested: Record<string, string>;
+  requested?: Record<string, string>;
+  own?: OwnInvitation;
 }) {
   const [draft, setDraft] = useState(initial);
   const [artwork, setArtwork] = useState<{ url: string; name: string; file: File }>();
@@ -50,9 +56,11 @@ export function WeddingPreviewEditor({ path, initial, original, requested }: {
   }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const [rsvpQuestions, setRsvpQuestions] = useState("");
+  const [rsvpQuestions, setRsvpQuestions] = useState(own?.rsvpQuestions ?? "");
+  const [saved, setSaved] = useState("");
   const [restored, setRestored] = useState(false);
   useEffect(() => {
+    if (own) return; // their own invitation loads from the server, not this browser's demo draft
     const stored = readStoredWeddingDraft();
     if (stored) {
       setDraft({ ...stored.draft, fields: { ...stored.draft.fields, ...requested } });
@@ -69,10 +77,17 @@ export function WeddingPreviewEditor({ path, initial, original, requested }: {
   async function saveForCheckout() {
     setSaving(true);
     setSaveError("");
+    setSaved("");
+    const input = { draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none" };
     try {
-      window.location.assign(await saveWeddingDraft({
-        draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none",
-      }));
+      if (own) {
+        const result = await saveGuidedWeddingEdits(own.eventId, weddingDraftForm(input));
+        if (!result.success) throw new Error(result.error);
+        setSaved(own.live ? "Saved. Your changes are live." : "Saved.");
+        setSaving(false);
+        return;
+      }
+      window.location.assign(await saveWeddingDraft(input));
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not save the invitation.");
       setSaving(false);
@@ -154,15 +169,27 @@ export function WeddingPreviewEditor({ path, initial, original, requested }: {
 
   return (
     <main className="mx-auto max-w-[100rem] px-4 py-8 text-stone-900">
-      <h1 className="font-display text-3xl">Wedding invitation preview editor</h1>
-      <p className="mt-2 text-sm text-stone-600">Try different designs and opening styles. Edits here apply to your preview.</p>
-      <a className="mt-3 inline-block text-sm underline" href={weddingDesignsHref}>See ten wedding design previews</a>
+      <h1 className="font-display text-3xl">{own ? "Edit your invitation" : "Wedding invitation preview editor"}</h1>
+      <p className="mt-2 text-sm text-stone-600">{own
+        ? "Check every detail: names, families, date, venue and the ceremony schedule."
+        : "Try different designs and opening styles. Edits here apply to your preview."}</p>
+      {own
+        ? <a className="mt-3 inline-block text-sm underline" href={own.accountHref}>Back to your invitation</a>
+        : <a className="mt-3 inline-block text-sm underline" href={weddingDesignsHref}>See ten wedding design previews</a>}
+      {own?.live && own.editableUntil && <div className="mt-3 max-w-2xl">
+        <EditCountdown until={own.editableUntil} timezone={own.timezone} />
+      </div>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
-          disabled={saving} onClick={saveForCheckout}>{saving ? "Saving invitation…" : `Pay ${priceLabel}`}</button>
-        <span className="text-sm text-stone-600">Save your edits and continue to sign-in.</span>
+          disabled={saving} onClick={saveForCheckout}>
+          {saving ? "Saving invitation…" : own ? (own.live ? "Publish changes" : "Save changes") : `Pay ${priceLabel}`}
+        </button>
+        <span className="text-sm text-stone-600">{own
+          ? own.live ? "Changes go live on your invitation straight away." : "Your changes are saved to your account."
+          : "Save your edits and continue to sign-in."}</span>
       </div>
       {saveError && <p role="alert" className="mt-2 text-sm text-red-800">{saveError}</p>}
+      {saved && <p role="status" className="mt-2 text-sm text-green-800">{saved}</p>}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
@@ -280,9 +307,9 @@ export function WeddingPreviewEditor({ path, initial, original, requested }: {
               <button className={button} type="button" onClick={() => playOpening(draft)}>Replay opening</button>
             )}
             <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open full preview</a>
-            <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
+            {!own && <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
               {sharing ? "Creating link…" : "Create share link"}
-            </button>
+            </button>}
           </div>
           {!artwork && share?.url && <div className="mb-3 grid gap-2 text-sm">
             <label className="grid gap-1">Read-only link · expires in 7 days

@@ -15,6 +15,7 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
   "/admin/apps",
   "/admin/privacy",
   "/admin/event-settings",
+  "/admin/edit-unlock",
   "/admin/wedding-design",
   "/admin/team",
   "/admin/templates",

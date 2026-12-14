@@ -3,7 +3,7 @@ import { assertEventMediaPath } from "@/lib/curated-media";
 
 import { revalidatePath } from "next/cache";
 
-import { requireAdminForOrganizerArea } from "@/services/admin-auth";
+import { requireAdminForEditableArea } from "@/services/event-edit-window";
 import {
   addMilestonePhotos,
   createMilestone,
@@ -34,7 +34,7 @@ function revalidateTimelinePaths() {
 async function requireAdminForMilestone(id: string) {
   const milestone = await getMilestoneById(id);
   if (!milestone) throw new Error("Milestone not found.");
-  const admin = await requireAdminForOrganizerArea(milestone.eventId, "timeline");
+  const admin = await requireAdminForEditableArea(milestone.eventId, "timeline");
   return { admin, milestone };
 }
 
@@ -48,7 +48,7 @@ export async function createMilestoneAction(input: {
   meta?: MilestonePhotoMeta;
 }) {
   try {
-    const admin = await requireAdminForOrganizerArea(input.eventId, "timeline");
+    const admin = await requireAdminForEditableArea(input.eventId, "timeline");
     await snapshotTimeline(input.eventId, admin.id).catch((err) => console.error("snapshotTimeline failed:", err));
     const id = await createMilestone(input);
     revalidateTimelinePaths();
@@ -94,7 +94,7 @@ export async function requestTimelineImageUploadUrlAction(
   fileSize: number,
 ) {
   try {
-    await requireAdminForOrganizerArea(eventId, "timeline");
+    await requireAdminForEditableArea(eventId, "timeline");
     const upload = await createSignedTimelineImageUpload({ eventId, fileName, contentType, fileSize });
     return { success: true as const, data: upload };
   } catch (err) {
@@ -147,7 +147,7 @@ export async function deleteMilestoneAction(id: string) {
  */
 export async function describePhotoPlaceAction(eventId: string, lat: number, lon: number) {
   try {
-    await requireAdminForOrganizerArea(eventId, "timeline");
+    await requireAdminForEditableArea(eventId, "timeline");
     return { success: true as const, data: { place: await reverseGeocode(lat, lon) } };
   } catch (err) {
     return { success: false as const, error: err instanceof Error ? err.message : "Failed." };
@@ -166,7 +166,7 @@ export type SuggestTimelineResult =
  */
 export async function suggestTimelineFromPhotosAction(eventId: string, groups: unknown): Promise<SuggestTimelineResult> {
   try {
-    const admin = await requireAdminForOrganizerArea(eventId, "timeline");
+    const admin = await requireAdminForEditableArea(eventId, "timeline");
     const event = await getEventById(eventId);
     if (!event) return { success: false, error: "Event not found." };
     const suggestions = await suggestTimelineFromPhotos(event, groups, { adminId: admin.id, exempt: admin.role === "owner" });
@@ -202,7 +202,7 @@ export async function removeMilestonePhotoAction(photoId: string) {
   try {
     const photo = await getMilestonePhotoById(photoId);
     if (!photo) throw new Error("Photo not found.");
-    await requireAdminForOrganizerArea(photo.eventId, "timeline");
+    await requireAdminForEditableArea(photo.eventId, "timeline");
     await deleteMilestonePhoto(photoId);
     revalidateTimelinePaths();
     return { success: true as const };
@@ -214,7 +214,7 @@ export async function removeMilestonePhotoAction(photoId: string) {
 /** Photos already on the timeline (fingerprint → milestone id), so a re-import skips them. */
 export async function getTimelineFingerprintsAction(eventId: string) {
   try {
-    await requireAdminForOrganizerArea(eventId, "timeline");
+    await requireAdminForEditableArea(eventId, "timeline");
     return { success: true as const, data: await listTimelineFingerprints(eventId) };
   } catch (err) {
     return { success: false as const, error: err instanceof Error ? err.message : "Failed." };

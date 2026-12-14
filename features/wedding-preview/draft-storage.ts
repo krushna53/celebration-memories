@@ -28,8 +28,8 @@ export function clearStoredWeddingDraft() {
   } catch {}
 }
 
-/** Save the draft as the couple's own (unpublished) invitation and return where to continue: sign-in, then payment. */
-export async function saveWeddingDraft({ draft, rsvpQuestions, artwork, keepArtwork }: StoredWeddingDraft & { artwork?: File; keepArtwork: boolean }) {
+/** The editor's work as the form both save paths read (features/weddings/guided-values.ts). */
+export function weddingDraftForm({ draft, rsvpQuestions, artwork, keepArtwork }: StoredWeddingDraft & { artwork?: File; keepArtwork: boolean }) {
   const form = new FormData();
   form.append("draft", JSON.stringify({
     ...draft, rsvpConfig: { questions: rsvpQuestions.split("\n").map((label) => label.trim()).filter(Boolean).slice(0, 10)
@@ -37,7 +37,12 @@ export async function saveWeddingDraft({ draft, rsvpQuestions, artwork, keepArtw
   }));
   if (artwork) form.append("artwork", artwork);
   if (keepArtwork) form.append("keepArtwork", "true");
-  const response = await fetch("/api/wedding-draft", { method: "POST", body: form });
+  return form;
+}
+
+/** Save the draft as the couple's own (unpublished) invitation and return where to continue: sign-in, then payment. */
+export async function saveWeddingDraft(input: StoredWeddingDraft & { artwork?: File; keepArtwork: boolean }) {
+  const response = await fetch("/api/wedding-draft", { method: "POST", body: weddingDraftForm(input) });
   const result = await response.json().catch(() => ({})) as { next?: string; error?: string };
   if (!response.ok || !result.next) throw new Error(result.error || "Could not save the invitation.");
   return result.next;

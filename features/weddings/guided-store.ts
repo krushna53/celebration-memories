@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { getClientUser } from "@/features/client-access/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { editWindowState, getEditWindowSettings } from "@/services/event-edit-window";
 import { mapEvent, type EventRow } from "@/services/events";
 import { weddingIdPattern } from "@/services/wedding-publication-orders";
 
@@ -33,16 +34,27 @@ export async function latestGuidedWedding() {
   return data?.id ?? null;
 }
 
+export interface GuidedWeddingOrder { id: string; status: string; kind: "publish" | "edit"; design_slug: string }
+
 export async function getGuidedWedding(id: string) {
   const user = await getClientUser();
   if (!user || !weddingIdPattern.test(id)) return null;
   const db = supabaseAdmin();
-  const result = await db.from("events").select("*").eq("id", id).eq("owner_user_id", user.id)
-    .eq("guided_wedding", true).maybeSingle<EventRow & { wedding_tour_completed: boolean; status: "draft" | "active" }>();
+  const result = await db.from("events").select("*").eq("id", id).eq("owner_user_id", user.id).eq("guided_wedding", true)
+    .maybeSingle<EventRow & { wedding_tour_completed: boolean; status: "draft" | "active"; editable_until: string | null }>();
   if (!result.data || result.error) return null;
-  const orders = await db.from("wedding_publication_orders").select("id,status")
+  const orders = await db.from("wedding_publication_orders").select("id,status,kind,design_slug")
     .eq("event_id", id).eq("user_id", user.id).eq("guided_review", true).order("created_at", { ascending: false });
   if (orders.error) throw orders.error;
-  return { user, event: mapEvent(result.data), published: result.data.status === "active", tourCompleted: result.data.wedding_tour_completed,
-    paid: orders.data.some((order) => order.status === "paid"), orders: orders.data };
+  const list = orders.data as GuidedWeddingOrder[];
+  const published = result.data.status === "active";
+  // A draft is always editable; a live invitation only while its edit window (or a free period) is open.
+  const editWindow = published ? editWindowState(result.data.editable_until, await getEditWindowSettings()) : null;
+  return {
+    user, event: mapEvent(result.data), tourCompleted: result.data.wedding_tour_completed, orders: list, published,
+    editableUntil: editWindow?.until ?? null,
+    paidOrder: list.find((order) => order.kind === "publish" && order.status === "paid"),
+    paid: list.some((order) => order.kind === "publish" && order.status === "paid"),
+    canEdit: editWindow?.open ?? true,
+  };
 }
