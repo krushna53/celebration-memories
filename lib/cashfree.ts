@@ -11,13 +11,13 @@ export interface CashfreeOrder {
   payment_session_id: string;
 }
 
-async function orderRequest(path: string, input?: object, idempotencyKey?: string): Promise<CashfreeOrder> {
+async function orderRequest(path: string, input?: object, idempotencyKey?: string, method?: "PATCH"): Promise<CashfreeOrder> {
   const { appId, secretKey, environment } = await cashfreeSettings();
   if (!appId || !secretKey) throw new Error("Cashfree is not configured.");
   if (!["sandbox", "production"].includes(environment)) throw new Error("Invalid Cashfree environment.");
   const baseUrl = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
   const response = await fetch(`${baseUrl}${path}`, {
-    method: input ? "POST" : "GET",
+    method: method ?? (input ? "POST" : "GET"),
     headers: {
       "Content-Type": "application/json",
       "x-api-version": "2025-01-01",
@@ -43,6 +43,8 @@ async function orderRequest(path: string, input?: object, idempotencyKey?: strin
 export async function createCashfreeOrder(input: {
   orderId: string; idempotencyKey: string; amount: number; currency: string;
   customerId: string; customerPhone: string; customerEmail?: string; returnUrl: string; notifyUrl?: string;
+  /** When Cashfree closes the unpaid order (at least 15 minutes ahead). Derive it from a stored time so retries send the same body. */
+  expiresAt?: string;
 }): Promise<CashfreeOrder> {
   if (!/^[A-Za-z0-9_-]{3,45}$/.test(input.orderId)) throw new Error("Invalid Cashfree order ID.");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.idempotencyKey)) throw new Error("A stable UUID idempotency key is required.");
@@ -56,6 +58,7 @@ export async function createCashfreeOrder(input: {
     order_id: input.orderId, order_amount: input.amount, order_currency: input.currency,
     customer_details: { customer_id: input.customerId, customer_phone: input.customerPhone, customer_email: input.customerEmail },
     order_meta: { return_url: returnUrl.toString(), ...(input.notifyUrl ? { notify_url: input.notifyUrl } : {}) },
+    ...(input.expiresAt ? { order_expiry_time: new Date(input.expiresAt).toISOString() } : {}),
   }, input.idempotencyKey);
   if (!order.payment_session_id || order.order_id !== input.orderId) throw new Error("Cashfree did not return the expected checkout session.");
   return order;
@@ -64,6 +67,12 @@ export async function createCashfreeOrder(input: {
 export async function getCashfreeOrder(orderId: string): Promise<CashfreeOrder> {
   if (!/^[A-Za-z0-9_-]{3,45}$/.test(orderId)) throw new Error("Invalid Cashfree order ID.");
   return orderRequest(`/orders/${encodeURIComponent(orderId)}`);
+}
+
+/** Closes an unpaid order so it can no longer be paid. Cashfree refuses when a payment on it is in progress or done. */
+export async function terminateCashfreeOrder(orderId: string): Promise<CashfreeOrder> {
+  if (!/^[A-Za-z0-9_-]{3,45}$/.test(orderId)) throw new Error("Invalid Cashfree order ID.");
+  return orderRequest(`/orders/${encodeURIComponent(orderId)}`, { order_status: "TERMINATED" }, undefined, "PATCH");
 }
 
 /** A redirect or client callback alone never proves payment. */

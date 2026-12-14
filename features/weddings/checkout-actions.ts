@@ -2,7 +2,7 @@
 
 import { getClientUser } from "@/features/client-access/server";
 import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
-import { createCashfreeOrder } from "@/lib/cashfree";
+import { createCashfreeOrder, getCashfreeOrder, terminateCashfreeOrder } from "@/lib/cashfree";
 import { SITE_URL } from "@/lib/constants";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { weddingPublicationPriceFor } from "@/lib/wedding-publication";
@@ -42,12 +42,19 @@ export async function startWeddingCheckout(designSlug: string, phone: string) {
     if (existing.error) return { error: "Could not prepare checkout." };
     if (order && order.user_id !== user.id) return { error: "Another checkout is already pending for this invitation." };
     if (order) {
-      const status = await reconcileWeddingPublication(order.id, user.id).catch(() => "pending");
+      let status = await reconcileWeddingPublication(order.id, user.id).catch(() => "pending");
+      // The buyer's own unpaid order for another design (or an older version of the invitation):
+      // close it at Cashfree and start again rather than make them wait for it to expire.
+      if (status === "pending" && (order.design_slug !== designSlug || Date.parse(order.event_version) !== Date.parse(event.updatedAt))) {
+        await terminateCashfreeOrder(weddingOrderPrefix + order.id).catch(() => undefined);
+        status = await reconcileWeddingPublication(order.id, user.id).catch(() => "pending");
+      }
       if (status === "expired") order = null;
       else if (status === "published" || status === "review") return { error: "The prior payment has already been received. Check its publication status." };
       else if (Date.parse(order.event_version) !== Date.parse(event.updatedAt)) return { error: "The invitation changed during an earlier checkout. Wait for that order to expire before paying." };
       else if (order.design_slug !== designSlug) return { error: "An order for another design is pending. Complete it or wait for it to expire before changing designs." };
     }
+    const fresh = !order;
     if (!order) {
       const inserted = await db.from("wedding_publication_orders").insert({
         event_id: event.id, user_id: user.id, event_version: event.updatedAt, design_slug: selected.slug,
@@ -56,11 +63,22 @@ export async function startWeddingCheckout(designSlug: string, phone: string) {
       order = inserted.data;
       if (!order) return { error: "Could not start checkout. Refresh and try again." };
     }
+    // An order already open at Cashfree is paid in its own session (sending it again could differ from the first request).
+    const open = fresh ? null : await getCashfreeOrder(weddingOrderPrefix + order.id).catch(() => null);
+    const price = weddingPublicationPriceFor(selected.slug);
+    if (open?.order_status === "ACTIVE" && open.payment_session_id) {
+      if (Math.round(open.order_amount * 100) === price.amountPaise && open.order_currency === price.currency) return { sessionId: open.payment_session_id };
+      // The price changed since that order was made: close it so the next try starts a new one at today's price.
+      await terminateCashfreeOrder(open.order_id).catch(() => undefined);
+      return { error: "The price changed since your earlier checkout. Refresh the page and pay again." };
+    }
     const remote = await createCashfreeOrder({
       orderId: weddingOrderPrefix + order.id, idempotencyKey: order.id,
-      amount: weddingPublicationPriceFor(selected.slug).amountPaise / 100, currency: weddingPublicationPriceFor(selected.slug).currency,
+      amount: price.amountPaise / 100, currency: price.currency,
       customerId: user.id, customerPhone: order.customer_phone, customerEmail: user.email,
       returnUrl: `${SITE_URL}${weddingDesignsHref}/${selected.slug}/checkout?order=${order.id}`,
+      // An unpaid order closes after 30 minutes, so it never holds the invitation for long.
+      expiresAt: fresh ? new Date(Date.now() + 30 * 60_000).toISOString() : undefined,
       notifyUrl: `${SITE_URL}/api/webhooks/cashfree`,
     });
     if (remote.order_status !== "ACTIVE") return { error: "This payment session is no longer active. Refresh the checkout page." };
