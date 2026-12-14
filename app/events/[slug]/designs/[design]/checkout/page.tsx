@@ -11,7 +11,7 @@ import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { weddingDesignEditHref, weddingDesignsHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
 import { SITE_NAME } from "@/lib/constants";
-import { weddingPublicationPriceLabel } from "@/lib/wedding-publication";
+import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 
 export const metadata = { title: "Wedding invitation checkout", robots: { index: false, follow: false } };
 
@@ -35,7 +35,7 @@ export default async function WeddingPreviewCheckout({ params, searchParams }: {
         <div className="mx-auto max-w-lg rounded-2xl border border-[#b38a4966] bg-white p-6 sm:p-9">
           <Link href={weddingDesignsHref} className="text-sm text-[#70252b] underline">Back to Wedding Designs</Link>
           <h1 className="mt-4 font-display text-3xl sm:text-4xl">{variant.label}</h1>
-          <p className="mt-2 text-lg font-semibold">{weddingPublicationPriceLabel} <span className="text-sm font-normal">one-time publication fee</span></p>
+          <p className="mt-2 text-lg font-semibold">{weddingPublicationPriceLabelFor(variant.slug)} <span className="text-sm font-normal">one-time publication fee</span></p>
           {status === "published" ? <p className="mt-6">Payment received. Your selected design has been published.</p>
             : status === "review" ? <p className="mt-6">Payment received. The invitation changed during checkout. Contact EveryMoment to apply your design.</p>
             : status === "pending" ? <p className="mt-6">Payment confirmation is pending. Refresh this page to check its status.</p>

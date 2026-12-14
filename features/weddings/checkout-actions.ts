@@ -5,7 +5,7 @@ import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { createCashfreeOrder } from "@/lib/cashfree";
 import { SITE_URL } from "@/lib/constants";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { weddingPublicationPrice } from "@/lib/wedding-publication";
+import { weddingPublicationPriceFor } from "@/lib/wedding-publication";
 import { cashfreeSettings } from "@/services/cashfree-settings";
 import { getEventBySlug } from "@/services/events";
 import { reconcileWeddingPublication, weddingOrderPrefix, type WeddingPublicationOrder } from "@/services/wedding-publication-orders";
@@ -58,7 +58,7 @@ export async function startWeddingCheckout(designSlug: string, phone: string) {
     }
     const remote = await createCashfreeOrder({
       orderId: weddingOrderPrefix + order.id, idempotencyKey: order.id,
-      amount: weddingPublicationPrice.amountPaise / 100, currency: weddingPublicationPrice.currency,
+      amount: weddingPublicationPriceFor(selected.slug).amountPaise / 100, currency: weddingPublicationPriceFor(selected.slug).currency,
       customerId: user.id, customerPhone: order.customer_phone, customerEmail: user.email,
       returnUrl: `${SITE_URL}${weddingDesignsHref}/${selected.slug}/checkout?order=${order.id}`,
       notifyUrl: `${SITE_URL}/api/webhooks/cashfree`,

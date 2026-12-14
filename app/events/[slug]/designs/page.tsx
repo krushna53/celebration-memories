@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { weddingDesignEditHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
 
-import { weddingPublicationPriceLabel } from "@/lib/wedding-publication";
+import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 
 export const metadata = { title: "EveryMoment wedding previews", robots: { index: false, follow: false } };
 
@@ -46,9 +46,9 @@ export default async function WeddingDesigns({ params }: { params: Promise<{ slu
                     className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#70252b] px-2 text-center text-sm font-semibold text-[#70252b] hover:bg-[#fff8ea]">
                     Edit design
                   </Link>
-                  <Link href={`/events/${slug}/designs/${design.slug}/checkout`} aria-label={`Pay ${weddingPublicationPriceLabel} for ${design.label}`}
+                  <Link href={`/events/${slug}/designs/${design.slug}/checkout`} aria-label={`Pay ${weddingPublicationPriceLabelFor(design.slug)} for ${design.label}`}
                     className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#70252b] px-2 text-center text-sm font-semibold text-white hover:bg-[#572027]">
-                    Pay {weddingPublicationPriceLabel}
+                    Pay {weddingPublicationPriceLabelFor(design.slug)}
                   </Link>
                 </div>
               </li>
