@@ -2,14 +2,8 @@ export const weddingPublicationPrice = { amountPaise: 49_900, currency: "INR" } 
 /** Reopening any customer event for editing after its free window has closed (services/event-edit-window.ts). */
 export const editUnlockPrice = { amountPaise: 10_000, currency: "INR" } as const;
 
-/**
- * Designs priced differently from the standard fee. Temporary: Royal Punjabi
- * Palace is ₹1 so the live Cashfree checkout can be tested with a real
- * payment. Remove the entry to go back to the standard price.
- */
-const designPricePaise: Record<string, number> = {
-  "royal-punjabi-palace": 100,
-};
+/** Designs priced differently from the standard fee (none today). */
+const designPricePaise: Record<string, number> = {};
 
 export function weddingPublicationPriceFor(designSlug: string) {
   return { amountPaise: designPricePaise[designSlug] ?? weddingPublicationPrice.amountPaise, currency: weddingPublicationPrice.currency };
