@@ -1,6 +1,7 @@
 /** Wedding designs share one event record and template. IDs already saved on events stay stable. */
 export const weddingThemeRegistry = {
   royal: { label: "Royal Punjabi Palace", composition: "illustrated-arch" },
+  royalV2: { label: "Royal Punjabi Palace v2", composition: "palace-card" },
   editorial: { label: "Modern Luxury", composition: "editorial" },
   phulkari: { label: "Punjabi Phulkari", composition: "illustrated-arch" },
   cinematic: { label: "Cinematic Wedding", composition: "cinematic" },

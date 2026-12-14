@@ -15,6 +15,7 @@ export const punjabiWeddingTheme: TemplateTheme = {
 
 const palettes: Partial<Record<WeddingThemeId, Pick<TemplateTheme["colors"], "navy950" | "gold500" | "gold600" | "ivory50" | "ivory100">>> = {
   royal: { navy950: "#42352C", gold500: "#B38A49", gold600: "#70252B", ivory50: "#FFF8EA", ivory100: "#F4E5C9" },
+  royalV2: { navy950: "#42352C", gold500: "#B38A49", gold600: "#8C1B27", ivory50: "#FEF4E3", ivory100: "#F7E6CB" },
   editorial: { navy950: "#392918", gold500: "#a9815d", gold600: "#54351f", ivory50: "#faf5ee", ivory100: "#eee1d4" },
   phulkari: { navy950: "#431d29", gold500: "#d9872c", gold600: "#990447", ivory50: "#fff4d5", ivory100: "#ffe8ba" },
   cinematic: { navy950: "#320c12", gold500: "#bd8a46", gold600: "#71372d", ivory50: "#fff0dd", ivory100: "#f7e1ca" },

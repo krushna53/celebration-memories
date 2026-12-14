@@ -13,6 +13,7 @@ interface WeddingPreviewDesign {
 
 export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "royal-punjabi-palace", label: "Royal Punjabi Palace", theme: "royal", opening: "curtain-gold", image: "couple-caricature.webp" },
+  { slug: "royal-punjabi-palace-v2", label: "Royal Punjabi Palace v2", theme: "royalV2", opening: "curtain-gold", image: "royal-palace-v2.webp" },
   { slug: "modern-luxury", label: "Modern Luxury", theme: "editorial", opening: "ivory-rose", image: "editorial-decor.webp" },
   { slug: "punjabi-phulkari", label: "Punjabi Phulkari", theme: "phulkari", opening: "curtain-phulkari", image: "phulkari-couple.webp" },
   { slug: "cinematic-wedding", label: "Cinematic Wedding", theme: "cinematic", opening: "curtain-velvet", image: "cinematic-decor.webp" },
