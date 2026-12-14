@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, PenLine } from "lucide-react";
 import { SiteShell } from "@/components/layout/site-shell";
+import { DesignTabs } from "@/features/platform/design-tabs";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { SITE_NAME } from "@/lib/constants";
 import { notFound } from "next/navigation";
@@ -19,9 +21,15 @@ export default async function WeddingDesigns({ params }: { params: Promise<{ slu
     <SiteShell honoreeName={SITE_NAME} navLinks={PLATFORM_NAV_LINKS} showLogin hideChatWidget>
       <div className="min-h-screen bg-[#fff8ea] px-4 pb-10 pt-24 text-stone-900 sm:px-8 sm:pb-16 sm:pt-28">
         <div className="mx-auto max-w-6xl">
-          <h1 className="mt-3 max-w-2xl font-display text-4xl sm:text-6xl">Wedding invitation previews</h1>
-          <p className="mt-3 max-w-xl text-stone-700">Explore ten invitations using the same Simran and Arjun demo details.</p>
-          <Link className="mt-4 inline-block text-sm font-semibold text-[#70252b] underline" href={`/events/${slug}/edit`}>Open the editor</Link>
+          <DesignTabs active="wedding" />
+          <h1 className="mt-5 whitespace-nowrap font-display text-[clamp(1.3rem,6.4vw,3.75rem)] leading-tight">Wedding invitation previews</h1>
+          <p className="mt-3 max-w-xl text-stone-700">Explore {weddingPreviewCatalog.length} invitations using the same Simran and Arjun demo details.</p>
+          <Link href={`/events/${slug}/edit`}
+            className="group mt-6 inline-flex min-h-12 items-center gap-3 rounded-full bg-gradient-to-b from-[#8a2d35] to-[#5f1c22] py-2 pl-2 pr-6 text-[0.95rem] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(95,28,34,0.8)] ring-1 ring-inset ring-white/15 transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(95,28,34,0.9)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#70252b] active:translate-y-0">
+            <span className="grid size-9 place-items-center rounded-full bg-white/15" aria-hidden="true"><PenLine size={17} /></span>
+            Open the editor
+            <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
+          </Link>
           <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {weddingPreviewCatalog.map((design) => (
               <li key={design.slug} className="overflow-hidden rounded-2xl border border-[#b38a4966] bg-white">
