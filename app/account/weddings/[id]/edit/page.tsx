@@ -33,7 +33,7 @@ export default async function OwnWeddingEditor({ params, searchParams }: {
   const { draft } = readWeddingPreview(event, {});
   const rsvp = await getRsvpConfig(event.id);
   return <WeddingPreviewEditor path={`${accountHref}/edit`} initial={draft} original={draft} own={{
-    eventId: event.id, live: found.published, editableUntil: found.editableUntil, timezone: event.timezone,
+    eventId: event.id, live: found.published, paid: found.paid, editableUntil: found.editableUntil, timezone: event.timezone,
     rsvpQuestions: rsvp.questions.map((question) => question.label).join("\n"), accountHref,
   }} />;
 }

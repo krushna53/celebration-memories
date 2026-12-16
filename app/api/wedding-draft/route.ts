@@ -42,11 +42,13 @@ export async function POST(request: Request) {
     const id = existing?.id ?? crypto.randomUUID();
     const previousArtwork = existing?.design_config?.heroStoragePath as string | undefined;
     const { names, values, uploaded, artwork } = await weddingEventValues(id, input, previousArtwork);
+    // Signed in: the draft is theirs straight away (what the resume page's claim would do), so "Save draft" keeps it in their account.
+    const claim = user ? { owner_user_id: user.id } : {};
     const saved = existing
       ? await (existing.owner_user_id ? db.from("events").update(values).eq("id", id).eq("owner_user_id", existing.owner_user_id)
-        : db.from("events").update(values).eq("id", id).is("owner_user_id", null)).eq("status", "draft").select("id").maybeSingle()
+        : db.from("events").update({ ...values, ...claim }).eq("id", id).is("owner_user_id", null)).eq("status", "draft").select("id").maybeSingle()
       : await db.from("events").insert({
-        ...values, id, slug: `${slugify(names).slice(0, 65).replace(/-+$/, "") || "wedding"}-${id.slice(0, 8)}`,
+        ...values, ...claim, id, slug: `${slugify(names).slice(0, 65).replace(/-+$/, "") || "wedding"}-${id.slice(0, 8)}`,
         draft_token: draftDigest(token), guided_wedding: true, status: "draft", page_status: "unpublished",
         category: "wedding", template_slug: "punjabi-wedding", timezone: sample.timezone, visibility: "private", public_rsvp_enabled: true,
       }).select("id").single();
@@ -56,7 +58,9 @@ export async function POST(request: Request) {
     }
     await removeReplacedArtwork(id, previousArtwork, artwork);
     jar.set(guidedCookie, token, { httpOnly: true, sameSite: "lax", secure: new URL(SITE_URL).protocol === "https:", path: "/", maxAge: 604800 });
-    return NextResponse.json({ next: "/account/weddings/resume" });
+    // "Save draft" (?then=edit) comes back to the editor after sign-in instead of the payment page.
+    const thenEdit = new URL(request.url).searchParams.get("then") === "edit";
+    return NextResponse.json({ next: thenEdit ? "/account/weddings/resume?then=edit" : "/account/weddings/resume", signedIn: Boolean(user) });
   } catch {
     return fail("Your invitation could not be saved. Try again.", 500);
   }
