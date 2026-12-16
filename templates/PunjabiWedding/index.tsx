@@ -21,6 +21,7 @@ import type { EventRecord } from "@/types/event";
 import { OpeningIntro } from "./opening-intro";
 import { publicMediaUrl } from "@/services/uploads";
 import { weddingThemeRegistry } from "@/lib/wedding-themes";
+import { hiddenWeddingSections } from "@/lib/wedding-sections";
 import { WeddingHero } from "./wedding-hero";
 import { WeddingEventTimeline } from "./wedding-timeline";
 import { WeddingCountdown } from "./countdown";
@@ -44,6 +45,9 @@ async function WeddingRsvp({ event, title }: { event: EventRecord; title: string
 export default async function PunjabiWedding({ event, displayData, galleryPhotos, preview = false, autoPreviewOpening = false }: BirthdayTemplateProps & { preview?: boolean; autoPreviewOpening?: boolean }) {
   const design = event?.designConfig ?? {};
   const demo = event?.slug === PUNJABI_DEMO_SLUG;
+  // Sections the couple hid in Event Settings (lib/wedding-sections.ts)
+  const hidden = hiddenWeddingSections(event?.sectionConfig);
+  const showCountdown = !hidden.has("countdown") && event && !event.datePollOpen && design.countdown !== "false";
   const guestUser = demo && !preview ? (await (await supabaseServer()).auth.getUser()).data.user : null;
   const hideHeader = demo && (!guestUser || guestUser.is_anonymous);
   // A couple's paid invitation (guided wedding) looks exactly like the design they previewed on the demo.
@@ -63,7 +67,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
     ? "/punjabi-wedding/couple-caricature-without-turban.webp"
     : selectedTheme === "phulkari" ? "/punjabi-wedding/phulkari-couple.webp"
       : "/punjabi-wedding/couple-caricature.webp");
-  const countdownArtwork = event && !event.datePollOpen && design.countdown !== "false"
+  const countdownArtwork = event && showCountdown
     ? <WeddingCountdown date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} /> : null;
   const opening = resolveWeddingOpeningStyle(design.openingStyle, catalogueLook);
   const seal = design.sealMonogram?.trim() || [design.bride, design.groom]
@@ -74,13 +78,14 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const path = event ? `/events/${encodeURIComponent(event.slug)}` : null;
   const heroIntro = design.heroIntro || (event?.hostedBy ? `${event.hostedBy} invite you to celebrate` : "");
   const date = event && !event.datePollOpen ? formatEventDate(event.startAt, event.timezone) : null;
-  const publicRsvp = !preview && (!demo || design.weddingRsvp === "true") && event?.publicRsvpEnabled && event.pageStatus === "published";
+  const publicRsvp = !preview && !hidden.has("rsvp") && (!demo || design.weddingRsvp === "true") && event?.publicRsvpEnabled && event.pageStatus === "published";
   const showGallery = (!demo || design.weddingGallery === "true") && design.gallery !== "false";
+  const showWelcome = !hidden.has("invitation") && Boolean(event?.wishMessage || design.brideParents || design.groomParents);
   const highlightVideo = !preview && showGallery && event?.visibility === "public" && event.highlightReelPath ? publicMediaUrl("gallery", event.highlightReelPath) : null;
   const share = path && design.whatsapp !== "false"
     ? `https://wa.me/?text=${encodeURIComponent(`${design.shareMessage || `You’re invited to ${event?.eventTitle || title}.`} ${new URL(path, SITE_URL).href}`)}`
     : null;
-  const schedule = weddingSchedule(design);
+  const schedule = hidden.has("timeline") ? [] : weddingSchedule(design);
   const mapQuery = event?.venueAddress?.trim() || event?.venueName?.trim();
   const mapLinks = resolveVenueMapLinks(event?.mapsUrl ?? null, event?.mapsEmbedUrl ?? null);
   const directions = mapLinks.mapsUrl && /^https?:\/\//i.test(mapLinks.mapsUrl)
@@ -88,10 +93,12 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const mapEmbed = mapLinks.mapsEmbedUrl && /^https:\/\/(?:www\.|maps\.)?google\.com\/maps(?:[/?]|$)/i.test(mapLinks.mapsEmbedUrl)
     ? mapLinks.mapsEmbedUrl : mapQuery ? buildMapsEmbedUrl(mapQuery) : null;
   const showVenue = event?.venueName || event?.venueAddress || directions;
-  const showGuestTools = !demo && path && (event?.publicMemoriesEnabled || showGallery || design.display !== "false" || share);
+  const showGuestDetails = !hidden.has("eventDetails")
+    && Boolean(showVenue || event?.dressCode || design.gift || design.accommodation || design.travel || event?.additionalNotes);
+  const showGuestTools = !demo && !hidden.has("shareWishes") && path && (event?.publicMemoriesEnabled || showGallery || design.display !== "false" || share);
   const navLinks = [
     ...(schedule.length ? [{ label: "Schedule", href: "#ceremonies" }] : []),
-    ...(showVenue || event?.dressCode || design.gift || design.accommodation || design.travel || event?.additionalNotes ? [{ label: "Guest details", href: "#guest-details" }] : []),
+    ...(showGuestDetails ? [{ label: "Guest details", href: "#guest-details" }] : []),
     ...(publicRsvp ? [{ label: "RSVP", href: "#rsvp" }] : []),
     ...(showGuestTools ? [{ label: "Memories", href: "#share-celebration" }] : []),
   ];
@@ -120,14 +127,14 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
       </section>}
       {event && showGallery && !preview && (
         <>
-          <GallerySectionServer eventId={event.id} eventSlug={event.slug} photos={galleryPhotos} chapterTitles={event.galleryChapterTitles} />
-          <MemoryWallSection eventId={event.id} eventSlug={event.slug} publicMemoriesEnabled={event.publicMemoriesEnabled} category={event.category} />
+          {!hidden.has("gallery") && <GallerySectionServer eventId={event.id} eventSlug={event.slug} photos={galleryPhotos} chapterTitles={event.galleryChapterTitles} />}
+          {!hidden.has("memoryWall") && <MemoryWallSection eventId={event.id} eventSlug={event.slug} publicMemoriesEnabled={event.publicMemoriesEnabled} category={event.category} />}
         </>
       )}
     </>
   );
   const venueAddress = event?.venueAddress?.trim();
-  const guestCards: PalaceGuestCard[] = !palace ? [] : [
+  const guestCards: PalaceGuestCard[] = !palace || !showGuestDetails ? [] : [
     ...(showVenue ? [{
       key: "venue" as const, title: design.venueTitle || "Venue & directions",
       lines: [event?.venueName, venueAddress && !venueAddress.startsWith(event?.venueName?.trim() || "\0") ? venueAddress : null],
@@ -150,9 +157,9 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
           {palace ? (
             <PalaceV2 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
               venue={event?.venueName} artwork={showCaricature ? caricature : "/punjabi-wedding/royal-decor.webp"} customArtwork={customArtwork}
-              countdown={event && !event.datePollOpen && design.countdown !== "false" ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
+              countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
-              welcome={event?.wishMessage || design.brideParents || design.groomParents ? {
+              welcome={showWelcome ? {
                 title: design.welcomeTitle || "Welcome to our wedding", message: event?.wishMessage,
                 brideParents: design.brideParents, groomParents: design.groomParents,
               } : null}
@@ -168,7 +175,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
             customArtwork={customArtwork} title={title} intro={heroIntro} date={date} startAt={event?.startAt}
             hashtag={design.hashtag} schedule={schedule.length > 0} rsvp={Boolean(publicRsvp)} exploreLabel={design.exploreLabel} />
           {countdownArtwork}
-          {(event?.wishMessage || design.brideParents || design.groomParents) && (
+          {showWelcome && (
             <section id="welcome" className={styles.welcome}>
               <p className={styles.kicker}>{design.welcomeKicker || "With the blessings of our families"}</p>
               <h2>{design.welcomeTitle || "Welcome to our wedding"}</h2>
@@ -180,7 +187,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
             </section>
           )}
           <WeddingEventTimeline schedule={schedule} title={design.scheduleTitle || "Wedding Ceremonies"} themed={Boolean(selectedTheme)} />
-          {(showVenue || event?.dressCode || design.gift || design.accommodation || design.travel || event?.additionalNotes) && (
+          {showGuestDetails && (
             <section className={styles.details} id="guest-details">
               <h2>{design.guestDetailsTitle || "For our guests"}</h2>
               <div className={styles.detailGrid}>

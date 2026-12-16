@@ -46,15 +46,20 @@ export interface EventOption {
 export function MemberList({
   initialMembers,
   events,
+  initialEventId,
+  initiallyAdding = false,
 }: {
   initialMembers: AdminUserSummary[];
   events: EventOption[];
+  /** Preselected in the add form (e.g. "Add user" on a wedding in Editing Windows). */
+  initialEventId?: string;
+  initiallyAdding?: boolean;
 }) {
   const [members, setMembers] = useState(initialMembers);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserSummary | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(initiallyAdding && events.length > 0);
   const [, startTransition] = useTransition();
 
   function remove(id: string, label: string) {
@@ -168,6 +173,7 @@ export function MemberList({
       {showAddForm ? (
         <AddMemberForm
           events={events}
+          initialEventId={initialEventId}
           onClose={() => setShowAddForm(false)}
           onAdded={(member) => {
             setMembers((prev) => [...prev, member]);
@@ -287,15 +293,17 @@ function DeleteAccountDialog({
 
 function AddMemberForm({
   events,
+  initialEventId,
   onClose,
   onAdded,
 }: {
   events: EventOption[];
+  initialEventId?: string;
   onClose: () => void;
   onAdded: (member: AdminUserSummary) => void;
 }) {
   const [method, setMethod] = useState<"invite" | "password">("invite");
-  const [eventId, setEventId] = useState(events[0]?.id ?? "");
+  const [eventId, setEventId] = useState(initialEventId ?? events[0]?.id ?? "");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

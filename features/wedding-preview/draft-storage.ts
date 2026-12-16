@@ -40,10 +40,24 @@ export function weddingDraftForm({ draft, rsvpQuestions, artwork, keepArtwork }:
   return form;
 }
 
-/** Save the draft as the couple's own (unpublished) invitation and return where to continue: sign-in, then payment. */
-export async function saveWeddingDraft(input: StoredWeddingDraft & { artwork?: File; keepArtwork: boolean }) {
-  const response = await fetch("/api/wedding-draft", { method: "POST", body: weddingDraftForm(input) });
-  const result = await response.json().catch(() => ({})) as { next?: string; error?: string };
+type DraftInput = StoredWeddingDraft & { artwork?: File; keepArtwork: boolean };
+
+async function postWeddingDraft(input: DraftInput, then?: "edit") {
+  const response = await fetch(then ? `/api/wedding-draft?then=${then}` : "/api/wedding-draft", { method: "POST", body: weddingDraftForm(input) });
+  const result = await response.json().catch(() => ({})) as { next?: string; signedIn?: boolean; error?: string };
   if (!response.ok || !result.next) throw new Error(result.error || "Could not save the invitation.");
-  return result.next;
+  return { next: result.next, signedIn: result.signedIn === true };
+}
+
+/** Save the draft as the couple's own (unpublished) invitation and return where to continue: sign-in, then payment. */
+export async function saveWeddingDraft(input: DraftInput) {
+  return (await postWeddingDraft(input)).next;
+}
+
+/**
+ * "Save draft": the same save, without heading to payment. Signed in, it's already in their account (stay put);
+ * signed out, `next` is sign-in, which then opens their saved invitation in the editor with everything filled in.
+ */
+export async function saveWeddingDraftForLater(input: DraftInput) {
+  return postWeddingDraft(input, "edit");
 }

@@ -66,7 +66,7 @@ export async function saveGuidedWeddingEdits(eventId: string, form: FormData): P
     const found = await getGuidedWedding(eventId);
     if (!found) return { success: false, error: "Sign in to the account that owns this invitation." };
     if (!found.canEdit) return { success: false, error: "The editing window has closed. Unlock editing from your account page." };
-    const { event, user, paidOrder } = found;
+    const { event, paidOrder } = found;
     const input = await readWeddingDraftForm(form, event, { fromDemo: false });
     if ("error" in input) return { success: false, error: input.error };
     if (paidOrder) {
@@ -82,8 +82,9 @@ export async function saveGuidedWeddingEdits(eventId: string, form: FormData): P
     // Both names changed on a live invitation: let the platform owner know (one fee, one wedding).
     const renamed = found.published && previous.bride !== input.draft.fields.bride && previous.groom !== input.draft.fields.groom;
     const db = supabaseAdmin();
+    // getGuidedWedding already checked this user is the couple or on the wedding's team with full access.
     const saved = await db.from("events").update({ ...values, ...(renamed ? { wedding_names_changed_at: new Date().toISOString() } : {}) })
-      .eq("id", event.id).eq("owner_user_id", user.id).eq("guided_wedding", true).select("id").maybeSingle();
+      .eq("id", event.id).eq("guided_wedding", true).select("id").maybeSingle();
     if (saved.error || !saved.data) {
       if (uploaded) await db.storage.from("gallery").remove([uploaded]);
       return { success: false, error: "Your changes could not be saved. Try again." };
@@ -101,14 +102,18 @@ export async function saveGuidedWeddingEdits(eventId: string, form: FormData): P
   }
 }
 
-/** "Manage guests & RSVPs": open the EveryMoment admin on this wedding (linking the couple as its host if publishing didn't). */
-export async function openWeddingAdmin(eventId: string): Promise<{ success: true; href: string } | { success: false; error: string }> {
+/**
+ * "Manage guests & RSVPs" (or "Add family & team"): open the EveryMoment admin on this wedding — its overview,
+ * or the Team page with the add form open — linking the couple as its host if publishing didn't.
+ */
+export async function openWeddingAdmin(eventId: string, target: "overview" | "team" = "overview"): Promise<{ success: true; href: string } | { success: false; error: string }> {
   const found = await getGuidedWedding(eventId);
   if (!found?.published) return { success: false, error: "Publish your invitation first." };
   try {
-    await grantEventHost(found.user, found.event.id);
+    // Team members already hold full access to this wedding; only the couple may need linking.
+    if (found.buyer) await grantEventHost(found.user, found.event.id);
     await setActiveEventOverrideId(found.event.id);
-    return { success: true, href: "/admin" };
+    return { success: true, href: target === "team" ? "/admin/team?add=1" : "/admin" };
   } catch {
     return { success: false, error: "The guest dashboard could not be opened. Try again." };
   }

@@ -66,6 +66,14 @@ export default async function GuidedWeddingPage({ params, searchParams }: {
               className={primary}>Share on WhatsApp</a>
             <OpenAdminButton eventId={event.id} />
             <div className="border-t border-stone-200 pt-4">
+              <p className="font-semibold">Plan it together</p>
+              <p className="mt-1 text-sm text-stone-600">
+                Add family or friends with their email. They get an email to sign in, and the same access you have:
+                editing this invitation, guests, RSVPs and memories.
+              </p>
+              <div className="mt-3"><OpenAdminButton eventId={event.id} target="team" /></div>
+            </div>
+            <div className="border-t border-stone-200 pt-4">
               {canEdit && editableUntil ? <div className="space-y-3">
                 {unlocked && <p className="font-semibold">Thank you! Editing is open again.</p>}
                 <EditCountdown until={editableUntil} timezone={event.timezone} />

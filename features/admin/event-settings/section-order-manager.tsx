@@ -22,11 +22,14 @@ import { Check, Eye, EyeOff, GripVertical, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SECTION_LABELS, normalizeSectionConfig, type SectionConfigItem } from "@/lib/section-registry";
+import { WEDDING_SECTION_KEYS } from "@/lib/wedding-sections";
 import { updateSectionConfigAction } from "@/features/admin/event-settings/actions";
 
 interface SectionOrderManagerProps {
   eventId: string;
   initialConfig: SectionConfigItem[] | null;
+  /** A wedding-design event: only the sections its page has, show/hide saved on tap, no reordering (fixed order). */
+  wedding?: boolean;
   /**
    * Fired on every reorder/show-hide toggle, before "Save Section
    * Order" is pressed — lets a parent (the live preview panel in
@@ -92,7 +95,62 @@ function SortableRow({
  * events) rather than a heavier page-builder library, since the only
  * things that vary are order and visibility, not section content.
  */
-export function SectionOrderManager({ eventId, initialConfig, onChange }: SectionOrderManagerProps) {
+export function SectionOrderManager({ eventId, initialConfig, onChange, wedding = false }: SectionOrderManagerProps) {
+  if (wedding) return <WeddingSectionSwitches eventId={eventId} initialConfig={initialConfig} />;
+  return <SortableSectionList eventId={eventId} initialConfig={initialConfig} onChange={onChange} />;
+}
+
+/** Weddings: each switch saves on tap, and a hidden section says so. */
+function WeddingSectionSwitches({ eventId, initialConfig }: Pick<SectionOrderManagerProps, "eventId" | "initialConfig">) {
+  const [items, setItems] = useState<SectionConfigItem[]>(() => normalizeSectionConfig(initialConfig));
+  const [saving, setSaving] = useState<SectionConfigItem["key"] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle(key: SectionConfigItem["key"]) {
+    if (saving) return;
+    const previous = items;
+    const next = items.map((item) => (item.key === key ? { ...item, visible: !item.visible } : item));
+    setItems(next);
+    setSaving(key);
+    setError(null);
+    const result = await updateSectionConfigAction(eventId, next);
+    setSaving(null);
+    if (!result.success) {
+      setItems(previous);
+      setError(result.error);
+    }
+  }
+
+  return (
+    <div>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {WEDDING_SECTION_KEYS.map((key) => {
+          const visible = items.find((item) => item.key === key)?.visible ?? true;
+          return (
+            <li key={key} className={cn("rounded-xl border px-4 py-3 transition-colors",
+              visible ? "border-navy-950/10 bg-white" : "border-dashed border-navy-950/20 bg-ivory-50")}>
+              <div className="flex items-center gap-3">
+                {visible ? <Eye size={16} className="shrink-0 text-gold-600" aria-hidden="true" /> : <EyeOff size={16} className="shrink-0 text-navy-700/40" aria-hidden="true" />}
+                <span className={cn("flex-1 text-sm font-medium", visible ? "text-navy-950" : "text-navy-700/50")}>{SECTION_LABELS[key]}</span>
+                {saving === key ? <Loader2 size={16} className="animate-spin text-navy-700/60" aria-hidden="true" /> : null}
+                <button type="button" role="switch" aria-checked={visible} aria-label={SECTION_LABELS[key]}
+                  onClick={() => toggle(key)} disabled={saving !== null}
+                  className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60",
+                    visible ? "bg-navy-950" : "bg-navy-950/20")}>
+                  <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", visible ? "translate-x-5.5" : "translate-x-0.5")} />
+                </button>
+              </div>
+              {!visible ? <p className="mt-1.5 pl-7 text-xs font-medium text-gold-600">This section is hidden</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+    </div>
+  );
+}
+
+function SortableSectionList({ eventId, initialConfig, onChange }: Pick<SectionOrderManagerProps, "eventId" | "initialConfig" | "onChange">) {
   const [items, setItems] = useState<SectionConfigItem[]>(() => normalizeSectionConfig(initialConfig));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);

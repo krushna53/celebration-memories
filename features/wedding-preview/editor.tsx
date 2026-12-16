@@ -12,13 +12,14 @@ import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-tour-controller";
 import { EditCountdown } from "@/features/weddings/edit-countdown";
 import { saveGuidedWeddingEdits } from "@/features/weddings/guided-actions";
-import { readStoredWeddingDraft, saveWeddingDraft, storeWeddingDraft, weddingDraftForm } from "./draft-storage";
+import { readStoredWeddingDraft, saveWeddingDraft, saveWeddingDraftForLater, storeWeddingDraft, weddingDraftForm } from "./draft-storage";
 import { shareWeddingPreview } from "./actions";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg border border-stone-300 px-3 py-2 text-sm";
 /** The editor's walkthrough: where each part of the invitation is filled in. Shown once per browser. */
 function editorTour(own: OwnInvitation | undefined): TourStep[] {
+  const checkout = needsPayment(own);
   return [
     { href: "design", title: "Choose your design", description: "Pick one of the wedding designs. The preview on the right updates as you change anything." },
     { href: "opening", title: "Opening animation", description: "How guests first see your invitation: curtains, an envelope or a wax seal. Changing it replays it in the preview." },
@@ -26,10 +27,17 @@ function editorTour(own: OwnInvitation | undefined): TourStep[] {
     { href: "details", title: "Your wedding details", description: "Start here: the bride's and groom's names, both families, the invitation line, hashtag, venue and the wedding date and time." },
     { href: "schedule", title: "Ceremony schedule", description: "Open this to add each function (Mehendi, Sangeet, Baraat, Reception…) with its time, venue and a note. Reorder or remove the ones you don't need." },
     { href: "preview", title: "Live preview", description: "Exactly what your guests will see. Switch between desktop and mobile, or replay the opening." },
-    own
+    own && !checkout
       ? { href: "save", title: own.live ? "Publish your changes" : "Save your changes", description: own.live ? "Your changes go live on your invitation straight away." : "Saves everything to your account." }
-      : { href: "save", title: "Pay and publish", description: "When it looks right, pay to publish. You'll sign in, choose your web address and share it on WhatsApp. Your edits are kept." },
+      : { href: "save", title: "Pay and publish", description: own
+        ? "When it looks right, pay to choose your web address and publish. Not ready yet? Save draft keeps your work in your account."
+        : "When it looks right, pay to publish. You'll sign in, choose your web address and share it on WhatsApp. Your edits are kept. Not ready yet? Save draft keeps them in your account." },
   ];
+}
+
+/** Not paid for yet (the demo, or their own unpaid draft): offer Pay and "Save draft". */
+function needsPayment(own: OwnInvitation | undefined) {
+  return !own || (!own.live && !own.paid);
 }
 
 const tourSeenKey = "em-wedding-editor-tour-seen";
@@ -60,7 +68,7 @@ function DraftField({ label, value, change, type, limit = 240, multiline, rows =
 }
 
 /** Editing the couple's own saved invitation (app/account/weddings/[id]/edit) instead of the demo. */
-interface OwnInvitation { eventId: string; live: boolean; editableUntil: string | null; timezone: string; rsvpQuestions: string; accountHref: string }
+interface OwnInvitation { eventId: string; live: boolean; paid: boolean; editableUntil: string | null; timezone: string; rsvpQuestions: string; accountHref: string }
 
 export function WeddingPreviewEditor({ path, initial, original, requested = {}, own }: {
   path: string;
@@ -84,7 +92,9 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     setArtworkError("");
     setArtwork({ url: URL.createObjectURL(file), name: file.name, file });
   }
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"" | "primary" | "draft">("");
+  /** Which button row (top or bottom) the last save came from, so its message shows beside it. */
+  const [savedFrom, setSavedFrom] = useState<"top" | "bottom">("top");
   const [saveError, setSaveError] = useState("");
   const [rsvpQuestions, setRsvpQuestions] = useState(own?.rsvpQuestions ?? "");
   const [saved, setSaved] = useState("");
@@ -112,8 +122,11 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     if (restored) storeWeddingDraft({ draft, rsvpQuestions });
   }, [restored, draft, rsvpQuestions]);
   const priceLabel = weddingPublicationPriceLabelFor(weddingDesignSlugFor(draft.fields.weddingTheme, draft.fields.openingStyle));
-  async function saveForCheckout() {
-    setSaving(true);
+  const checkout = needsPayment(own);
+  /** "primary" is Pay (or Save/Publish changes once paid for); "draft" saves without heading to payment. */
+  async function save(mode: "primary" | "draft", from: "top" | "bottom") {
+    setSaving(mode);
+    setSavedFrom(from);
     setSaveError("");
     setSaved("");
     const input = { draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none" };
@@ -121,15 +134,54 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
       if (own) {
         const result = await saveGuidedWeddingEdits(own.eventId, weddingDraftForm(input));
         if (!result.success) throw new Error(result.error);
-        setSaved(own.live ? "Saved. Your changes are live." : "Saved.");
-        setSaving(false);
+        // Pay on their unpaid draft: everything is saved, continue to the account page's checkout.
+        if (checkout && mode === "primary") {
+          window.location.assign(own.accountHref);
+          return;
+        }
+        setSaved(mode === "draft" ? "Draft saved." : own.live ? "Saved. Your changes are live." : "Saved.");
+        setSaving("");
+        return;
+      }
+      if (mode === "draft") {
+        const result = await saveWeddingDraftForLater(input);
+        if (result.signedIn) {
+          setSaved("Draft saved to your account.");
+          setSaving("");
+          return;
+        }
+        window.location.assign(result.next);
         return;
       }
       window.location.assign(await saveWeddingDraft(input));
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not save the invitation.");
-      setSaving(false);
+      setSaving("");
     }
+  }
+  const primaryLabel = own && !checkout ? (own.live ? "Publish changes" : "Save changes") : `Pay ${priceLabel}`;
+  const saveHelp = own
+    ? checkout ? "Save a draft any time. Pay when you're ready to choose your web address and publish."
+      : own.live ? "Changes go live on your invitation straight away." : "Your changes are saved to your account."
+    : "Save your edits and continue to sign-in.";
+  function saveButtons(from: "top" | "bottom") {
+    return <>
+      <button type="button" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
+        disabled={Boolean(saving)} onClick={() => save("primary", from)}>
+        {saving === "primary" ? "Saving invitation…" : primaryLabel}
+      </button>
+      {checkout && <button type="button" className="rounded-lg border border-[#70252b] bg-white px-4 py-2 font-semibold text-[#70252b] disabled:opacity-50"
+        disabled={Boolean(saving)} onClick={() => save("draft", from)}>
+        {saving === "draft" ? "Saving draft…" : "Save draft"}
+      </button>}
+    </>;
+  }
+  function saveMessages(from: "top" | "bottom") {
+    if (savedFrom !== from || (!saveError && !saved)) return null;
+    return <div className={from === "top" ? "mt-2" : undefined}>
+      {saveError && <p role="alert" className="text-sm text-red-800">{saveError}</p>}
+      {saved && <p role="status" className="text-sm text-green-800">{saved}</p>}
+    </div>;
   }
   const [mobile, setMobile] = useState(false);
   const [sharing, startSharing] = useTransition();
@@ -223,18 +275,12 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
         <EditCountdown until={own.editableUntil} timezone={own.timezone} />
       </div>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" data-tour-id="save" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
-          disabled={saving} onClick={saveForCheckout}>
-          {saving ? "Saving invitation…" : own ? (own.live ? "Publish changes" : "Save changes") : `Pay ${priceLabel}`}
-        </button>
-        <span className="text-sm text-stone-600">{own
-          ? own.live ? "Changes go live on your invitation straight away." : "Your changes are saved to your account."
-          : "Save your edits and continue to sign-in."}</span>
+        <div data-tour-id="save" className="flex flex-wrap gap-2">{saveButtons("top")}</div>
+        <span className="text-sm text-stone-600">{saveHelp}</span>
         <AdminTourController steps={tourSteps} autoStart={tourUnseen} onSeen={markEditorTourSeen} scrollBlock="center"
           triggerClassName="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-stone-100" />
       </div>
-      {saveError && <p role="alert" className="mt-2 text-sm text-red-800">{saveError}</p>}
-      {saved && <p role="status" className="mt-2 text-sm text-green-800">{saved}</p>}
+      {saveMessages("top")}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
@@ -342,6 +388,11 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
             }))}>Add ceremony</button>
           </details>
           <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setDraft(original); }}>Reset to published settings</button>
+          <div className="grid gap-2 border-t border-stone-200 pt-4">
+            <div className="flex flex-wrap gap-2">{saveButtons("bottom")}</div>
+            <p className="text-sm text-stone-600">{saveHelp}</p>
+            {saveMessages("bottom")}
+          </div>
         </section>
         <section ref={previewPanel} data-tour-id="preview" className="min-w-0 lg:sticky lg:top-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -61,12 +61,27 @@ export async function readWeddingDraftForm(form: FormData, base: EventRecord, op
   const file = form.get("artwork");
   let image: Buffer | undefined;
   if (file instanceof File && file.size) {
-    if (file.size > weddingPhotoLimit || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) return { error: "Choose a JPG, PNG or WebP under 3 MB." };
-    const source = sharp(await file.arrayBuffer(), { limitInputPixels: 24_000_000, failOn: "error" });
-    if (!["jpeg", "png", "webp"].includes((await source.metadata()).format ?? "")) return { error: "Choose a JPG, PNG or WebP image." };
-    image = await source.rotate().resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true }).webp().toBuffer();
+    const photo = await readWeddingPhoto(file);
+    if ("error" in photo) return photo;
+    image = photo.image;
   }
   return { preview, draft, rsvpConfig: sanitizeRsvpConfig(parsed.data.rsvpConfig), image, keepArtwork: form.get("keepArtwork") === "true" };
+}
+
+/** A couple photo as it is stored: a real JPG, PNG or WebP under 3 MB, turned upright, at most 1800px, as WebP. */
+export async function readWeddingPhoto(file: File): Promise<{ image: Buffer } | { error: string }> {
+  if (file.size > weddingPhotoLimit || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) return { error: "Choose a JPG, PNG or WebP under 3 MB." };
+  const source = sharp(await file.arrayBuffer(), { limitInputPixels: 24_000_000, failOn: "error" });
+  if (!["jpeg", "png", "webp"].includes((await source.metadata()).format ?? "")) return { error: "Choose a JPG, PNG or WebP image." };
+  return { image: await source.rotate().resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true }).webp().toBuffer() };
+}
+
+/** Stores a photo from readWeddingPhoto in the event's folder; removeReplacedArtwork can delete it once replaced. */
+export async function uploadWeddingPhoto(id: string, image: Buffer): Promise<string> {
+  const path = `${id}/curated/guided-${crypto.randomUUID()}.webp`;
+  const upload = await supabaseAdmin().storage.from("gallery").upload(path, image, { contentType: "image/webp" });
+  if (upload.error) throw upload.error;
+  return path;
 }
 
 /**
@@ -83,9 +98,7 @@ export async function weddingEventValues(id: string, input: WeddingDraftInput, p
   if (kept) config.heroStoragePath = kept;
   let uploaded: string | undefined;
   if (input.image) {
-    uploaded = `${id}/curated/guided-${crypto.randomUUID()}.webp`;
-    const upload = await supabaseAdmin().storage.from("gallery").upload(uploaded, input.image, { contentType: "image/webp" });
-    if (upload.error) throw upload.error;
+    uploaded = await uploadWeddingPhoto(id, input.image);
     config.heroStoragePath = uploaded;
   }
   return {

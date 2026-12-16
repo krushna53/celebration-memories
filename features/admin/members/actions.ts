@@ -7,10 +7,27 @@ import { requireOwner } from "@/services/admin-auth";
 import { deleteAdminAccess, getAdminEmailById } from "@/services/admin-users";
 import { deleteAdminAccountAndAssets } from "@/services/admin-danger-zone";
 import { addTeamMemberWithPassword, inviteTeamMemberByEmail } from "@/services/admin-team";
+import { getGuidedWeddingInfo, notifyWeddingTeamAdded, teamAdderLabel, weddingTeamEmailFor } from "@/services/wedding-team";
+import { sendWeddingTeamEmail } from "@/lib/email";
+import { SITE_URL } from "@/lib/constants";
 
 export type RemoveAdminResult = { success: true } | { success: false; error: string };
 
 export type AddMemberResult = { success: true } | { success: false; error: string };
+
+/**
+ * The platform may add members to an unassigned event, or (for now) to a wedding bought from the wedding
+ * designs even though a customer owns it. Every other customer event's team is the customer's alone.
+ * Returns the wedding's team email details (null for non-weddings, which get the generic emails).
+ */
+async function requirePlatformProvisioning(eventId: string, name: string, email: string) {
+  const event = await getEventAccess(eventId);
+  if (!event) throw new Error("That event no longer exists.");
+  if (event.owner_user_id && !(await getGuidedWeddingInfo(eventId))) {
+    throw new Error("Only the customer owner can add members to this event. You can add members to unassigned events and to weddings bought from the wedding designs.");
+  }
+  return weddingTeamEmailFor(eventId, { name, email, fullAccess: true, addedBy: teamAdderLabel({ role: "owner" }) });
+}
 
 /**
  * Owner-only — lets the owner add a new "client" (full-access) member to
@@ -27,11 +44,16 @@ export async function addMemberByInviteAction(
   name: string,
   email: string,
 ): Promise<AddMemberResult> {
-  await requireOwner();
+  const admin = await requireOwner();
   try {
-    const event = await getEventAccess(eventId);
-    if (!event || event.owner_user_id) throw new Error("Only the customer owner can add members to this event. Platform provisioning is limited to unassigned events.");
-    await inviteTeamMemberByEmail({ eventId, name, email, canAddExistingAccounts: true });
+    const wedding = await requirePlatformProvisioning(eventId, name, email);
+    const { existingAccount } = await inviteTeamMemberByEmail({
+      eventId, name, email, canAddExistingAccounts: true,
+      // A wedding's invite link goes in the wedding email (Supabase's own email if that can't be sent).
+      sendInvite: wedding ? (actionUrl) => sendWeddingTeamEmail({ ...wedding, kind: "invite", actionUrl }) : undefined,
+    });
+    if (wedding && existingAccount) await sendWeddingTeamEmail({ ...wedding, kind: "existing", actionUrl: `${SITE_URL}/admin/login` });
+    await notifyWeddingTeamAdded(eventId, { by: admin, name, email, fullAccess: true });
     revalidatePath("/admin/members");
     revalidatePath("/admin/events");
     revalidatePath("/admin/team");
@@ -48,11 +70,13 @@ export async function addMemberWithPasswordAction(
   email: string,
   password: string,
 ): Promise<AddMemberResult> {
-  await requireOwner();
+  const admin = await requireOwner();
   try {
-    const event = await getEventAccess(eventId);
-    if (!event || event.owner_user_id) throw new Error("Only the customer owner can add members to this event. Platform provisioning is limited to unassigned events.");
-    await addTeamMemberWithPassword({ eventId, name, email, password, canAddExistingAccounts: true });
+    const wedding = await requirePlatformProvisioning(eventId, name, email);
+    const { existingAccount } = await addTeamMemberWithPassword({ eventId, name, email, password, canAddExistingAccounts: true });
+    // A wedding's new member is told where to sign in; the password is never in the email.
+    if (wedding) await sendWeddingTeamEmail({ ...wedding, kind: existingAccount ? "existing" : "password", actionUrl: `${SITE_URL}/admin/login` });
+    await notifyWeddingTeamAdded(eventId, { by: admin, name, email, fullAccess: true });
     revalidatePath("/admin/members");
     revalidatePath("/admin/events");
     revalidatePath("/admin/team");

@@ -26,6 +26,7 @@ import { DatePollAdminCard } from "@/features/admin/date-poll/date-poll-admin-ca
 import { PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
 import { WeddingAdminSettings } from "@/features/weddings/admin-settings";
 import { getDatePoll } from "@/services/date-poll";
+import { safeWeddingUrl } from "@/lib/wedding-content";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,10 @@ export default async function AdminEventSettingsPage() {
   ]);
   const shareImageUrl = event.shareImagePath ? publicMediaUrl("gallery", event.shareImagePath) : null;
   const shareVideoUrl = event.shareVideoPath ? publicMediaUrl("gallery", event.shareVideoPath) : null;
+  // The wedding page's hero photo, picked the same way the page picks it (templates/PunjabiWedding).
+  const weddingDesign = event.designConfig ?? {};
+  const weddingHeroPhotoUrl = safeWeddingUrl(weddingDesign.heroImage)
+    ?? (weddingDesign.heroStoragePath ? publicMediaUrl("gallery", weddingDesign.heroStoragePath) : null);
   const highlightReelUrl = event.highlightReelPath
     ? publicMediaUrl("gallery", event.highlightReelPath)
     : null;
@@ -77,7 +82,7 @@ export default async function AdminEventSettingsPage() {
           <span className="shrink-0 font-medium text-gold-700">Edit design →</span>
         </Link>
       ) : null}
-      {event.templateSlug === PUNJABI_TEMPLATE && <div className="mt-6"><WeddingAdminSettings event={event} /></div>}
+      {event.templateSlug === PUNJABI_TEMPLATE && <div className="mt-6 max-w-5xl"><WeddingAdminSettings event={event} heroPhotoUrl={weddingHeroPhotoUrl} /></div>}
       <div className="mt-6">
         <EventSettingsForm
           event={event}
@@ -88,34 +93,38 @@ export default async function AdminEventSettingsPage() {
           aiCssQuota={isClient ? { used: aiCssUsed, limit: aiCssLimit } : null}
           storageUsedBytes={storageUsage.totalBytes}
           canEditStorageQuota={admin?.role === "owner"}
+          wedding={event.templateSlug === PUNJABI_TEMPLATE}
         />
       </div>
-      {datePoll ? <DatePollAdminCard eventId={event.id} eventSlug={event.slug} initialPoll={datePoll} /> : null}
-      <HonoreeReelPhotoCard
-        eventId={event.id}
-        honoreeName={event.honoreeName}
-        photoUrl={reelSettings.honoreePhotoUrl}
-        category={event.category}
-      />
-      <PaymentDetailsCard
-        eventId={event.id}
-        eventSlug={event.slug}
-        initialText={payment?.text ?? ""}
-        initialImageUrl={payment?.imageUrl ?? null}
-      />
-      <CardArtworkCard eventId={event.id} eventSlug={event.slug} artworkUrl={artworkUrl} hasCard={Boolean(event.shareImagePath)} />
-      <WhatsAppContactCard
-        eventId={event.id}
-        initialNumber={whatsapp?.number ?? ""}
-        initialLabel={whatsapp?.label ?? ""}
-        corporate={getEventSegment(event.category) === "corporate"}
-      />
-      <CobrandCard
-        eventId={event.id}
-        initialName={cobrand?.name ?? ""}
-        initialUrl={cobrand?.url ?? ""}
-        inheritedBrandName={hostBrand?.displayName ?? null}
-      />
+      {/* Weddings: the same width as the wedding card and the settings form above. */}
+      <div className={event.templateSlug === PUNJABI_TEMPLATE ? "max-w-5xl" : undefined}>
+        {datePoll ? <DatePollAdminCard eventId={event.id} eventSlug={event.slug} initialPoll={datePoll} /> : null}
+        <HonoreeReelPhotoCard
+          eventId={event.id}
+          honoreeName={event.honoreeName}
+          photoUrl={reelSettings.honoreePhotoUrl}
+          category={event.category}
+        />
+        <PaymentDetailsCard
+          eventId={event.id}
+          eventSlug={event.slug}
+          initialText={payment?.text ?? ""}
+          initialImageUrl={payment?.imageUrl ?? null}
+        />
+        <CardArtworkCard eventId={event.id} eventSlug={event.slug} artworkUrl={artworkUrl} hasCard={Boolean(event.shareImagePath)} />
+        <WhatsAppContactCard
+          eventId={event.id}
+          initialNumber={whatsapp?.number ?? ""}
+          initialLabel={whatsapp?.label ?? ""}
+          corporate={getEventSegment(event.category) === "corporate"}
+        />
+        <CobrandCard
+          eventId={event.id}
+          initialName={cobrand?.name ?? ""}
+          initialUrl={cobrand?.url ?? ""}
+          inheritedBrandName={hostBrand?.displayName ?? null}
+        />
+      </div>
     </div>
   );
 }

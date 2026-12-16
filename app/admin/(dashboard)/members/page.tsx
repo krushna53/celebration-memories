@@ -12,12 +12,14 @@ export const dynamic = "force-dynamic";
  * dashboard at all — every row in the `admins` table. Not to be
  * confused with Invitees (event guests, no login, see /admin/invitees).
  */
-export default async function AdminMembersPage() {
+export default async function AdminMembersPage({ searchParams }: { searchParams: Promise<{ event?: string; add?: string }> }) {
   const admin = await getCurrentAdmin();
   if (admin?.role !== "owner") redirect("/admin");
 
-  const [members, events] = await Promise.all([listAdmins(), listAllActiveEvents()]);
+  const [members, events, query] = await Promise.all([listAdmins(), listAllActiveEvents(), searchParams]);
   const eventOptions = events.map((event) => ({ id: event.id, label: event.honoreeName }));
+  // "Add user" on Editing Windows opens the add form with that wedding already chosen.
+  const initialEventId = eventOptions.some((event) => event.id === query.event) ? query.event : undefined;
 
   return (
     <div>
@@ -28,7 +30,7 @@ export default async function AdminMembersPage() {
         has no login at all.
       </p>
       <div className="mt-6">
-        <MemberList initialMembers={members} events={eventOptions} />
+        <MemberList initialMembers={members} events={eventOptions} initialEventId={initialEventId} initiallyAdding={query.add === "1"} />
       </div>
     </div>
   );

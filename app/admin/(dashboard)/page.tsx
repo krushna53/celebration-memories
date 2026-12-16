@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarCheck, FileText, Globe, LayoutGrid, MonitorPlay } from "lucide-react";
+import { CalendarCheck, FileText, Globe, LayoutGrid, MonitorPlay, PenLine } from "lucide-react";
 
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { resolveAdminEvent } from "@/lib/admin-event";
@@ -10,6 +10,7 @@ import { BarChart } from "@/features/admin/components/bar-chart";
 import { NoEventState } from "@/features/admin/components/no-event-state";
 import { DisplayMusicPicker } from "@/features/admin/display/display-music-picker";
 import { getDisplayMusic } from "@/services/display-music";
+import { getGuidedWeddingInfo } from "@/services/wedding-team";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,8 @@ export default async function AdminOverviewPage({ searchParams }: AdminOverviewP
   const stats = await getDashboardStats(event.id);
   const funnel = await getVisitorFunnel(event.id, stats.invitations);
   const displayMusic = await getDisplayMusic(event.id).catch(() => ({ choice: "none" as const, path: null }));
+  // A wedding bought from the designs is edited on its own page — the couple's, and its full-access team's.
+  const guidedWedding = admin?.role === "client" ? await getGuidedWeddingInfo(event.id).catch(() => null) : null;
 
   return (
     <div className="grid gap-8">
@@ -81,6 +84,14 @@ export default async function AdminOverviewPage({ searchParams }: AdminOverviewP
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {guidedWedding ? (
+            <Link
+              href={`/account/weddings/${guidedWedding.id}`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#70252b] px-4 py-2 text-sm font-medium text-white transition-luxury duration-300 hover:brightness-110"
+            >
+              <PenLine size={15} /> Edit Wedding Invitation
+            </Link>
+          ) : null}
           <Link
             href={`/events/${event.slug}`}
             target="_blank"
