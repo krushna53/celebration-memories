@@ -36,7 +36,20 @@ export function PlatformChromeProvider({ hidden, children }: { hidden: boolean; 
   return <HiddenContext.Provider value={hidden}>{children}</HiddenContext.Provider>;
 }
 
-/** Renders a piece of the site's chrome (header, footer, chat) unless the event page hides it. */
-export function PlatformChrome({ children }: { children: React.ReactNode }) {
-  return useContext(HiddenContext) ? null : children;
+/** Event pages never show the site's header or footer (the chat bubble still follows hide_platform_branding). */
+const HeaderFooterHiddenContext = createContext(false);
+
+/** Wraps every event page (app/events/[slug]/layout.tsx, EventLandingPage): no site header or footer. */
+export function EventPageChrome({ children }: { children: React.ReactNode }) {
+  return <HeaderFooterHiddenContext.Provider value>{children}</HeaderFooterHiddenContext.Provider>;
+}
+
+/**
+ * Renders a piece of the site's chrome (header, footer, chat) unless the event page hides it.
+ * `headerOrFooter`: also hidden on every event page (EventPageChrome).
+ */
+export function PlatformChrome({ children, headerOrFooter = false }: { children: React.ReactNode; headerOrFooter?: boolean }) {
+  const hidden = useContext(HiddenContext);
+  const headerFooterHidden = useContext(HeaderFooterHiddenContext);
+  return hidden || (headerOrFooter && headerFooterHidden) ? null : children;
 }
