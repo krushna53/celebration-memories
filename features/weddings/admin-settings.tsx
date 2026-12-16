@@ -176,7 +176,8 @@ export function WeddingAdminSettings({ event, heroPhotoUrl }: {
         </div>}
       </div>
 
-      <footer className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 border-t border-navy-950/10 bg-ivory-50/95 px-5 py-4 backdrop-blur sm:px-6 md:bottom-0">
+      {/* Phones: at the end of the card, never over the last fields. Desktop: stays in view at the bottom. */}
+      <footer className="z-20 flex flex-wrap items-center justify-between gap-3 border-t border-navy-950/10 bg-ivory-50/95 px-5 py-4 backdrop-blur sm:px-6 md:sticky md:bottom-0">
         <p role="status" className={`text-sm ${saved ? "text-green-700" : "text-red-600"}`}>{result.message}</p>
         <button className="rounded-full bg-navy-950 px-6 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-60" disabled={pending}>
           {pending ? "Saving…" : "Save wedding settings"}
