@@ -5,8 +5,7 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { DesignTabs } from "@/features/platform/design-tabs";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { SITE_NAME } from "@/lib/constants";
-import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
-import { weddingDesignEditHref, weddingDesignsHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+import { WEDDING_EDITOR_PATH, weddingDesignEditHref, weddingDesignsHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
 
 import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 
@@ -20,7 +19,7 @@ export default function WeddingDesigns() {
           <DesignTabs active="wedding" />
           <h1 className="mt-5 whitespace-nowrap font-display text-[clamp(1.3rem,6.4vw,3.75rem)] leading-tight">Wedding invitation previews</h1>
           <p className="mt-3 max-w-xl text-stone-700">Explore {weddingPreviewCatalog.length} invitations using the same Simran and Arjun demo details.</p>
-          <Link href={`/events/${PUNJABI_DEMO_SLUG}/edit`}
+          <Link href={WEDDING_EDITOR_PATH}
             className="group mt-6 inline-flex min-h-12 items-center gap-3 rounded-full bg-gradient-to-b from-[#8a2d35] to-[#5f1c22] py-2 pl-2 pr-6 text-[0.95rem] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(95,28,34,0.8)] ring-1 ring-inset ring-white/15 transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(95,28,34,0.9)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#70252b] active:translate-y-0">
             <span className="grid size-9 place-items-center rounded-full bg-white/15" aria-hidden="true"><PenLine size={17} /></span>
             Open the editor

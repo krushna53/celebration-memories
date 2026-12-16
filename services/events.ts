@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { rememberEventRow } from "@/services/event-row";
-import { isValidSlug } from "@/lib/slug";
+import { isReservedSlug, isValidSlug, RESERVED_SLUG_MESSAGE } from "@/lib/slug";
 import { EVENT_SLUG } from "@/lib/constants";
 import type { SectionConfigItem } from "@/lib/section-registry";
 import type { EventRecord, ThemeOverrides } from "@/types/event";
@@ -373,6 +373,7 @@ export async function updateEvent(id: string, input: EventUpdateInput): Promise<
 
   if (input.slug !== undefined) {
     const slug = input.slug.trim().toLowerCase();
+    if (isReservedSlug(slug)) throw new Error(RESERVED_SLUG_MESSAGE);
     if (!isValidSlug(slug)) {
       throw new Error(
         "URL slug must be 3-80 characters: lowercase letters, numbers, and hyphens only (no leading, trailing, or double hyphens).",

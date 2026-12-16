@@ -52,7 +52,7 @@ import { buildMapsEmbedUrl, buildMapsSearchUrl } from "@/lib/maps";
 import { placeFullAddress, type PlaceSuggestion } from "@/lib/place-search";
 import { MapEmbedPreview } from "@/components/forms/map-embed-preview";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
-import { buildEventSlugSuggestion, isValidSlug } from "@/lib/slug";
+import { buildEventSlugSuggestion, isReservedSlug, isValidSlug, RESERVED_SLUG_MESSAGE } from "@/lib/slug";
 import { zonedInputValueToUtcIso, utcIsoToZonedInputValue, listSupportedTimezones } from "@/lib/timezone";
 import { parseLiveStreamUrl } from "@/lib/live-stream";
 import { EVENT_SLUG } from "@/lib/constants";
@@ -467,6 +467,10 @@ export function EventSettingsForm({
     setCustomCssError(null);
 
     const normalizedSlug = form.slug.trim().toLowerCase();
+    if (isReservedSlug(normalizedSlug)) {
+      setSlugError(RESERVED_SLUG_MESSAGE);
+      return;
+    }
     if (!isValidSlug(normalizedSlug)) {
       setSlugError(
         "URL slug must be 3-80 characters: lowercase letters, numbers, and hyphens only (no leading, trailing, or double hyphens).",

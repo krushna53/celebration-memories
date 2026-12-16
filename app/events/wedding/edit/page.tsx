@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { WEDDING_EDITOR_PATH } from "@/features/weddings/preview-catalog";
 import { PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
 import { WeddingPreviewEditor } from "@/features/wedding-preview/editor";
 import { readPreviewToken } from "@/features/wedding-preview/share";
@@ -13,16 +14,18 @@ export const metadata = {
   referrer: "no-referrer" as const,
 };
 
-export default async function PublicWeddingEditor({ params, searchParams }: {
-  params: Promise<{ slug: string }>;
+export const dynamic = "force-dynamic";
+
+// The design editor for the Punjabi demo wedding, at a short URL of its own.
+export default async function PublicWeddingEditor({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ slug }, search] = await Promise.all([params, searchParams]);
-  if (slug !== PUNJABI_DEMO_SLUG) notFound();
+  const search = await searchParams;
+  const slug = PUNJABI_DEMO_SLUG;
   const event = await getEventBySlug(slug);
   if (!event || event.pageStatus !== "published" || event.templateSlug !== PUNJABI_TEMPLATE) notFound();
 
-  const path = `/events/${slug}/edit`;
+  const path = WEDDING_EDITOR_PATH;
   const shared = typeof search.share === "string" ? readPreviewToken(slug, search.share) : null;
   if (search.share !== undefined && !shared) {
     return <main className="mx-auto max-w-lg px-5 py-16">

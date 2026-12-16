@@ -8,7 +8,7 @@ import { nextWizardStep, wizardStepHref } from "@/features/start/wizard-steps";
 import { cleanDesign } from "@/features/sacred-garden/lib/design";
 import { REF_COOKIE } from "@/lib/constants";
 import { SEGMENT_COPY } from "@/lib/event-segment";
-import { isValidSlug } from "@/lib/slug";
+import { isReservedSlug, isValidSlug, RESERVED_SLUG_MESSAGE } from "@/lib/slug";
 import { DEFAULT_EVENT_TIMEZONE, zonedInputValueToUtcIso } from "@/lib/timezone";
 import { createDraftEvent, getDraftEventByToken } from "@/services/event-drafts";
 import { getEventById, updateEvent } from "@/services/events";
@@ -88,6 +88,7 @@ async function applyDesign(event: EventRecord, form: unknown, wizard: boolean): 
   const startAt = zonedInputValueToUtcIso(date, event.timezone || DEFAULT_EVENT_TIMEZONE);
   if (Number.isNaN(new Date(startAt).getTime())) return "Pick the wedding date and time.";
   const slug = (design.slug ?? "").toLowerCase();
+  if (slug && isReservedSlug(slug)) return RESERVED_SLUG_MESSAGE;
   if (slug && !isValidSlug(slug)) return "Use 3–80 small letters, numbers or single dashes for the link, for example kabir-aditi.";
 
   await assertTemplateAllowed(event.id, TEMPLATE, event.templateSlug);

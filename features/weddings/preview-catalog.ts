@@ -1,9 +1,10 @@
-import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import type { WeddingThemeId } from "@/lib/wedding-themes";
 
 /** Generic "Designs" gallery URLs: wedding designs and every other occasion (birthdays, reunions…). */
 export const weddingDesignsHref = "/designs/wedding";
 export const otherDesignsHref = "/designs/others";
+/** The design editor for the Punjabi demo wedding (every "Edit design" link opens it). */
+export const WEDDING_EDITOR_PATH = "/events/wedding/edit";
 
 interface WeddingPreviewDesign {
   slug: string;
@@ -33,7 +34,7 @@ export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
     openingStyle: design.opening,
     coupleCaricature: "theme-default",
   });
-  return `/events/${PUNJABI_DEMO_SLUG}/edit?${selection}`;
+  return `${WEDDING_EDITOR_PATH}?${selection}`;
 }
 
 /** The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor. */

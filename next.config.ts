@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/designs", destination: "/designs/wedding", permanent: false },
+      { source: "/events/simran-arjun-punjabi-wedding/edit", destination: "/events/wedding/edit", permanent: true },
       { source: "/events/simran-arjun-punjabi-wedding/designs/:path*", destination: "/designs/wedding/:path*", permanent: true },
       { source: "/samples", destination: "/designs/others", permanent: true },
     ];

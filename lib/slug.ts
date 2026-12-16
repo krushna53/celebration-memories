@@ -36,7 +36,20 @@ export function buildEventSlugSuggestion(
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** 3-80 chars, lowercase letters/numbers/hyphens only, no leading/trailing/double hyphens. */
+/**
+ * Slugs an event can't take because a fixed route already lives under
+ * /events/<slug>/ (e.g. /events/wedding/edit, the demo wedding's design
+ * editor) — an event with that slug would lose those pages.
+ */
+const RESERVED_SLUGS = new Set(["wedding"]);
+
+export const RESERVED_SLUG_MESSAGE = "That web address is reserved. Please choose another one.";
+
+export function isReservedSlug(slug: string): boolean {
+  return RESERVED_SLUGS.has(slug);
+}
+
+/** 3-80 chars, lowercase letters/numbers/hyphens only, no leading/trailing/double hyphens, not reserved. */
 export function isValidSlug(slug: string): boolean {
-  return slug.length >= 3 && slug.length <= 80 && SLUG_PATTERN.test(slug);
+  return slug.length >= 3 && slug.length <= 80 && SLUG_PATTERN.test(slug) && !isReservedSlug(slug);
 }

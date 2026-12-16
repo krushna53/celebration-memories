@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isValidSlug, slugify } from "@/lib/slug";
+import { isReservedSlug, isValidSlug, slugify } from "@/lib/slug";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { editUnlockPrice, weddingPublicationPriceFor } from "@/lib/wedding-publication";
 import { openOrderCheckout } from "@/services/order-checkout";
@@ -46,6 +46,7 @@ export async function publishGuidedWedding(eventId: string, requestedSlug: strin
   if (!found.paid) return { success: false, error: "Complete the payment before publishing." };
   if (found.published) return { success: true, slug: found.event.slug };
   const slug = slugify(requestedSlug);
+  if (isReservedSlug(slug)) return { success: false, error: `everymoment.in/events/${slug} is already taken. Try another.` };
   if (!isValidSlug(slug)) return { success: false, error: "Use 3–80 letters, numbers or hyphens for the web address." };
 
   const { data, error } = await supabaseAdmin().rpc("publish_guided_wedding", {
