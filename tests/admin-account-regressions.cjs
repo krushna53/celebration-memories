@@ -49,7 +49,7 @@ test('platform has no implicit default event and deleted selection stays denied'
  * recorded in `calls` (with its table) for assertions.
  */
 function team({ purchase = null, existingAdmin = null, duplicate = true, insertError = null, authCode = 'email_exists', membership = null, memberCount = 1, remaining = [] } = {}) {
-  const calls = { inserts: [], deletes: [], resets: [], pages: [], updates: [], rowDeletes: [] };
+  const calls = { inserts: [], deletes: [], resets: [], pages: [], updates: [], rowDeletes: [], links: [], invites: [] };
   const authResult = async () => duplicate
     ? { data: { user: null }, error: { code: authCode, message: authCode } }
     : { data: { user: { id: 'new' } }, error: null };
@@ -85,8 +85,14 @@ function team({ purchase = null, existingAdmin = null, duplicate = true, insertE
     auth: {
       resetPasswordForEmail: async (email) => { calls.resets.push(email); return { error: null }; },
       admin: {
-        inviteUserByEmail: authResult,
+        inviteUserByEmail: async (email) => { calls.invites.push(email); return authResult(); },
         createUser: authResult,
+        // Links made without Supabase sending an email (a wedding's own team email carries them).
+        generateLink: async ({ type }) => {
+          calls.links.push(type);
+          if (type === 'invite' && duplicate) return { data: { properties: null, user: null }, error: { code: authCode, message: authCode } };
+          return { data: { properties: { action_link: `https://auth.example.com/${type}` }, user: { id: type === 'invite' ? 'new' : 'existing' } }, error: null };
+        },
         listUsers: async ({ page }) => {
           calls.pages.push(page);
           return { data: { users: page === 1 ? Array.from({ length: 100 }, (_, i) => ({ id: `${i}`, email: `${i}@test.com` })) : [{ id: 'existing', email: 'PERSON@example.com' }] }, error: null };
@@ -109,6 +115,36 @@ test('existing auth user gets event access and a recovery email, including pagin
   assert.deepEqual(calls.pages, [1, 2]);
   assert.deepEqual(calls.resets, ['person@example.com']);
   assert.deepEqual(calls.deletes, []);
+});
+test('a wedding invite goes in our own email, with Supabase sending nothing', async () => {
+  const { service, calls } = team({ duplicate: false });
+  const sent = [];
+  await service.inviteTeamMemberByEmail({ ...input, sendInvite: async (link) => { sent.push(link); return true; } });
+  assert.deepEqual(sent, ['https://auth.example.com/invite']);
+  assert.deepEqual(calls.links, ['invite']);
+  assert.deepEqual(calls.invites, []);
+  assert.deepEqual(calls.resets, []);
+  assert.equal(calls.inserts[0].id, 'new');
+});
+test('a wedding invite falls back to Supabase’s own email when ours cannot be sent', async () => {
+  const { service, calls } = team({ duplicate: false });
+  await service.inviteTeamMemberByEmail({ ...input, sendInvite: async () => false });
+  assert.deepEqual(calls.invites, ['person@example.com']);
+  assert.equal(calls.inserts[0].id, 'new');
+  assert.deepEqual(calls.deletes, []);
+});
+test('a wedding invite to an existing login sends a sign-in link and never deletes that login', async () => {
+  const { service, calls } = team();
+  const sent = [];
+  await service.inviteTeamMemberByEmail({ ...input, sendInvite: async (link) => { sent.push(link); return true; } });
+  assert.deepEqual(sent, ['https://auth.example.com/recovery']);
+  assert.deepEqual(calls.resets, []);
+  assert.equal(calls.inserts[0].id, 'existing');
+
+  const failed = team({ insertError: { message: 'conflict' } });
+  await assert.rejects(failed.service.inviteTeamMemberByEmail({ ...input, sendInvite: async () => false }), /conflict/);
+  assert.deepEqual(failed.calls.resets, ['person@example.com']);
+  assert.deepEqual(failed.calls.deletes, []);
 });
 test('existing login can be assigned through password mode without changing its credentials', async () => {
   const { service, calls } = team();

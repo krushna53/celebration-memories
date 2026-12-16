@@ -11,6 +11,7 @@ import {
   Images,
   LayoutDashboard,
   LogOut,
+  PenLine,
   Settings,
   Sparkles,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { VisibilityToggle } from "@/features/admin/events/visibility-toggle";
 import { NotificationBell } from "@/features/admin/notifications/notification-bell";
 import { MobileAccessCard } from "@/features/admin/mobile-access/mobile-access-card";
 import { NoEventState } from "@/features/admin/components/no-event-state";
+import { getGuidedWeddingInfo } from "@/services/wedding-team";
 
 export const dynamic = "force-dynamic";
 
@@ -195,6 +197,9 @@ export default async function AdminSimplePage() {
     },
   ];
 
+  // A wedding bought from the designs is edited on its own page — the couple's, and its full-access team's.
+  const guidedWedding = admin.role === "client" ? await getGuidedWeddingInfo(event.id).catch(() => null) : null;
+
   const doneCount = actionCards.filter((c) => c.done).length;
   const progressPercent = Math.round((doneCount / actionCards.length) * 100);
 
@@ -209,6 +214,14 @@ export default async function AdminSimplePage() {
           <div>
             <h1 className="font-display text-2xl text-navy-950">{event.honoreeName}</h1>
             <p className="mt-1 text-sm text-navy-700/60">{event.eventTitle}</p>
+            {guidedWedding ? (
+              <Link
+                href={`/account/weddings/${guidedWedding.id}`}
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#70252b] px-4 py-2 text-sm font-medium text-white hover:brightness-110"
+              >
+                <PenLine size={15} /> Edit Wedding Invitation
+              </Link>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

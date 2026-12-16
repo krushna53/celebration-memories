@@ -343,6 +343,134 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#039;");
 }
 
+/**
+ * A wedding's team email (features/admin/team/actions.ts, weddings only): someone was added to the couple's
+ * wedding with full or reviewer access. `invite` carries a one-time link to set their password; `password` means
+ * the person who added them shares the password themselves (it is never in the email); `existing` is an account
+ * that already signs in. Returns whether Resend took it, so the caller can fall back to Supabase's own email.
+ */
+export async function sendWeddingTeamEmail(input: {
+  to: string;
+  name: string;
+  weddingName: string;
+  addedBy: string;
+  fullAccess: boolean;
+  kind: "invite" | "password" | "existing";
+  /** The one-time set-password link (invite), else the sign-in page. */
+  actionUrl: string;
+  /** Where the wedding is run from once signed in. */
+  weddingUrl: string;
+}): Promise<boolean> {
+  const client = getClient();
+  if (!client) return false;
+  const wedding = escapeHtml(input.weddingName);
+  const addedBy = escapeHtml(input.addedBy);
+  const access = input.fullAccess
+    ? "the same access they have: edit the wedding invitation, manage guests and RSVPs, send invites, and approve photos and memories"
+    : "access to see RSVPs and approve guests’ photos and memories";
+  const step = {
+    invite: { button: "Accept & set your password", text: "Tap the button to choose your password. The link works once — if it has expired, ask " + addedBy + " to add you again." },
+    password: { button: "Sign in", text: `Sign in with this email address and the password ${addedBy} shared with you.` },
+    existing: { button: "Sign in", text: "Sign in with your usual email and password. Your other events and your password haven’t changed." },
+  }[input.kind];
+  try {
+    const { error } = await client.emails.send({
+      from: getFromAddress(),
+      to: input.to,
+      subject: `${input.addedBy} added you to ${input.weddingName}’s wedding — ${SITE_NAME}`,
+      html: `
+        <div style="max-width:520px;margin:0 auto;font-family:Georgia,serif;color:#2b211b;">
+          <p style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#8c1b27;">Wedding team</p>
+          <h1 style="font-weight:normal;font-size:26px;margin:4px 0 16px;">${wedding}</h1>
+          <p>Hi ${escapeHtml(input.name)},</p>
+          <p><strong>${addedBy}</strong> added you to the wedding team on ${SITE_NAME}. You now have ${access}.</p>
+          <p>${step.text}</p>
+          <p style="margin:24px 0;"><a href="${escapeHtml(input.actionUrl)}" style="display:inline-block;background:#70252b;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-family:Arial,sans-serif;">${step.button}</a></p>
+          <p>Once you’re signed in, the wedding is here: <a href="${escapeHtml(input.weddingUrl)}" style="color:#70252b;">${escapeHtml(input.weddingUrl)}</a></p>
+          <p style="color:#888;font-size:12px;">If you weren’t expecting this, you can ignore it or ask ${addedBy} to remove you.</p>
+        </div>
+      `,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tells the couple who bought a wedding design that someone else (EveryMoment, or a member of their team) added a
+ * person to their wedding team, so nobody gets into their wedding without them knowing. Never throws.
+ */
+export async function sendWeddingTeamAddedNotice(input: {
+  to: string;
+  weddingName: string;
+  addedBy: string;
+  memberName: string;
+  memberEmail: string;
+  fullAccess: boolean;
+  /** The couple's own wedding page, where "Add family & team" opens the team to remove someone. */
+  weddingUrl: string;
+}): Promise<boolean> {
+  const client = getClient();
+  if (!client) return false;
+  const addedBy = escapeHtml(input.addedBy);
+  const member = escapeHtml(input.memberName);
+  const access = input.fullAccess
+    ? "full access, the same as yours: they can edit the invitation, manage guests and RSVPs, send invites, and approve photos and memories"
+    : "limited access: they can see RSVPs and approve guests’ photos and memories";
+  try {
+    const { error } = await client.emails.send({
+      from: getFromAddress(),
+      to: input.to,
+      subject: `${input.addedBy} added ${input.memberName} to your wedding team — ${SITE_NAME}`,
+      html: `
+        <div style="max-width:520px;margin:0 auto;font-family:Georgia,serif;color:#2b211b;">
+          <p style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#8c1b27;">Wedding team</p>
+          <h1 style="font-weight:normal;font-size:26px;margin:4px 0 16px;">${escapeHtml(input.weddingName)}</h1>
+          <p><strong>${addedBy}</strong> added <strong>${member}</strong> (${escapeHtml(input.memberEmail)}) to your wedding team on ${SITE_NAME}.</p>
+          <p>They have ${access}.</p>
+          <p>If you don’t know them or didn’t ask for this, open your wedding, tap <strong>Add family &amp; team</strong>, and remove them.</p>
+          <p style="margin:24px 0;"><a href="${escapeHtml(input.weddingUrl)}" style="display:inline-block;background:#70252b;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-family:Arial,sans-serif;">Open your wedding</a></p>
+        </div>
+      `,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Notifies the platform (ADMIN_NOTIFICATION_EMAIL, falling back to the platform's own email) when a couple who
+ * bought a wedding design, or someone on their team, adds a person to that wedding's team.
+ */
+export async function sendWeddingTeamAdminNotification(input: {
+  weddingName: string;
+  addedByName: string;
+  addedByEmail: string | null;
+  memberName: string;
+  memberEmail: string;
+  fullAccess: boolean;
+  byCouple: boolean;
+}): Promise<void> {
+  const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "krushnawebworks@gmail.com";
+  const by = `${escapeHtml(input.addedByName)}${input.addedByEmail ? ` (${escapeHtml(input.addedByEmail)})` : ""}`;
+
+  await sendEmail({
+    to: adminEmail,
+    subject: `Wedding team: ${input.memberName} added to ${input.weddingName}’s wedding`,
+    html: `
+      <p><strong>${by}</strong>${input.byCouple ? ", who bought this wedding," : ", from the couple’s team,"} added a member to
+      <strong>${escapeHtml(input.weddingName)}</strong>’s wedding.</p>
+      <ul style="padding-left:18px;color:#333;">
+        <li>Member: ${escapeHtml(input.memberName)} (${escapeHtml(input.memberEmail)})</li>
+        <li>Access: ${input.fullAccess ? "Full access" : "Limited (RSVPs and memories)"}</li>
+      </ul>
+      <p style="color:#888;font-size:12px;">See every member in /admin/members.</p>
+    `,
+  });
+}
+
 /** Returns a delivery result so the owner can fall back to sharing the link. */
 export async function sendClientEventInvitation(to: string, eventTitle: string, url: string): Promise<boolean> {
   const client = getClient();

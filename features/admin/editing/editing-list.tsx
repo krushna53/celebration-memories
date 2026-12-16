@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink, Loader2, UserPlus } from "lucide-react";
 
 import {
   clearWeddingNameChangeAction, extendEventEditingAction, freezeEventEditingAction, saveEditWindowSettingsAction, setEventFreeUntilAction,
@@ -82,6 +83,8 @@ export function EditingList({ events, settings, unlockPrice }: { events: EditWin
                     <td className="px-4 py-3">
                       <div className="font-medium text-navy-950">{item.title}</div>
                       <div className="text-xs text-navy-700/60">{item.hostEmail ?? "No host yet"}{item.guidedWedding ? " · wedding design" : ""}</div>
+                      {item.guidedWedding && live && <Link href={`/admin/members?event=${item.id}&add=1`}
+                        className={`${button} mt-1.5 inline-flex items-center gap-1`}><UserPlus size={13} aria-hidden="true" /> Add user</Link>}
                       {item.namesChangedAt && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-700">
                         Both names changed after publishing
                         <button type="button" className={button} disabled={busy === `ok-${item.id}`}

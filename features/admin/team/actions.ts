@@ -15,7 +15,8 @@ import {
 
 import { getEventAccess } from "@/services/event-access";
 import { getEventById } from "@/services/events";
-import { sendTeamAccessGrantedNotification } from "@/lib/email";
+import { getGuidedWeddingInfo, notifyWeddingTeamAdded, teamAdderLabel, weddingTeamEmailFor, type WeddingTeamEmail } from "@/services/wedding-team";
+import { sendTeamAccessGrantedNotification, sendWeddingTeamEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/constants";
 import type { CurrentAdmin } from "@/services/admin-auth";
 async function requireTeamProvisioning(eventId: string) {
@@ -31,12 +32,21 @@ async function requireTeamProvisioning(eventId: string) {
   return requireAdminForEvent(eventId);
 }
 export type TeamActionResult =
-  | { success: true; member?: TeamMember; existingAccount?: boolean }
+  | { success: true; member?: TeamMember; existingAccount?: boolean; emailed?: boolean }
   | { success: false; error: string };
 
+/** Weddings only (services/wedding-team.ts): the wedding's own team email, else null for the generic ones. */
+function weddingEmailFor(eventId: string, addedBy: CurrentAdmin, name: string, email: string, role: TeamRole) {
+  return weddingTeamEmailFor(eventId, { name, email, fullAccess: role === "client", addedBy: teamAdderLabel(addedBy) });
+}
+
 /** Lets an existing login know they can now open this event — never blocks the add if email isn't configured or fails. */
-async function notifyExistingAccount(eventId: string, member: TeamMember | undefined, addedBy: CurrentAdmin) {
+async function notifyExistingAccount(eventId: string, member: TeamMember | undefined, addedBy: CurrentAdmin, wedding: WeddingTeamEmail | null) {
   if (!member) return;
+  if (wedding) {
+    await sendWeddingTeamEmail({ ...wedding, kind: "existing", actionUrl: `${SITE_URL}/admin/login` });
+    return;
+  }
   try {
     const event = await getEventById(eventId);
     await sendTeamAccessGrantedNotification({
@@ -66,6 +76,8 @@ export async function inviteTeamMemberAction(
 ): Promise<TeamActionResult> {
   try {
     const admin = await requireTeamProvisioning(eventId);
+    const teamRole = parseTeamRole(role);
+    const wedding = await weddingEmailFor(eventId, admin, name, email, teamRole);
     // Anyone managing the event may add an existing login; only the platform owner may make it their primary event.
     const { existingAccount } = await inviteTeamMemberByEmail({
       eventId,
@@ -74,12 +86,15 @@ export async function inviteTeamMemberAction(
       canAddExistingAccounts: true,
       canMakeEventOwner: admin.role === "owner",
       makeEventOwner,
-      role: parseTeamRole(role),
+      role: teamRole,
+      // A wedding's invite link goes in the wedding email (Supabase's own email if that can't be sent).
+      sendInvite: wedding ? (actionUrl) => sendWeddingTeamEmail({ ...wedding, kind: "invite", actionUrl }) : undefined,
     });
     revalidatePath("/admin/team");
     revalidatePath("/admin/events");
     const member = (await getTeamMembers(eventId)).find((item) => item.email.toLowerCase() === email.trim().toLowerCase());
-    if (existingAccount) await notifyExistingAccount(eventId, member, admin);
+    if (existingAccount) await notifyExistingAccount(eventId, member, admin, wedding);
+    await notifyWeddingTeamAdded(eventId, { by: admin, name, email, fullAccess: teamRole === "client" });
     return { success: true, member, existingAccount };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Failed to send invite." };
@@ -96,6 +111,7 @@ export async function addTeamMemberWithPasswordAction(
 ): Promise<TeamActionResult> {
   try {
     const admin = await requireTeamProvisioning(eventId);
+    const teamRole = parseTeamRole(role);
     const { existingAccount } = await addTeamMemberWithPassword({
       eventId,
       name,
@@ -104,13 +120,19 @@ export async function addTeamMemberWithPasswordAction(
       canAddExistingAccounts: true,
       canMakeEventOwner: admin.role === "owner",
       makeEventOwner,
-      role: parseTeamRole(role),
+      role: teamRole,
     });
     revalidatePath("/admin/team");
     revalidatePath("/admin/events");
     const member = (await getTeamMembers(eventId)).find((item) => item.email.toLowerCase() === email.trim().toLowerCase());
-    if (existingAccount) await notifyExistingAccount(eventId, member, admin);
-    return { success: true, member, existingAccount };
+    const wedding = await weddingEmailFor(eventId, admin, name, email, teamRole);
+    if (existingAccount) await notifyExistingAccount(eventId, member, admin, wedding);
+    // A wedding's new member is told where to sign in. The password is never emailed — the person adding them shares it.
+    const emailed = wedding && !existingAccount && member
+      ? await sendWeddingTeamEmail({ ...wedding, kind: "password", actionUrl: `${SITE_URL}/admin/login` })
+      : undefined;
+    await notifyWeddingTeamAdded(eventId, { by: admin, name, email, fullAccess: teamRole === "client" });
+    return { success: true, member, existingAccount, emailed };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Failed to add team member." };
   }
@@ -121,6 +143,10 @@ export async function removeTeamMemberAction(eventId: string, adminId: string): 
     const admin = await requireAdminForEvent(eventId);
     if (adminId === admin.id) {
       return { success: false, error: "You can't remove your own access here — ask another team member, or the site owner." };
+    }
+    // A wedding bought from the designs belongs to the couple who paid for it; their team can't lock them out.
+    if (admin.role !== "owner" && (await getGuidedWeddingInfo(eventId))?.ownerUserId === adminId) {
+      return { success: false, error: "The couple who bought this wedding invitation can't be removed from its team." };
     }
     await removeTeamMember(eventId, adminId);
     revalidatePath("/admin/team");
