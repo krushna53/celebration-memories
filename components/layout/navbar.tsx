@@ -218,9 +218,9 @@ export function Navbar({
             href={homeHref}
             onClick={handleBrandClick}
             className={cn(
-              "flex items-center gap-2 font-display text-base tracking-wide text-gold-300 sm:text-lg",
-              // The platform name always shows in full; an event's own (possibly long) name may still shorten on a phone.
-              honoreeName === SITE_NAME ? "shrink-0" : "min-w-0",
+              "flex min-w-0 items-center gap-2 font-display text-base tracking-wide text-gold-300 sm:text-lg",
+              // the platform logo never gets squeezed out by a long link list
+              honoreeName === SITE_NAME && "shrink-0",
             )}
           >
             {/*

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Cake, CalendarDays, FlaskConical, Instagram, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
+import { BarChart3, Cake, CalendarDays, FlaskConical, Instagram, Linkedin, Send, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
 
 import type { MailerMode } from "@/lib/mailer/mode";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,11 @@ import { BrandSettingsView } from "@/features/mailer/components/brand-settings-v
 import { HolidayCalendarView } from "@/features/mailer/components/holiday-calendar-view";
 import { SocialView } from "@/features/mailer/components/social-view";
 import { InstagramSettingsView } from "@/features/mailer/components/instagram-settings-view";
+import { LinkedInSettingsView } from "@/features/mailer/components/linkedin-settings-view";
+import { PublishView } from "@/features/mailer/components/publish-view";
 import { ErrorText, Modal, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 
-type Section = "dashboard" | "campaigns" | "analytics" | "contacts" | "lists" | "templates" | "automations" | "brand" | "holidays" | "social" | "instagram";
+type Section = "dashboard" | "campaigns" | "analytics" | "contacts" | "lists" | "templates" | "automations" | "brand" | "holidays" | "social" | "publish" | "instagram" | "linkedin";
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon; title: string; subtitle: string }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, title: "Dashboard", subtitle: "Here's how your email campaigns are doing." },
@@ -63,6 +65,15 @@ const SOCIAL_SECTION = {
   subtitle: "Celebrate colleagues on LinkedIn and Instagram — review each post before it goes out.",
 };
 
+/** One celebration to LinkedIn, Instagram and Email on a single page, with "Rewrite with AI" (live mode). */
+const PUBLISH_SECTION = {
+  id: "publish" as const,
+  label: "Publish",
+  icon: Send,
+  title: "Share a celebration",
+  subtitle: "Pick where it goes, adjust each version, then publish.",
+};
+
 /** The Meta app details and connection for Instagram posting (live mode). */
 const INSTAGRAM_SECTION = {
   id: "instagram" as const,
@@ -72,7 +83,16 @@ const INSTAGRAM_SECTION = {
   subtitle: "Connect your Instagram account for birthday and work-anniversary posts.",
 };
 
-const ALL_SECTIONS = [...SECTIONS, BRAND_SECTION, HOLIDAYS_SECTION, SOCIAL_SECTION, INSTAGRAM_SECTION];
+/** The LinkedIn app details and connection for LinkedIn posting (live mode). */
+const LINKEDIN_SECTION = {
+  id: "linkedin" as const,
+  label: "LinkedIn Settings",
+  icon: Linkedin,
+  title: "LinkedIn Settings",
+  subtitle: "Connect your LinkedIn profile for birthday and work-anniversary posts.",
+};
+
+const ALL_SECTIONS = [...SECTIONS, BRAND_SECTION, HOLIDAYS_SECTION, SOCIAL_SECTION, PUBLISH_SECTION, INSTAGRAM_SECTION, LINKEDIN_SECTION];
 
 const EMAIL_SETTINGS_HREF = "/admin/mailer/email-settings";
 
@@ -106,7 +126,9 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get("view");
     if (v === "social") setView({ name: "social" });
+    else if (v === "publish") setView({ name: "publish" });
     else if (v === "instagram") setView({ name: "instagram" });
+    else if (v === "linkedin") setView({ name: "linkedin" });
   }, []);
   const [picking, setPicking] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
@@ -155,7 +177,12 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
 
   return (
     <MailerNavContext.Provider value={navigate}>
-      <div className="rounded-3xl border border-navy-950/[0.07] bg-[#fafafb] p-2 sm:p-3">
+      {/*
+        Wider than the admin layout's max-w-6xl on big screens (the editors and
+        previews need the room): centred, up to 90rem, 1.5rem from each edge.
+        Margins, not a transform — a transform would break the fixed modals inside.
+      */}
+      <div className="rounded-3xl border border-navy-950/[0.07] bg-[#fafafb] p-2 sm:p-3 lg:relative lg:left-1/2 lg:ml-[calc(min(calc(100vw-3rem),90rem)/-2)] lg:w-[min(calc(100vw-3rem),90rem)]">
         <div className="flex flex-col gap-3 md:flex-row md:gap-4">
           {/* Sidebar (a scrolling tab row on phones) */}
           <aside className="md:w-52 md:shrink-0">
@@ -223,6 +250,18 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                 </button>
                 <button
                   type="button"
+                  onClick={() => navigate({ name: "publish" })}
+                  aria-current={active === "publish" ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                    active === "publish" ? "bg-navy-950/[0.06] font-medium text-navy-950" : "text-navy-700/70 hover:bg-navy-950/[0.03] hover:text-navy-950",
+                  )}
+                >
+                  <PUBLISH_SECTION.icon size={16} aria-hidden="true" />
+                  {PUBLISH_SECTION.label}
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigate({ name: "instagram" })}
                   aria-current={active === "instagram" ? "page" : undefined}
                   className={cn(
@@ -232,6 +271,18 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                 >
                   <INSTAGRAM_SECTION.icon size={16} aria-hidden="true" />
                   {INSTAGRAM_SECTION.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: "linkedin" })}
+                  aria-current={active === "linkedin" ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                    active === "linkedin" ? "bg-navy-950/[0.06] font-medium text-navy-950" : "text-navy-700/70 hover:bg-navy-950/[0.03] hover:text-navy-950",
+                  )}
+                >
+                  <LINKEDIN_SECTION.icon size={16} aria-hidden="true" />
+                  {LINKEDIN_SECTION.label}
                 </button>
                 {/* … and the real (server-side) Email Settings — a separate page, not part of the mock data. */}
                 <Link
@@ -287,7 +338,7 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <h1 className="font-display text-2xl text-navy-950 sm:text-3xl">{section.title}</h1>
                   <p className="mt-1 text-sm text-navy-700/60">{section.subtitle}</p>
                 </div>
-                {view.name !== "brand" && view.name !== "holidays" && view.name !== "social" && view.name !== "instagram" ? (
+                {view.name !== "brand" && view.name !== "holidays" && view.name !== "social" && view.name !== "publish" && view.name !== "instagram" && view.name !== "linkedin" ? (
                   <button type="button" onClick={() => setPicking(true)} className={primaryButton}>
                     <Plus size={16} /> New Campaign
                   </button>
@@ -305,7 +356,9 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
             {view.name === "brand" ? <BrandSettingsView /> : null}
             {view.name === "holidays" ? <HolidayCalendarView /> : null}
             {view.name === "social" ? <SocialView /> : null}
+            {view.name === "publish" ? <PublishView /> : null}
             {view.name === "instagram" ? <InstagramSettingsView /> : null}
+            {view.name === "linkedin" ? <LinkedInSettingsView /> : null}
             {view.name === "campaign" ? <CampaignDetail key={view.id} id={view.id} /> : null}
             {view.name === "editor" ? <CampaignEditor key={view.id ?? `new-${view.kind}`} id={view.id} kind={view.kind} /> : null}
           </main>

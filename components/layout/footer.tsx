@@ -1,3 +1,4 @@
+import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import Link from "next/link";
 import { Heart } from "lucide-react";
 
@@ -42,6 +43,7 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
     heading: "Get Started",
     links: [
       { href: "/pricing", label: "Pricing" },
+      { href: weddingDesignsHref, label: "Wedding Designs" },
       { href: "/", label: "Build Your Own Celebration Site" },
       { href: "/templates/submit", label: "Submit a Template" },
     ],

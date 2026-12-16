@@ -8,6 +8,7 @@ import { campaignStats, formatPercent } from "@/lib/mailer/stats";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
 import { EmailPreview } from "@/features/mailer/components/email-preview";
+import { CampaignSocialStatus } from "@/features/mailer/components/campaign-social";
 import {
   Card,
   dangerButton,
@@ -36,7 +37,7 @@ const BAR_COLORS: Record<RecipientStatus, string> = {
 
 /** A sent campaign: headline stats, status breakdown bar, per-recipient table, and the email as sent. */
 export function CampaignDetail({ id }: { id: string }) {
-  const { data, run } = useMailer();
+  const { data, run, mode } = useMailer();
   const navigate = useMailerNav();
   const campaign = data.campaigns.find((c) => c.id === id);
   const [query, setQuery] = useState("");
@@ -139,6 +140,8 @@ export function CampaignDetail({ id }: { id: string }) {
           rows for the reason.
         </p>
       ) : null}
+
+      {mode === "live" && !campaign.simulated ? <CampaignSocialStatus campaignId={campaign.id} /> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard icon={Send} label="Sent" value={stats.sent} note={`of ${stats.recipients}`} />

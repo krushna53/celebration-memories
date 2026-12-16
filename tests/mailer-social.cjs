@@ -109,14 +109,26 @@ function fakeFirestore() {
 function setup({ connected = ['linkedin', 'instagram'], igHost = 'instagram' } = {}) {
   const fake = fakeFirestore();
   const cards = [];
+  const removed = [];
+  let drawn = 0;
   const load = makeLoader({
     'services/mailer-firestore': { mailerFirestore: () => fake.db, mailerTenantDoc: (id) => fake.db.collection('mailerTenants').doc(id) },
     'services/mailer/social-card': {
-      createSocialCard: async (tenant, postId, input) => {
-        cards.push(input);
-        return `https://cdn.example/${postId}-${cards.length}.jpg`;
+      createSocialCard: async (tenant, postId, input, format = 'square') => {
+        cards.push({ ...input, format });
+        drawn += 1;
+        return `https://cdn.example/${postId}-${format}-${drawn}.jpg`;
       },
-      removeSocialCard: async () => {},
+      createCampaignCard: async (tenant, campaignId, input, format) => {
+        cards.push({ ...input, format, campaign: true });
+        drawn += 1;
+        return `https://cdn.example/campaign-${campaignId}-${format}-${drawn}.jpg`;
+      },
+      removeSocialCard: async (tenant, url) => {
+        if (url) removed.push(url);
+      },
+      ownCampaignImage: (tenant, campaignId, network, url) =>
+        typeof url === 'string' && url.startsWith(`https://cdn.example/${tenant}/campaign-${campaignId}-${network}-email-`),
     },
     'services/mailer/social-accounts': {
       socialCredentials: async (tenant, provider) => {
@@ -126,7 +138,7 @@ function setup({ connected = ['linkedin', 'instagram'], igHost = 'instagram' } =
       graphBase: (host) => `https://graph.${host}.com`,
     },
   });
-  return { fake, cards, svc: load('services/mailer/social-posts') };
+  return { fake, cards, removed, svc: load('services/mailer/social-posts') };
 }
 
 function mailerData(contacts) {
@@ -167,10 +179,15 @@ test('drafts: one per type per day, combined names, refreshed when people change
     ['birthday_2026-11-30', 'Alka Test + Nikita Test', 'draft'],
   ]);
   assert.match(posts[1].caption, /^Happy Birthday, Alka Test & Nikita Test!/);
-  assert.equal(cards.length, 2);
+  const squares = () => cards.filter((c) => c.format === 'square').length;
+  assert.equal(squares(), 2);
+  // Each draft also gets a wide LinkedIn card and a tall Instagram card.
+  assert.equal(cards.length, 6);
+  assert.match(posts[1].images.linkedin, /birthday_2026-11-30-linkedin-\d+\.jpg$/);
+  assert.match(posts[1].images.instagram, /birthday_2026-11-30-instagram-\d+\.jpg$/);
   // Opening the page again changes nothing.
   await svc.ensureSocialDrafts('t1', mailerData(contacts), DAY);
-  assert.equal(cards.length, 2);
+  assert.equal(cards.length, 6);
   // An edited caption survives a new name being added.
   await svc.updateSocialCaption('t1', 'birthday_2026-11-30', 'My own words #Team');
   contacts[2].dateOfBirth = '1990-11-30';
@@ -178,7 +195,8 @@ test('drafts: one per type per day, combined names, refreshed when people change
   const birthday = posts.find((p) => p.kind === 'birthday');
   assert.equal(birthday.celebrantNames.length, 3);
   assert.equal(birthday.caption, 'My own words #Team');
-  assert.equal(cards.length, 3);
+  assert.equal(squares(), 3);
+  assert.equal(cards.length, 9);
   await assert.rejects(svc.updateSocialCaption('t1', 'birthday_2026-11-30', 'x'.repeat(2201)), /2,200/);
   await assert.rejects(svc.updateSocialCaption('t1', '../evil', 'x'), /doesn't exist/);
 });
@@ -201,11 +219,51 @@ test('posting: LinkedIn (image + post) and Instagram (container → publish), on
   assert.match(body.commentary, /\{hashtag\|\\#\|HappyBirthday\}/);
   assert.match(create.init.headers['LinkedIn-Version'], /^\d{6}$/);
   const ig = calls.find((c) => c.url.endsWith('/media'));
-  assert.equal(ig.init.body.get('image_url'), 'https://cdn.example/birthday_2026-11-30-1.jpg');
+  // Each network posts its own card design.
+  assert.match(ig.init.body.get('image_url'), /^https:\/\/cdn\.example\/birthday_2026-11-30-instagram-\d+\.jpg$/);
+  assert.ok(calls.some((c) => /birthday_2026-11-30-linkedin-\d+\.jpg$/.test(c.url)), 'LinkedIn uploads the wide card');
+  assert.equal(calls.some((c) => /-square-/.test(c.url)), false);
   assert.match(ig.init.body.get('caption'), /Happy Birthday, Alka Test/);
 
   await assert.rejects(svc.publishSocialPost('t1', 'birthday_2026-11-30', ['linkedin'], fetcher), /Already posted/);
   await assert.rejects(svc.updateSocialCaption('t1', 'birthday_2026-11-30', 'late edit'), /already been published/);
+});
+
+test('cards: a draft made before the per-network designs gets them when the day is opened', async () => {
+  const { svc, fake, cards } = setup();
+  await svc.ensureSocialDrafts('t1', mailerData([contact('alka', { dateOfBirth: '1995-11-30' })]), DAY);
+  const path = 'mailerTenants/t1/socialPosts/birthday_2026-11-30';
+  const old = fake.docs.get(path);
+  delete old.images;
+  fake.docs.set(path, old);
+  cards.length = 0;
+  const [post] = await svc.ensureSocialDrafts('t1', mailerData([contact('alka', { dateOfBirth: '1995-11-30' })]), DAY);
+  assert.deepEqual(cards.map((c) => c.format).sort(), ['instagram', 'linkedin']);
+  assert.equal(post.imageUrl, old.imageUrl);
+  assert.ok(post.images.linkedin && post.images.instagram);
+});
+
+test('cards: changing Brand Settings or the company name redraws an unposted draft, not a posted one', async () => {
+  const { svc, cards } = setup();
+  const people = [contact('alka', { dateOfBirth: '1995-11-30' })];
+  const data = mailerData(people);
+  const [first] = await svc.ensureSocialDrafts('t1', data, DAY);
+  cards.length = 0;
+  // Same brand → nothing redrawn.
+  await svc.ensureSocialDrafts('t1', data, DAY);
+  assert.equal(cards.length, 0);
+  // New logo / colours → all three cards again.
+  const branded = { ...data, brand: { logoUrl: null, primaryColor: '#123456', secondaryColor: '#654321', updatedAt: 'x' } };
+  const [redrawn] = await svc.ensureSocialDrafts('t1', branded, DAY);
+  assert.deepEqual(cards.map((c) => c.format).sort(), ['instagram', 'linkedin', 'square']);
+  assert.equal(cards[0].brand.primaryColor, '#123456');
+  assert.notEqual(redrawn.images.linkedin, first.images.linkedin);
+  assert.notEqual(redrawn.imageUrl, first.imageUrl);
+  // Once posted, the cards stay as they went out.
+  await svc.publishSocialPost('t1', 'birthday_2026-11-30', ['linkedin'], fakeNetworks().fetcher);
+  cards.length = 0;
+  await svc.ensureSocialDrafts('t1', { ...branded, automations: { ...branded.automations, announcementSchedule: { ...branded.automations.announcementSchedule, companyName: 'New Co' } } }, DAY);
+  assert.equal(cards.length, 0);
 });
 
 test('posting: a failure is recorded per network and can be retried; dismissed posts are not posted', async () => {
@@ -433,6 +491,76 @@ test('Instagram Settings page: saved Meta app wins over .env; secret encrypted a
   assert.equal((await acc.instagramSettings('t1')).appId, 'env-app');
 });
 
+test('LinkedIn Settings page: saved LinkedIn app wins over .env; secret encrypted and never returned', async (t) => {
+  process.env.LINKEDIN_CLIENT_ID = 'envclient123';
+  process.env.LINKEDIN_CLIENT_SECRET = 'env-secret-value';
+  process.env.MAILER_CREDENTIAL_ENCRYPTION_KEY = 'test-key-that-is-at-least-32-characters-long';
+  delete process.env.LINKEDIN_API_VERSION;
+  t.after(() => {
+    delete process.env.LINKEDIN_CLIENT_ID;
+    delete process.env.LINKEDIN_CLIENT_SECRET;
+  });
+  const fake = fakeFirestore();
+  const load = makeLoader({ 'services/mailer-firestore': { mailerTenantDoc: (id) => fake.db.collection('mailerTenants').doc(id) } });
+  const acc = load('services/mailer/social-accounts');
+
+  let view = await acc.loadLinkedInConfig('t1');
+  assert.equal(view.saved, false);
+  assert.equal(view.serverConfigured, true);
+  assert.equal((await acc.linkedinSettings('t1')).source, 'server');
+
+  await assert.rejects(acc.saveLinkedInConfig('t1', { clientId: 'bad id!' }), /Client ID doesn't look right/);
+  await assert.rejects(acc.saveLinkedInConfig('t1', { clientId: '86abcd1234efgh' }), /Client Secret too/);
+  await assert.rejects(acc.saveLinkedInConfig('t1', { clientId: '86abcd1234efgh', clientSecret: 'has spaces in it' }), /Client Secret doesn't look right/);
+  await assert.rejects(acc.saveLinkedInConfig('t1', { clientId: '86abcd1234efgh', clientSecret: 'WPL_AP1.abc.def==', apiVersion: '2025-10' }), /202510/);
+
+  const secret = 'WPL_AP1.AbCdEf123456.XyZ789==';
+  view = await acc.saveLinkedInConfig('t1', { clientId: '86abcd1234efgh', clientSecret: secret, apiVersion: '202510' });
+  assert.equal(view.clientSecretSet, true);
+  assert.ok(!JSON.stringify(view).includes(secret));
+  const stored = fake.docs.get('mailerTenants/t1/social/linkedinConfig');
+  assert.ok(stored.clientSecret && !stored.clientSecret.includes(secret));
+
+  const s = await acc.linkedinSettings('t1');
+  assert.deepEqual([s.source, s.clientId, s.clientSecret, s.apiVersion], ['saved', '86abcd1234efgh', secret, '202510']);
+  // Other companies still use .env.
+  assert.equal((await acc.linkedinSettings('t2')).clientId, 'envclient123');
+
+  const url = new URL(await acc.authorizeUrl('linkedin', 'https://app.example', 'st9', 't1'));
+  assert.equal(url.origin + url.pathname, 'https://www.linkedin.com/oauth/v2/authorization');
+  assert.equal(url.searchParams.get('client_id'), '86abcd1234efgh');
+  assert.equal(url.searchParams.get('redirect_uri'), 'https://app.example/api/mailer/social/callback/linkedin');
+
+  // Connecting uses the saved app's secret, and posting gets the saved API version.
+  const sent = [];
+  const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
+  await acc.completeConnection('t1', 'linkedin', 'code-li', 'https://app.example', async (u, init) => {
+    u = String(u);
+    if (u.includes('/oauth/v2/accessToken')) {
+      sent.push(String(init.body));
+      return ok({ access_token: 'li-token', expires_in: 5184000 });
+    }
+    if (u.includes('/v2/userinfo')) return ok({ sub: 'abc123', name: 'Alka Kumari' });
+    return new Response('{}', { status: 400 });
+  });
+  assert.ok(new URLSearchParams(sent[0]).get('client_secret') === secret);
+  const creds = await acc.socialCredentials('t1', 'linkedin');
+  assert.deepEqual([creds.accountId, creds.token, creds.apiVersion], ['abc123', 'li-token', '202510']);
+
+  // Saving again with an empty secret keeps it.
+  await acc.saveLinkedInConfig('t1', { clientId: '86abcd1234efgh', clientSecret: '' });
+  assert.equal((await acc.linkedinSettings('t1')).clientSecret, secret);
+
+  view = await acc.clearLinkedInConfig('t1');
+  assert.equal(view.saved, false);
+  assert.equal((await acc.linkedinSettings('t1')).clientId, 'envclient123');
+
+  // Nothing saved and nothing in .env → not configured.
+  delete process.env.LINKEDIN_CLIENT_ID;
+  delete process.env.LINKEDIN_CLIENT_SECRET;
+  assert.equal(await acc.socialConfigured('linkedin', 't3'), false);
+});
+
 test('Instagram Settings page: connect with a pasted access token', async () => {
   process.env.MAILER_CREDENTIAL_ENCRYPTION_KEY = 'test-key-that-is-at-least-32-characters-long';
   delete process.env.INSTAGRAM_APP_ID;
@@ -480,4 +608,233 @@ test('Instagram Settings page: connect with a pasted access token', async () => 
 
   // Nothing readable → clear error.
   await assert.rejects(acc.connectInstagramWithToken('t3', { token }, async () => bad()), /no Instagram business account/);
+});
+
+test('Publish page: LinkedIn and Instagram each post their own text', async () => {
+  const { svc } = setup();
+  await svc.ensureSocialDrafts('t1', mailerData([contact('alka', { joiningDate: '2023-11-30' })]), DAY);
+  const id = 'anniversary_2026-11-30';
+  await svc.updateSocialCaptions('t1', id, { linkedin: 'Professional words #WorkAnniversary', instagram: 'Party time 🎉 #TeamLove' });
+  const { calls, fetcher } = fakeNetworks();
+  const post = await svc.publishSocialPost('t1', id, ['linkedin', 'instagram'], fetcher);
+  assert.equal(post.targets.linkedin.status, 'posted');
+  const li = JSON.parse(calls.find((c) => c.url.endsWith('/rest/posts')).init.body);
+  assert.ok(li.commentary.startsWith('Professional words {hashtag|') && li.commentary.endsWith('|WorkAnniversary}'), li.commentary);
+  const ig = calls.find((c) => c.url.endsWith('/media'));
+  assert.equal(ig.init.body.get('caption'), 'Party time 🎉 #TeamLove');
+});
+
+test('Publish page: per-network limits, posted text frozen, Social posts edit goes back to one caption', async () => {
+  const { svc, fake } = setup();
+  await svc.ensureSocialDrafts('t1', mailerData([contact('alka', { dateOfBirth: '1995-11-30' })]), DAY);
+  const id = 'birthday_2026-11-30';
+  // LinkedIn allows 3,000, Instagram 2,200.
+  await svc.updateSocialCaptions('t1', id, { linkedin: 'x'.repeat(2900) });
+  await assert.rejects(svc.updateSocialCaptions('t1', id, { linkedin: 'x'.repeat(3001) }), /LinkedIn text under 3,000/);
+  await assert.rejects(svc.updateSocialCaptions('t1', id, { instagram: 'x'.repeat(2201) }), /Instagram text under 2,200/);
+  await assert.rejects(svc.updateSocialCaptions('t1', id, { instagram: '   ' }), /Write the Instagram text/);
+  // Only the networks given change.
+  let post = await svc.updateSocialCaptions('t1', id, { instagram: 'IG words' });
+  assert.equal(post.captions.linkedin.length, 2900);
+  assert.equal(post.captions.instagram, 'IG words');
+  // A network already posted keeps the text it went out with; the other can still change.
+  await svc.publishSocialPost('t1', id, ['instagram'], fakeNetworks().fetcher);
+  post = await svc.updateSocialCaptions('t1', id, { linkedin: 'New LI', instagram: 'changed?' });
+  assert.deepEqual([post.captions.linkedin, post.captions.instagram], ['New LI', 'IG words']);
+  // Editing on the Social posts page (one caption for both) drops the separate versions… for an unposted post.
+  await svc.ensureSocialDrafts('t1', mailerData([contact('x', { joiningDate: '2020-11-30' })]), DAY);
+  await svc.updateSocialCaptions('t1', 'anniversary_2026-11-30', { linkedin: 'A', instagram: 'B' });
+  post = await svc.updateSocialCaption('t1', 'anniversary_2026-11-30', 'One for both');
+  assert.equal(post.captions, undefined);
+  assert.equal(fake.docs.get('mailerTenants/t1/socialPosts/anniversary_2026-11-30').captions, undefined);
+});
+
+test('campaign posts: cards per network, captions, posting, and what stays frozen once posted', async () => {
+  const { svc, cards } = setup();
+  const data = mailerData([contact('alka')]);
+  data.campaigns = [
+    { id: 'c1-diwali', kind: 'diwali', name: 'Diwali', status: 'draft' },
+    { id: 'c2-invite', kind: 'invitation', name: 'Invite', status: 'draft' },
+  ];
+  const input = { headline: '  Happy   Diwali ', subline: 'Light and joy', captions: { linkedin: 'Happy Diwali from ABC #HappyDiwali', instagram: 'Happy Diwali ✨ #Diwali' } };
+
+  let post = await svc.saveCampaignSocialPost('t1', data, 'c1-diwali', input);
+  assert.equal(post.headline, 'Happy Diwali');
+  assert.deepEqual(cards.map((c) => [c.format, c.headline, c.companyName]).sort(), [['instagram', 'Happy Diwali', 'ABC'], ['linkedin', 'Happy Diwali', 'ABC']]);
+  assert.match(post.images.linkedin, /campaign-c1-diwali-linkedin-/);
+  assert.match(post.images.instagram, /campaign-c1-diwali-instagram-/);
+
+  // Same card text → no redraw; a new headline → both cards again.
+  cards.length = 0;
+  await svc.saveCampaignSocialPost('t1', data, 'c1-diwali', input);
+  assert.equal(cards.length, 0);
+  post = await svc.saveCampaignSocialPost('t1', data, 'c1-diwali', { ...input, headline: 'Shubh Deepavali' });
+  assert.equal(cards.length, 2);
+
+  // Rules: invitations aren't shared, a headline is needed, unknown campaigns and bad ids are refused.
+  await assert.rejects(svc.saveCampaignSocialPost('t1', data, 'c2-invite', input), /Invitations/);
+  await assert.rejects(svc.saveCampaignSocialPost('t1', data, 'c1-diwali', { ...input, headline: '  ' }), /headline/);
+  await assert.rejects(svc.saveCampaignSocialPost('t1', data, 'nope', input), /Save the campaign first/);
+  await assert.rejects(svc.loadCampaignSocialPost('t1', '../x'), /doesn't exist/);
+
+  // Posting: each network its own text and card; LinkedIn's image title is the headline.
+  const { calls, fetcher } = fakeNetworks();
+  post = await svc.publishCampaignSocialPost('t1', 'c1-diwali', ['linkedin', 'instagram'], fetcher);
+  assert.equal(post.targets.linkedin.status, 'posted');
+  assert.equal(post.targets.instagram.status, 'posted');
+  const li = JSON.parse(calls.find((c) => c.url.endsWith('/rest/posts')).init.body);
+  assert.match(li.commentary, /^Happy Diwali from ABC/);
+  assert.equal(li.content.media.title, 'Shubh Deepavali');
+  assert.ok(calls.some((c) => c.url === post.images.linkedin), 'LinkedIn uploads the wide campaign card');
+  const ig = calls.find((c) => c.url.endsWith('/media'));
+  assert.equal(ig.init.body.get('image_url'), post.images.instagram);
+  assert.equal(ig.init.body.get('caption'), 'Happy Diwali ✨ #Diwali');
+  await assert.rejects(svc.publishCampaignSocialPost('t1', 'c1-diwali', ['linkedin'], fetcher), /Already posted/);
+
+  // Once posted, what went out stays: text and cards aren't changed by a later save.
+  cards.length = 0;
+  const after = await svc.saveCampaignSocialPost('t1', data, 'c1-diwali', { headline: 'Another', subline: '', captions: { linkedin: 'changed', instagram: 'changed' } });
+  assert.equal(after.captions.linkedin, 'Happy Diwali from ABC #HappyDiwali');
+  assert.equal(after.images.linkedin, post.images.linkedin);
+  assert.equal(cards.length, 0);
+});
+
+test('Write with AI (campaigns): a public post made from the email, without greetings or tokens', async () => {
+  const ai = makeLoader()('lib/mailer/ai-social');
+  const seen = [];
+  const answer = (json) => async (args) => {
+    seen.push(args);
+    return JSON.stringify(json);
+  };
+  const base = {
+    kind: 'diwali',
+    subject: 'Warm Diwali wishes, {{first_name}}',
+    message: 'Dear {{first_name}},\n\nAs the diyas light up homes, we thank you.\n\n{{sender_name}}',
+    headline: 'Happy Diwali',
+    subline: 'Light and joy',
+    companyName: 'Krushna Web Works',
+    tone: 'warm',
+  };
+  const li = await ai.generateCampaignSocialCopy({ ...base, platform: 'linkedin' }, answer({ text: ' Happy Diwali! #HappyDiwali ' }));
+  assert.deepEqual(li, { platform: 'linkedin', text: 'Happy Diwali! #HappyDiwali' });
+  assert.match(seen[0].instructions, /PUBLIC/);
+  assert.match(seen[0].instructions, /LinkedIn/);
+  assert.doesNotMatch(seen[0].input, /\{\{/);
+  assert.match(seen[0].input, /Diwali greeting/);
+  assert.match(seen[0].input, /"Happy Diwali" \/ "Light and joy"/);
+  await ai.generateCampaignSocialCopy({ ...base, platform: 'instagram' }, answer({ text: 'Yay' }));
+  assert.match(seen[1].instructions, /Instagram caption/);
+  await assert.rejects(ai.generateCampaignSocialCopy({ ...base, subject: '', message: '', headline: '', platform: 'linkedin' }, answer({ text: 'x' })), /first/);
+});
+
+test('campaign posts: the email itself as the picture', async () => {
+  const { svc, cards, removed } = setup();
+  const data = mailerData([contact('alka')]);
+  data.campaigns = [{ id: 'c1-diwali', kind: 'diwali', name: 'Diwali', status: 'draft' }];
+  const shot = (n, v) => `https://cdn.example/t1/campaign-c1-diwali-${n}-email-${v}.jpg`;
+  const caption = 'As the diyas light up homes, we thank you.\n\n#HappyDiwali';
+  const input = { headline: '', subline: '', captions: { linkedin: caption, instagram: caption }, imageSource: 'email', emailImages: { linkedin: shot('linkedin', 'a'), instagram: shot('instagram', 'a') } };
+
+  // No headline needed, nothing drawn on the server: the browser's pictures are used as they are.
+  let post = await svc.saveCampaignSocialPost('t1', data, 'c1-diwali', input);
+  assert.equal(post.imageSource, 'email');
+  assert.equal(post.images.linkedin, shot('linkedin', 'a'));
+  assert.equal(post.images.instagram, shot('instagram', 'a'));
+  assert.equal(cards.length, 0);
+
+  // A new picture replaces (and removes) the old one.
+  post = await svc.saveCampaignSocialPost('t1', data, 'c1-diwali', { ...input, emailImages: { linkedin: shot('linkedin', 'b') } });
+  assert.equal(post.images.linkedin, shot('linkedin', 'b'));
+  assert.equal(post.images.instagram, shot('instagram', 'a'));
+  assert.ok(removed.includes(shot('linkedin', 'a')));
+
+  // Only this company's own upload for this campaign and network is accepted.
+  for (const bad of ['https://evil.example/x.jpg', 'https://cdn.example/t2/campaign-c1-diwali-linkedin-email-x.jpg', shot('instagram', 'z')]) {
+    await assert.rejects(svc.saveCampaignSocialPost('t1', data, 'c1-diwali', { ...input, emailImages: { linkedin: bad } }), /picture of the email/);
+  }
+
+  // Posted with the email picture and the email's text; no headline → a plain image title.
+  const { calls, fetcher } = fakeNetworks();
+  post = await svc.publishCampaignSocialPost('t1', 'c1-diwali', ['linkedin', 'instagram'], fetcher);
+  assert.equal(post.targets.linkedin.status, 'posted');
+  assert.ok(calls.some((c) => c.url === shot('linkedin', 'b')), 'LinkedIn uploads the picture of the email');
+  assert.equal(JSON.parse(calls.find((c) => c.url.endsWith('/rest/posts')).init.body).content.media.title, 'A message from our team');
+  assert.equal(calls.find((c) => c.url.endsWith('/media')).init.body.get('image_url'), shot('instagram', 'a'));
+});
+
+test('campaign posts: the caption is the email text without the greeting', () => {
+  const S = makeLoader()('lib/mailer/social');
+  const message = 'Dear friends,\n\nAs the diyas light up homes, we thank you.\n\n\n\nWarm wishes,\nTeam ABC';
+  assert.equal(S.captionFromEmail(message, 'diwali', 'linkedin'), 'As the diyas light up homes, we thank you.\n\nWarm wishes,\nTeam ABC\n\n#HappyDiwali #Diwali #FestivalOfLights');
+  assert.match(S.captionFromEmail('Hello {{first_name}},\nBig news today.', 'announcement', 'instagram'), /^Big news today\./);
+  const long = S.captionFromEmail('x'.repeat(5000), 'diwali', 'instagram');
+  assert.ok(long.length <= 2200 && long.includes('…'));
+});
+
+test('campaign posts: defaults and helpers', () => {
+  const S = makeLoader()('lib/mailer/social');
+  assert.equal(S.campaignCanBeShared('diwali'), true);
+  assert.equal(S.campaignCanBeShared('invitation'), false);
+  assert.deepEqual(S.defaultCampaignCard('new_year', ''), { headline: 'Happy New Year', subline: 'Thank you for being part of our journey' });
+  assert.equal(S.defaultCampaignCard('announcement', 'Big news, {{first_name}}').headline, 'Big news');
+  assert.equal(S.withoutTokens('Hi {{first_name}}, welcome!'), 'Hi, welcome!');
+  const cap = S.defaultCampaignCaption('diwali', 'Happy Diwali', 'Light and joy', 'ABC', 'linkedin');
+  assert.equal(cap, 'Happy Diwali!\n\nLight and joy\n\n— Team ABC\n\n#HappyDiwali #Diwali #FestivalOfLights');
+});
+
+test('Write with AI: each platform gets its own instructions and output shape', async (t) => {
+  const load = makeLoader();
+  const ai = load('lib/mailer/ai-social');
+  const seen = [];
+  const answer = (json) => async (args) => {
+    seen.push(args);
+    return JSON.stringify(json);
+  };
+  const base = { kind: 'anniversary', names: ['Alka Kumari'], years: [3], companyName: 'Krushna Web Works', tone: 'professional' };
+
+  const li = await ai.generateCelebrationCopy({ ...base, platform: 'linkedin', instruction: 'she leads design' }, answer({ text: '  Three great years!\n\n#WorkAnniversary  ' }));
+  assert.deepEqual(li, { platform: 'linkedin', text: 'Three great years!\n\n#WorkAnniversary' });
+  assert.match(seen[0].instructions, /LinkedIn/);
+  assert.match(seen[0].input, /Alka Kumari \(3 years\)/);
+  assert.match(seen[0].input, /she leads design/);
+  assert.match(seen[0].input, /Krushna Web Works/);
+  assert.deepEqual(seen[0].schema.required, ['text']);
+
+  await ai.generateCelebrationCopy({ ...base, platform: 'instagram', tone: 'fun' }, answer({ text: 'Yay' }));
+  assert.match(seen[1].instructions, /Instagram/);
+  assert.match(seen[1].input, /playful/);
+
+  const email = await ai.generateCelebrationCopy({ ...base, platform: 'email' }, answer({ subject: 'Congrats Alka', preheader: 'Three years!', body: 'Hi {{first_name}},\n\nWish her.\n\n{{sender_name}}', ctaLabel: 'Send your wishes' }));
+  assert.equal(email.platform, 'email');
+  assert.equal(email.ctaLabel, 'Send your wishes');
+  assert.deepEqual(seen[2].schema.required, ['subject', 'preheader', 'body', 'ctaLabel']);
+  assert.match(seen[2].instructions, /\{\{first_name\}\}/);
+  // Default email = announcement to colleagues.
+  assert.match(seen[2].instructions, /email to colleagues announcing/);
+  assert.doesNotMatch(seen[2].instructions, /\{\{EMAIL_/);
+
+  // Sent to the person being celebrated → a direct, personal wish, no "please wish them".
+  await ai.generateCelebrationCopy({ ...base, platform: 'email', emailTo: 'celebrants' }, answer({ subject: 's', preheader: 'p', body: 'b', ctaLabel: '' }));
+  assert.match(seen.at(-1).instructions, /straight to the colleague being celebrated/);
+  assert.match(seen.at(-1).instructions, /never ask them to wish themselves/);
+  assert.doesNotMatch(seen.at(-1).instructions, /Invite colleagues to wish them/);
+  // Everyone (them included) → wishes them and invites the rest.
+  await ai.generateCelebrationCopy({ ...base, platform: 'email', emailTo: 'everyone' }, answer({ subject: 's', preheader: 'p', body: 'b', ctaLabel: '' }));
+  assert.match(seen.at(-1).instructions, /receives it too/);
+
+  // Too long for Instagram → cut to 2,200 at a line break.
+  const long = `${'a'.repeat(1500)}\n${'b'.repeat(1500)}`;
+  const cut = await ai.generateCelebrationCopy({ ...base, platform: 'instagram' }, answer({ text: long }));
+  assert.equal(cut.text, 'a'.repeat(1500));
+
+  // Improving keeps the current draft in the request.
+  await ai.generateCelebrationCopy({ ...base, platform: 'linkedin', current: 'my draft' }, answer({ text: 'better' }));
+  assert.match(seen.at(-1).input, /Improve this current draft[\s\S]*my draft/);
+
+  await assert.rejects(ai.generateCelebrationCopy({ ...base, platform: 'linkedin' }, answer({ text: '' })), /empty post/);
+  await assert.rejects(ai.generateCelebrationCopy({ ...base, platform: 'linkedin' }, async () => 'not json'), /cut off/);
+  await assert.rejects(ai.generateCelebrationCopy({ ...base, names: [], platform: 'linkedin' }, answer({ text: 'x' })), /no one to celebrate/);
+  delete process.env.OPENAI_API_KEY;
+  t.after(() => {});
+  await assert.rejects(ai.generateCelebrationCopy({ ...base, platform: 'linkedin' }), /OPENAI_API_KEY/);
 });

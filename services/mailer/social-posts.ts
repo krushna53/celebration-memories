@@ -2,13 +2,20 @@ import "server-only";
 
 import type { MailerData } from "@/types/mailer";
 import {
+  CAMPAIGN_HEADLINE_MAX,
+  CAMPAIGN_SUBLINE_MAX,
   CAPTION_MAX,
+  campaignCanBeShared,
+  NETWORK_TEXT_MAX,
+  captionFor,
+  imageFor,
   cleanSocialSettings,
   defaultSocialSettings,
   linkedinApiVersion,
   linkedinCommentary,
   socialCaption,
   socialPostId,
+  type CampaignSocialPost,
   type SocialKind,
   type SocialPost,
   type SocialProvider,
@@ -22,7 +29,7 @@ import { contactDisplayName } from "@/lib/mailer/email";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 import { graphBase, socialCredentials } from "@/services/mailer/social-accounts";
-import { createSocialCard, removeSocialCard } from "@/services/mailer/social-card";
+import { createCampaignCard, createSocialCard, ownCampaignImage, removeSocialCard, type CampaignCardInput, type CardInput } from "@/services/mailer/social-card";
 
 /**
  * Social post drafts and posting (lib/mailer/social.ts has the rules).
@@ -38,6 +45,22 @@ import { createSocialCard, removeSocialCard } from "@/services/mailer/social-car
  */
 
 const KINDS: SocialKind[] = ["birthday", "anniversary"];
+const NETWORKS: SocialProvider[] = ["linkedin", "instagram"];
+
+/** Each network's own card design (wide for LinkedIn, tall for Instagram). */
+async function drawNetworkCards(tenantId: string, id: string, input: CardInput): Promise<Partial<Record<SocialProvider, string>>> {
+  const urls = await Promise.all(NETWORKS.map((n) => createSocialCard(tenantId, id, input, n)));
+  return Object.fromEntries(NETWORKS.map((n, i) => [n, urls[i]]));
+}
+
+/** What the cards' look depends on besides the people: brand colours, logo and company name. */
+function cardKeyOf(card: CardInput): string {
+  return JSON.stringify([card.brand?.primaryColor ?? "", card.brand?.secondaryColor ?? "", card.brand?.logoUrl ?? "", card.companyName]);
+}
+
+async function removeNetworkCards(tenantId: string, images: SocialPost["images"]): Promise<void> {
+  await Promise.all(NETWORKS.map((n) => removeSocialCard(tenantId, images?.[n])));
+}
 
 const postsCol = (tenantId: string) => mailerTenantDoc(tenantId).collection("socialPosts");
 const settingsRef = (tenantId: string) => mailerTenantDoc(tenantId).collection("social").doc("settings");
@@ -77,12 +100,31 @@ export async function ensureSocialDrafts(tenantId: string, data: MailerData, dat
     const existing = snap.exists ? (snap.data() as SocialPost) : null;
     if (people.length === 0) continue;
     const ids = people.map((p) => p.contact.id);
-    if (existing && (existing.status !== "draft" || existing.celebrantIds.join() === ids.join())) continue;
+    if (existing && existing.status !== "draft") continue;
+    if (existing && existing.celebrantIds.join() === ids.join()) {
+      const card: CardInput = { kind, names: existing.celebrantNames, years: existing.years, companyName, brand };
+      if (existing.cardKey !== cardKeyOf(card)) {
+        // Brand Settings (colours, logo) or the company name changed since the
+        // cards were drawn: draw all of them again so the draft shows the new look.
+        const [imageUrl, images] = await Promise.all([createSocialCard(tenantId, existing.id, card), drawNetworkCards(tenantId, existing.id, card)]);
+        await removeSocialCard(tenantId, existing.imageUrl);
+        await removeNetworkCards(tenantId, existing.images);
+        await ref.set({ ...existing, imageUrl, images, cardKey: cardKeyOf(card), updatedAt: now });
+      } else if (!existing.images?.linkedin || !existing.images?.instagram) {
+        // A draft from before LinkedIn / Instagram had their own cards: add them once.
+        const images = await drawNetworkCards(tenantId, existing.id, card);
+        await removeNetworkCards(tenantId, existing.images);
+        await ref.set({ ...existing, images, updatedAt: now });
+      }
+      continue;
+    }
 
     const names = people.map((p) => contactDisplayName(p.contact));
     const years = people.map((p) => p.years);
-    const imageUrl = await createSocialCard(tenantId, socialPostId(kind, date), { kind, names, years, companyName, brand });
+    const card: CardInput = { kind, names, years, companyName, brand };
+    const [imageUrl, images] = await Promise.all([createSocialCard(tenantId, socialPostId(kind, date), card), drawNetworkCards(tenantId, socialPostId(kind, date), card)]);
     if (existing?.imageUrl) await removeSocialCard(tenantId, existing.imageUrl);
+    await removeNetworkCards(tenantId, existing?.images);
     const post: SocialPost = {
       id: socialPostId(kind, date),
       kind,
@@ -91,8 +133,11 @@ export async function ensureSocialDrafts(tenantId: string, data: MailerData, dat
       celebrantNames: names,
       years,
       caption: existing?.captionEdited ? existing.caption : socialCaption(kind, people, settings, companyName),
+      ...(existing?.captionEdited && existing.captions ? { captions: existing.captions } : {}),
       captionEdited: existing?.captionEdited ?? false,
       imageUrl,
+      images,
+      cardKey: cardKeyOf(card),
       status: "draft",
       targets: existing?.targets ?? {},
       createdAt: existing?.createdAt ?? now,
@@ -125,7 +170,37 @@ export async function updateSocialCaption(tenantId: string, id: string, caption:
   const text = typeof caption === "string" ? caption.replace(/\r\n/g, "\n").trim() : "";
   if (!text) throw new MailerError("Write a caption first.");
   if (text.length > CAPTION_MAX) throw new MailerError(`Keep the caption under ${CAPTION_MAX.toLocaleString("en-IN")} characters (Instagram's limit).`);
-  const next = { ...post, caption: text, captionEdited: true, updatedAt: new Date().toISOString() };
+  // One caption for both networks again (the Social posts page): drop the Publish page's separate versions.
+  const next: SocialPost = { ...post, caption: text, captionEdited: true, updatedAt: new Date().toISOString() };
+  delete next.captions;
+  await postsCol(tenantId).doc(id).set(next);
+  return next;
+}
+
+/**
+ * The Publish page's separate LinkedIn / Instagram versions of a draft.
+ * Only the networks given are changed; each is checked against that
+ * network's own length limit.
+ */
+export async function updateSocialCaptions(tenantId: string, id: string, input: unknown): Promise<SocialPost> {
+  const post = await getPost(tenantId, id);
+  if ((["linkedin", "instagram"] as SocialProvider[]).every((n) => post.targets?.[n]?.status === "posted")) {
+    throw new MailerError("This post has already been published.");
+  }
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const captions = { ...(post.captions ?? {}) };
+  for (const network of ["linkedin", "instagram"] as SocialProvider[]) {
+    if (!(network in raw)) continue;
+    if (post.targets?.[network]?.status === "posted") continue; // what's live stays as it was posted
+    const text = typeof raw[network] === "string" ? (raw[network] as string).replace(/\r\n/g, "\n").trim() : "";
+    const label = network === "linkedin" ? "LinkedIn" : "Instagram";
+    if (!text) throw new MailerError(`Write the ${label} text first.`);
+    if (text.length > NETWORK_TEXT_MAX[network]) {
+      throw new MailerError(`Keep the ${label} text under ${NETWORK_TEXT_MAX[network].toLocaleString("en-IN")} characters.`);
+    }
+    captions[network] = text;
+  }
+  const next: SocialPost = { ...post, captions, captionEdited: true, updatedAt: new Date().toISOString() };
   await postsCol(tenantId).doc(id).set(next);
   return next;
 }
@@ -143,9 +218,11 @@ export async function redrawSocialCard(tenantId: string, data: MailerData, id: s
   const post = await getPost(tenantId, id);
   if (post.status === "posted") throw new MailerError("This post has already been published.");
   const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
-  const imageUrl = await createSocialCard(tenantId, id, { kind: post.kind, names: post.celebrantNames, years: post.years, companyName, brand: brandOf(data) });
+  const card: CardInput = { kind: post.kind, names: post.celebrantNames, years: post.years, companyName, brand: brandOf(data) };
+  const [imageUrl, images] = await Promise.all([createSocialCard(tenantId, id, card), drawNetworkCards(tenantId, id, card)]);
   await removeSocialCard(tenantId, post.imageUrl);
-  const next = { ...post, imageUrl, updatedAt: new Date().toISOString() };
+  await removeNetworkCards(tenantId, post.images);
+  const next = { ...post, imageUrl, images, cardKey: cardKeyOf(card), updatedAt: new Date().toISOString() };
   await postsCol(tenantId).doc(id).set(next);
   return next;
 }
@@ -173,13 +250,25 @@ function apiError(network: string, status: number, body: Record<string, unknown>
   return new MailerError(`${network}: ${String(message).slice(0, 300)}`);
 }
 
+/** What one network posts: the text, the card's public URL, and a title (LinkedIn shows it on the image). */
+interface PostContent {
+  text: string;
+  imageUrl: string | null;
+  title: string;
+}
+
 /** LinkedIn (member profile): upload the card with the Images API, then create the post with the Posts API. */
-async function postToLinkedIn(tenantId: string, post: SocialPost, image: Buffer, fetcher: typeof fetch): Promise<{ postId: string; url: string | null }> {
-  const { accountId, token } = await socialCredentials(tenantId, "linkedin", fetcher);
+async function postToLinkedIn(tenantId: string, content: PostContent, fetcher: typeof fetch): Promise<{ postId: string; url: string | null }> {
+  if (!content.imageUrl) throw new MailerError("The card image is missing — create it again first.");
+  const img = await fetcher(content.imageUrl);
+  if (!img.ok) throw new MailerError("Couldn't load the card image.");
+  const image = Buffer.from(await img.arrayBuffer());
+
+  const { accountId, token, apiVersion } = await socialCredentials(tenantId, "linkedin", fetcher);
   const author = `urn:li:person:${accountId}`;
   const headers = {
     Authorization: `Bearer ${token}`,
-    "LinkedIn-Version": linkedinApiVersion(Date.now(), process.env.LINKEDIN_API_VERSION),
+    "LinkedIn-Version": linkedinApiVersion(Date.now(), apiVersion),
     "X-Restli-Protocol-Version": "2.0.0",
     "Content-Type": "application/json",
   };
@@ -199,10 +288,10 @@ async function postToLinkedIn(tenantId: string, post: SocialPost, image: Buffer,
     headers,
     body: JSON.stringify({
       author,
-      commentary: linkedinCommentary(post.caption),
+      commentary: linkedinCommentary(content.text),
       visibility: "PUBLIC",
       distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
-      content: { media: { title: post.kind === "birthday" ? "Happy Birthday" : "Work Anniversary", id: value.image } },
+      content: { media: { title: content.title, id: value.image } },
       lifecycleState: "PUBLISHED",
       isReshareDisabledByAuthor: false,
     }),
@@ -213,15 +302,15 @@ async function postToLinkedIn(tenantId: string, post: SocialPost, image: Buffer,
 }
 
 /** Instagram (business/creator account): create a media container from the public JPEG, wait until it's ready, publish. */
-async function postToInstagram(tenantId: string, post: SocialPost, fetcher: typeof fetch): Promise<{ postId: string; url: string | null }> {
-  if (!post.imageUrl) throw new MailerError("Instagram needs the card image — create it again first.");
+async function postToInstagram(tenantId: string, content: PostContent, fetcher: typeof fetch): Promise<{ postId: string; url: string | null }> {
+  if (!content.imageUrl) throw new MailerError("Instagram needs the card image — create it again first.");
   const { accountId, token, graphHost, graphVersion } = await socialCredentials(tenantId, "instagram", fetcher);
   // Same media → media_publish steps on both hosts; which one depends on how the account was connected.
   const base = graphBase(graphHost, graphVersion);
 
   const created = await fetcher(`${base}/${accountId}/media`, {
     method: "POST",
-    body: new URLSearchParams({ image_url: post.imageUrl, caption: post.caption, access_token: token }),
+    body: new URLSearchParams({ image_url: content.imageUrl, caption: content.text, access_token: token }),
   });
   const container = await json(created);
   if (!created.ok || typeof container.id !== "string") throw apiError("Instagram", created.status, container);
@@ -251,49 +340,49 @@ async function postToInstagram(tenantId: string, post: SocialPost, fetcher: type
   return { postId: media.id, url };
 }
 
+type Targets = Partial<Record<SocialProvider, SocialTarget>>;
+
 /**
- * Publishes a draft to the chosen networks. Each network is claimed first
- * (status "posting") in a transaction, so it's posted at most once; a
- * failure is recorded and can be retried.
+ * Posts a stored document (a birthday / anniversary draft or a campaign's
+ * post) to the chosen networks. Each network is claimed first (status
+ * "posting") in a transaction, so it's posted at most once; a failure is
+ * recorded and can be retried. `check` can refuse the whole thing (e.g. a
+ * dismissed draft); `finish` adds anything else to the saved document.
  */
-export async function publishSocialPost(tenantId: string, id: string, networks: SocialProvider[], fetcher: typeof fetch = fetch): Promise<SocialPost> {
+async function postStored<T extends { targets: Targets }>(
+  tenantId: string,
+  ref: FirebaseFirestore.DocumentReference,
+  networks: SocialProvider[],
+  content: (doc: T, network: SocialProvider) => PostContent,
+  fetcher: typeof fetch,
+  hooks: { check?: (doc: T) => void; finish?: (doc: T, targets: Targets) => Partial<T> } = {},
+): Promise<T> {
   if (networks.length === 0) throw new MailerError("Choose where to post.");
-  const ref = postsCol(tenantId).doc((await getPost(tenantId, id)).id);
 
   const claimed = await mailerFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    const post = snap.data() as SocialPost;
-    if (post.status === "dismissed") throw new MailerError("This post was dismissed — restore it first.");
+    if (!snap.exists) throw new MailerError("That post doesn't exist.");
+    const doc = snap.data() as T;
+    hooks.check?.(doc);
     const mine = networks.filter((n) => {
-      const t = post.targets?.[n];
+      const t = doc.targets?.[n];
       // "posting" for more than 10 minutes means a crashed attempt — allow a retry.
       return !t || t.status === "failed" || (t.status === "posting" && Date.now() - Date.parse(t.at) > 10 * 60 * 1000);
     });
     const at = new Date().toISOString();
-    const targets = { ...post.targets };
+    const targets = { ...doc.targets };
     for (const n of mine) targets[n] = { status: "posting", postId: null, url: null, error: null, at };
-    tx.set(ref, { ...post, targets, updatedAt: at });
-    return { post: { ...post, targets }, mine };
+    tx.set(ref, { ...doc, targets, updatedAt: at });
+    return { doc: { ...doc, targets }, mine };
   });
   if (claimed.mine.length === 0) throw new MailerError("Already posted there.");
 
-  let image: Buffer | null = null;
-  const results: Partial<Record<SocialProvider, SocialTarget>> = {};
+  const results: Targets = {};
   for (const network of claimed.mine) {
     const at = () => new Date().toISOString();
     try {
-      let done: { postId: string; url: string | null };
-      if (network === "linkedin") {
-        if (!image) {
-          if (!claimed.post.imageUrl) throw new MailerError("The card image is missing — create it again first.");
-          const res = await fetcher(claimed.post.imageUrl);
-          if (!res.ok) throw new MailerError("Couldn't load the card image.");
-          image = Buffer.from(await res.arrayBuffer());
-        }
-        done = await postToLinkedIn(tenantId, claimed.post, image, fetcher);
-      } else {
-        done = await postToInstagram(tenantId, claimed.post, fetcher);
-      }
+      const what = content(claimed.doc, network);
+      const done = network === "linkedin" ? await postToLinkedIn(tenantId, what, fetcher) : await postToInstagram(tenantId, what, fetcher);
       results[network] = { status: "posted", postId: done.postId, url: done.url, error: null, at: at() };
     } catch (err) {
       const message = err instanceof MailerError ? err.message : "Something went wrong while posting.";
@@ -304,11 +393,148 @@ export async function publishSocialPost(tenantId: string, id: string, networks: 
 
   return mailerFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    const post = snap.data() as SocialPost;
-    const targets = { ...post.targets, ...results };
-    const anyPosted = Object.values(targets).some((t) => t?.status === "posted");
-    const next: SocialPost = { ...post, targets, status: anyPosted ? "posted" : post.status, updatedAt: new Date().toISOString() };
+    const doc = snap.data() as T;
+    const targets = { ...doc.targets, ...results };
+    const next = { ...doc, targets, ...(hooks.finish?.(doc, targets) ?? {}), updatedAt: new Date().toISOString() } as T;
     tx.set(ref, next);
     return next;
   });
+}
+
+/** Publishes a birthday / anniversary draft to the chosen networks (each network at most once). */
+export async function publishSocialPost(tenantId: string, id: string, networks: SocialProvider[], fetcher: typeof fetch = fetch): Promise<SocialPost> {
+  const ref = postsCol(tenantId).doc((await getPost(tenantId, id)).id);
+  return postStored<SocialPost>(
+    tenantId,
+    ref,
+    networks,
+    (post, network) => ({
+      text: captionFor(post, network),
+      imageUrl: imageFor(post, network),
+      title: post.kind === "birthday" ? "Happy Birthday" : "Work Anniversary",
+    }),
+    fetcher,
+    {
+      check: (post) => {
+        if (post.status === "dismissed") throw new MailerError("This post was dismissed — restore it first.");
+      },
+      finish: (post, targets) => ({ status: Object.values(targets).some((t) => t?.status === "posted") ? "posted" : post.status }),
+    },
+  );
+}
+
+// --- campaign posts (Campaign editor → "Also share on") ---------------------------
+
+const campaignPostsCol = (tenantId: string) => mailerTenantDoc(tenantId).collection("campaignSocialPosts");
+
+function campaignRef(tenantId: string, campaignId: string) {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(campaignId)) throw new MailerError("That campaign doesn't exist.");
+  return campaignPostsCol(tenantId).doc(campaignId);
+}
+
+/** The campaign's saved social post, or null when it never had one. */
+export async function loadCampaignSocialPost(tenantId: string, campaignId: string): Promise<CampaignSocialPost | null> {
+  const snap = await campaignRef(tenantId, campaignId).get();
+  return snap.exists ? (snap.data() as CampaignSocialPost) : null;
+}
+
+const cleanLine = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/**
+ * Saves a campaign's post: the card's headline and line (the cards are drawn
+ * again when they, Brand Settings or the company name changed) and the
+ * caption per network. A network that's already posted keeps what went out.
+ */
+export async function saveCampaignSocialPost(
+  tenantId: string,
+  data: MailerData,
+  campaignId: string,
+  input: {
+    headline?: unknown;
+    subline?: unknown;
+    captions?: Partial<Record<SocialProvider, unknown>>;
+    /** "email" = pictures of the email uploaded by the browser (`emailImages`); "card" (default) = drawn here. */
+    imageSource?: unknown;
+    emailImages?: Partial<Record<SocialProvider, unknown>>;
+  },
+): Promise<CampaignSocialPost> {
+  const campaign = data.campaigns.find((c) => c.id === campaignId);
+  if (!campaign) throw new MailerError("Save the campaign first.");
+  if (!campaignCanBeShared(campaign.kind)) throw new MailerError("Invitations aren't shared on LinkedIn or Instagram — they're personal.");
+  const ref = campaignRef(tenantId, campaignId);
+  const existing = await loadCampaignSocialPost(tenantId, campaignId);
+  const posted = (n: SocialProvider) => existing?.targets?.[n]?.status === "posted";
+
+  const imageSource: "email" | "card" = input.imageSource === "email" ? "email" : "card";
+  const headline = cleanLine(input.headline, CAMPAIGN_HEADLINE_MAX);
+  if (imageSource === "card" && !headline) throw new MailerError("Add a headline for the card.");
+  const subline = cleanLine(input.subline, CAMPAIGN_SUBLINE_MAX);
+
+  const captions: Partial<Record<SocialProvider, string>> = { ...(existing?.captions ?? {}) };
+  for (const network of NETWORKS) {
+    const raw = input.captions?.[network];
+    if (typeof raw !== "string" || posted(network)) continue;
+    const text = raw.replace(/\r\n/g, "\n").trim();
+    const label = network === "linkedin" ? "LinkedIn" : "Instagram";
+    if (text.length > NETWORK_TEXT_MAX[network]) throw new MailerError(`Keep the ${label} text under ${NETWORK_TEXT_MAX[network].toLocaleString("en-IN")} characters.`);
+    captions[network] = text;
+  }
+
+  let images = { ...(existing?.images ?? {}) };
+  let key: string;
+  if (imageSource === "email") {
+    // Pictures of the email, made and uploaded by the admin's browser — only this campaign's own uploads are accepted.
+    key = "email";
+    for (const network of NETWORKS) {
+      const url = input.emailImages?.[network];
+      if (url === undefined || posted(network)) continue;
+      if (!ownCampaignImage(tenantId, campaignId, network, url)) throw new MailerError("That picture of the email couldn't be used — make it again.");
+      if (images[network] !== url) await removeSocialCard(tenantId, images[network]);
+      images[network] = url as string;
+    }
+  } else {
+    const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
+    const brand = brandOf(data);
+    const card: CampaignCardInput = { headline, subline, companyName, brand };
+    key = JSON.stringify([headline, subline, brand?.primaryColor ?? "", brand?.secondaryColor ?? "", brand?.logoUrl ?? "", companyName]);
+    // Posted networks keep their card; the others are drawn again when anything on the card changed.
+    const redraw = NETWORKS.filter((n) => !posted(n) && (existing?.cardKey !== key || !images[n]));
+    if (redraw.length) {
+      const urls = await Promise.all(redraw.map((n) => createCampaignCard(tenantId, campaignId, card, n)));
+      await Promise.all(redraw.map((n) => removeSocialCard(tenantId, images[n])));
+      images = { ...images, ...Object.fromEntries(redraw.map((n, i) => [n, urls[i]])) };
+    }
+  }
+
+  const now = new Date().toISOString();
+  const next: CampaignSocialPost = {
+    id: campaignId,
+    headline,
+    subline,
+    captions,
+    imageSource,
+    images,
+    cardKey: key,
+    targets: existing?.targets ?? {},
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  await ref.set(next);
+  return next;
+}
+
+/** Posts a campaign's saved post to the chosen networks (each network at most once). */
+export async function publishCampaignSocialPost(tenantId: string, campaignId: string, networks: SocialProvider[], fetcher: typeof fetch = fetch): Promise<CampaignSocialPost> {
+  const ref = campaignRef(tenantId, campaignId);
+  return postStored<CampaignSocialPost>(
+    tenantId,
+    ref,
+    networks,
+    (post, network) => {
+      const text = post.captions?.[network]?.trim() ?? "";
+      if (!text) throw new MailerError(`Write the ${network === "linkedin" ? "LinkedIn" : "Instagram"} text first.`);
+      return { text, imageUrl: post.images?.[network] ?? null, title: post.headline || "A message from our team" };
+    },
+    fetcher,
+  );
 }

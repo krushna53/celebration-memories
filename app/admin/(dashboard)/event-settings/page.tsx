@@ -23,6 +23,8 @@ import { getPaymentDetails } from "@/services/payment-details";
 import { getEventWhatsAppContact } from "@/services/event-extras";
 import { getEventSegment } from "@/lib/event-segment";
 import { DatePollAdminCard } from "@/features/admin/date-poll/date-poll-admin-card";
+import { PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
+import { WeddingAdminSettings } from "@/features/weddings/admin-settings";
 import { getDatePoll } from "@/services/date-poll";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +77,7 @@ export default async function AdminEventSettingsPage() {
           <span className="shrink-0 font-medium text-gold-700">Edit design →</span>
         </Link>
       ) : null}
+      {event.templateSlug === PUNJABI_TEMPLATE && <div className="mt-6"><WeddingAdminSettings event={event} /></div>}
       <div className="mt-6">
         <EventSettingsForm
           event={event}
