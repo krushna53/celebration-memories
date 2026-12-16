@@ -37,7 +37,7 @@ import { renderEmail } from "@/lib/mailer/email-html";
 import { canSendWith } from "@/lib/mailer/email-config/status";
 import { LocalStorageMailerRepository, MAILER_STORAGE_KEY, memoryStore } from "@/features/mailer/repository/local-storage-repository";
 import { MailerError } from "@/features/mailer/repository/types";
-import { mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/services/mailer-firestore";
+import { describeFirestoreSetupProblem, mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/services/mailer-firestore";
 import { EmailConfigError, listEmailConfigs, loadTransportForConfig, type ConfigTransport } from "@/services/mailer-email-config/store";
 import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
@@ -104,6 +104,8 @@ async function guard<T>(run: () => Promise<T>): Promise<T> {
     if (err instanceof EmailConfigError) throw new MailerError(err.message);
     if (err instanceof MailerFirestoreSetupError) throw new MailerError(err.message);
     console.error("[mailer] live data operation failed", { code: (err as { code?: unknown }).code, name: (err as Error)?.name });
+    const setupProblem = describeFirestoreSetupProblem(err);
+    if (setupProblem) throw new MailerError(setupProblem);
     throw new MailerError("Couldn't reach the Mailer database. Please try again.");
   }
 }

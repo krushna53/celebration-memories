@@ -3,7 +3,7 @@ import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 
 import { EmailConfigError, type ConfigRow, type EmailConfigBackend, type SecretMeta } from "@/services/mailer-email-config/backend";
-import { isSafeFirestoreId, mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/services/mailer-firestore";
+import { describeFirestoreSetupProblem, isSafeFirestoreId, mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/services/mailer-firestore";
 
 /**
  * Email Configuration in Cloud Firestore, used when
@@ -54,8 +54,11 @@ async function guard<T>(action: string, run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (err) {
     if (err instanceof EmailConfigError) throw err;
+    if (err instanceof MailerFirestoreSetupError) throw new EmailConfigError(err.message);
     const code = (err as { code?: unknown }).code;
     console.error(`[mailer-email-config] firestore: ${action} failed`, { code });
+    const setupProblem = describeFirestoreSetupProblem(err);
+    if (setupProblem) throw new EmailConfigError(setupProblem);
     throw new EmailConfigError(`Couldn't ${action}. Please try again.`);
   }
 }

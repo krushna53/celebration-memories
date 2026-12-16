@@ -1,15 +1,16 @@
 import "server-only";
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { firestore } from "@/lib/firebase-admin";
 import { decryptToken, encryptToken } from "@/lib/token-crypto";
 
 /**
- * Each signed-in user's own connected social accounts (table
- * social_connections). Tokens are encrypted at rest and only decrypted
- * here, server-side, right before posting.
+ * Each signed-in user's own connected social accounts, stored in Firebase
+ * (Firestore collection `social_connections`, one document per user and
+ * provider: `<userId>__linkedin`, `<userId>__instagram`). Tokens are encrypted (lib/token-crypto.ts)
+ * and only decrypted here, server-side, right before posting.
  */
 
-export type SocialProvider = "linkedin";
+export type SocialProvider = "linkedin" | "instagram";
 
 /** What the UI may see: never the token. */
 export interface SocialConnectionSummary {
@@ -19,52 +20,56 @@ export interface SocialConnectionSummary {
   expired: boolean;
 }
 
-interface Row {
+interface Doc {
+  userId: string;
   provider: SocialProvider;
-  provider_member_id: string;
-  display_name: string | null;
-  access_token_enc: string;
-  expires_at: string | null;
+  memberId: string;
+  displayName: string | null;
+  accessTokenEnc: string;
+  scopes: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
+
+const COLLECTION = "social_connections";
+const docRef = (userId: string, provider: SocialProvider) => firestore().collection(COLLECTION).doc(`${userId}__${provider}`);
 
 function isExpired(expiresAt: string | null): boolean {
   // Treat tokens as expired a few minutes early so a post never races the expiry.
   return Boolean(expiresAt && new Date(expiresAt).getTime() - 5 * 60_000 <= Date.now());
 }
 
-export async function getSocialConnection(userId: string, provider: SocialProvider): Promise<SocialConnectionSummary | null> {
-  const { data, error } = await supabaseAdmin()
-    .from("social_connections")
-    .select("provider, display_name, expires_at")
-    .eq("user_id", userId)
-    .eq("provider", provider)
-    .maybeSingle<Pick<Row, "provider" | "display_name" | "expires_at">>();
-  if (error) {
-    console.error("social_connections read failed:", error.message);
-    return null;
+async function read(userId: string, provider: SocialProvider): Promise<Doc | null | "error"> {
+  try {
+    const snap = await docRef(userId, provider).get();
+    return snap.exists ? (snap.data() as Doc) : null;
+  } catch (err) {
+    console.error("social_connections read failed:", err instanceof Error ? err.message : err);
+    return "error";
   }
-  if (!data) return null;
-  return { provider: data.provider, displayName: data.display_name, expiresAt: data.expires_at, expired: isExpired(data.expires_at) };
 }
 
-/** The decrypted token + member id, for posting. Null when not connected, expired or unreadable. */
+export async function getSocialConnection(userId: string, provider: SocialProvider): Promise<SocialConnectionSummary | null> {
+  const doc = await read(userId, provider);
+  if (!doc || doc === "error") return null;
+  return { provider, displayName: doc.displayName, expiresAt: doc.expiresAt, expired: isExpired(doc.expiresAt) };
+}
+
+/** The decrypted token + member id, for posting. */
 export async function getSocialCredentials(
   userId: string,
   provider: SocialProvider,
-): Promise<{ token: string; memberId: string } | { error: string }> {
-  const { data, error } = await supabaseAdmin()
-    .from("social_connections")
-    .select("provider, provider_member_id, display_name, access_token_enc, expires_at")
-    .eq("user_id", userId)
-    .eq("provider", provider)
-    .maybeSingle<Row>();
-  if (error) return { error: "Couldn't read your LinkedIn connection. Please try again." };
-  if (!data) return { error: "Connect your LinkedIn account first." };
-  if (isExpired(data.expires_at)) return { error: "Your LinkedIn connection has expired. Please reconnect LinkedIn." };
+): Promise<{ token: string; memberId: string; updatedAt: string; expiresAt: string | null } | { error: string }> {
+  const doc = await read(userId, provider);
+  if (doc === "error") return { error: `Couldn't read your ${provider === "instagram" ? "Instagram" : "LinkedIn"} connection. Please try again.` };
+  const name = provider === "instagram" ? "Instagram" : "LinkedIn";
+  if (!doc) return { error: `Connect your ${name} account first.` };
+  if (isExpired(doc.expiresAt)) return { error: `Your ${name} connection has expired. Please reconnect ${name}.` };
   try {
-    return { token: decryptToken(data.access_token_enc), memberId: data.provider_member_id };
+    return { token: decryptToken(doc.accessTokenEnc), memberId: doc.memberId, updatedAt: doc.updatedAt, expiresAt: doc.expiresAt };
   } catch {
-    return { error: "Your LinkedIn connection needs to be renewed. Please reconnect LinkedIn." };
+    return { error: `Your ${name} connection needs to be renewed. Please reconnect ${name}.` };
   }
 }
 
@@ -77,30 +82,34 @@ export async function saveSocialConnection(input: {
   scopes: string | null;
   expiresInSeconds: number | null;
 }): Promise<{ success: true } | { success: false; error: string }> {
-  const { error } = await supabaseAdmin()
-    .from("social_connections")
-    .upsert(
-      {
-        user_id: input.userId,
-        provider: input.provider,
-        provider_member_id: input.memberId,
-        display_name: input.displayName,
-        access_token_enc: encryptToken(input.accessToken),
-        scopes: input.scopes,
-        expires_at: input.expiresInSeconds ? new Date(Date.now() + input.expiresInSeconds * 1000).toISOString() : null,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,provider" },
-    );
-  if (error) {
-    console.error("social_connections save failed:", error.message);
+  const now = new Date().toISOString();
+  try {
+    const existing = await read(input.userId, input.provider);
+    const doc: Doc = {
+      userId: input.userId,
+      provider: input.provider,
+      memberId: input.memberId,
+      displayName: input.displayName,
+      accessTokenEnc: encryptToken(input.accessToken),
+      scopes: input.scopes,
+      expiresAt: input.expiresInSeconds ? new Date(Date.now() + input.expiresInSeconds * 1000).toISOString() : null,
+      createdAt: existing && existing !== "error" ? existing.createdAt : now,
+      updatedAt: now,
+    };
+    await docRef(input.userId, input.provider).set(doc);
+    return { success: true };
+  } catch (err) {
+    console.error("social_connections save failed:", err instanceof Error ? err.message : err);
     return { success: false, error: "Couldn't save your LinkedIn connection." };
   }
-  return { success: true };
 }
 
 export async function deleteSocialConnection(userId: string, provider: SocialProvider): Promise<boolean> {
-  const { error } = await supabaseAdmin().from("social_connections").delete().eq("user_id", userId).eq("provider", provider);
-  if (error) console.error("social_connections delete failed:", error.message);
-  return !error;
+  try {
+    await docRef(userId, provider).delete();
+    return true;
+  } catch (err) {
+    console.error("social_connections delete failed:", err instanceof Error ? err.message : err);
+    return false;
+  }
 }

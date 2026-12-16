@@ -1,5 +1,7 @@
 # Share on LinkedIn (each user's own profile)
 
+> Instagram works the same way and can post at the same time: see `docs/instagram-sharing.md`.
+
 Every signed-in host (owner or client admin) can connect **their own**
 LinkedIn account once, then post EveryMoment pages to their own profile
 from **Dashboard → Share on LinkedIn** (`/admin/linkedin`). A post is a
@@ -16,8 +18,9 @@ token from `.env`.
    LinkedIn*, approves on LinkedIn's own page, and is sent straight back.
    LinkedIn requires this step: an app can only post for someone who
    approved it on LinkedIn.
-2. Their token is saved in Supabase (`social_connections`), **encrypted**
-   with `SOCIAL_TOKEN_KEY`. Only server code reads it, just before posting.
+2. Their token is saved in **Firebase** (Firestore collection
+   `social_connections`), **encrypted** with `SOCIAL_TOKEN_KEY`. Only server
+   code reads it, just before posting.
 3. **Share.** They pick a page (or arrive from a *Share on LinkedIn*
    button with the page filled in), press *Preview* to get the screenshot
    and a draft caption, edit it, and press *Post to LinkedIn*, then
@@ -29,11 +32,11 @@ token from `.env`.
 
 | File | What it does |
 |---|---|
-| `supabase/migrations/20261208120000_social_connections.sql` | The `social_connections` table |
+| `lib/firebase-admin.ts` | Firebase (Firestore) connection, using the `FIREBASE_*` values |
 | `lib/token-crypto.ts` | Encrypts/decrypts tokens (AES-256-GCM) |
 | `lib/linkedin-oauth.ts` | LinkedIn sign-in links and token exchange |
 | `app/api/linkedin/connect`, `app/api/linkedin/callback` | The connect flow |
-| `services/social-connections.ts` | Reads/saves/deletes a user's connection |
+| `services/social-connections.ts` | Reads/saves/deletes a user's connection (Firestore) |
 | `features/linkedin-share/actions.ts` | Preview, post and disconnect |
 | `features/linkedin-share/linkedin-share-panel.tsx` | The share screen |
 | `features/linkedin-share/share-on-linkedin-button.tsx` | Button to drop next to any page |
@@ -74,11 +77,11 @@ In `.env` (local) and Netlify (live):
 Restart `npm run dev` / redeploy afterwards. Without these, the page says
 LinkedIn sharing isn't set up and nothing else is affected.
 
-### 3. Database
+### 3. Firebase
 
-Apply the migration, either `supabase db push`, or paste
-`supabase/migrations/20261208120000_social_connections.sql` into the
-Supabase SQL editor and run it.
+Uses the Firestore database of the Firebase project in `FIREBASE_PROJECT_ID`
+(service account in `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`). See
+`docs/claude-everymoment-login.md` for the Firestore rules.
 
 ### 4. Try it
 
@@ -101,6 +104,5 @@ each need their own share logic.
 
 Mention in the privacy policy that users can connect LinkedIn to post
 their pages, that EveryMoment stores an encrypted access token and their
-LinkedIn name and member ID for this, posts only when they press Post,
-and deletes it when they disconnect (or delete their account; the row is
-removed with their user).
+LinkedIn name and member ID for this (in Google Firebase), posts only when
+they press Post, and deletes it when they disconnect.

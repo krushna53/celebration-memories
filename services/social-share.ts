@@ -128,8 +128,9 @@ export interface PageScreenshot {
 
 /**
  * Screenshot of the FIRST SCREEN of an EveryMoment page (what a visitor sees
- * on opening it, not the whole scroll), via Microlink. 1200×627 is
- * LinkedIn's feed image shape; captured at 2× so it stays sharp. Works
+ * on opening it, not the whole scroll), via Microlink. 1200×630 at 1.2×
+ * gives a 1440×756 JPEG: LinkedIn's feed shape, and inside Instagram's
+ * publishing limits (≤1440 px wide, aspect ratio ≤1.91:1). Works
  * without a key (about 50 a day); set MICROLINK_API_KEY for more. Returns a
  * public image URL on Microlink's CDN, which can be previewed and posted.
  */
@@ -142,8 +143,8 @@ export async function takeScreenshot(rawUrl: string): Promise<PageScreenshot> {
     screenshot: "true",
     "screenshot.type": "jpeg",
     "viewport.width": "1200",
-    "viewport.height": "627",
-    "viewport.deviceScaleFactor": "2",
+    "viewport.height": "630",
+    "viewport.deviceScaleFactor": "1.2",
     waitForTimeout: "3000",
     meta: "false",
   });
@@ -161,7 +162,7 @@ export async function takeScreenshot(rawUrl: string): Promise<PageScreenshot> {
 }
 
 /** Caption plus the page link on its own line, unless the caption already contains it. */
-function withLink(caption: string, url: string): string {
+export function withLink(caption: string, url: string): string {
   return caption.includes(url) ? caption : `${caption.trimEnd()}\n\n👉 ${url}`;
 }
 

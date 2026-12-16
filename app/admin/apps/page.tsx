@@ -87,7 +87,7 @@ const APP_TILES: AppTile[] = [
   { href: "/admin/slideshow", label: "Slideshow Video", icon: Film, color: "bg-red-500" },
   { href: "/admin/video-editor", label: "Video Editor", icon: Clapperboard, color: "bg-indigo-500" },
   { href: "/admin/share-image", label: "Share Image", icon: ImagePlus, color: "bg-orange-500" },
-  { href: "/admin/linkedin", label: "Share on LinkedIn", icon: Share2, color: "bg-indigo-600" },
+  { href: "/admin/linkedin", label: "Share on LinkedIn & Instagram", icon: Share2, color: "bg-indigo-600" },
   { href: "/admin/domain-search", label: "Domain Search", icon: Globe, color: "bg-sky-500" },
   { href: "/admin/backups", label: "Backups", icon: History, color: "bg-yellow-600" },
   { href: "/admin/recycle-bin", label: "Recycle Bin", icon: RotateCcw, color: "bg-slate-500" },

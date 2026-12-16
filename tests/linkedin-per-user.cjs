@@ -72,6 +72,7 @@ function actionsWith({ admin = { id: 'u1', role: 'client' }, creds = { token: 'u
     '@/services/admin-auth': { getCurrentAdmin: async () => admin },
     '@/services/social-share': fakeShare,
     '@/services/social-connections': { getSocialCredentials: async () => creds, deleteSocialConnection: async () => true },
+    '@/services/instagram-account': { instagramCredentials: async () => ({ error: 'not connected' }), postPageToInstagramAs: async () => { throw new Error('not used'); } },
   });
   return { actions, posted };
 }

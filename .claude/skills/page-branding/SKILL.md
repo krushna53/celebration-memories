@@ -1,6 +1,6 @@
 ---
 name: page-branding
-description: Use whenever a new EveryMoment platform page is created or restyled (marketing, samples, feature, pricing-style pages). Makes the whole page use the EveryMoment logo colours (indigo, coral, navy) through the shared brand building blocks.
+description: Use whenever a new EveryMoment platform page is created or restyled (marketing, samples, feature, pricing-style pages). Asks the user for each section's content, then builds the whole page in the EveryMoment logo colours (indigo, coral, navy) with the shared brand building blocks.
 ---
 
 # Page branding
@@ -20,6 +20,50 @@ Supporting colours: `brand-ink` `#1E1B4B` (body text on light), `brand-cream`
 These live in `app/globals.css`. Unlike the older `navy-*` / `gold-*`
 names, event templates never change them, so use the `brand-*` names on
 new platform pages.
+
+## Content comes from the user
+
+Never make up the page's text. The words on the page are the user's.
+Collect them **one section at a time**, as a short conversation, before
+writing any code:
+
+1. **Agree the sections.** Based on what the page is for, propose a short
+   list, for example:
+   1. Hero (top band)
+   2. How it works (3 cards)
+   3. Samples / features
+   4. Closing call to action
+
+   Ask the user to confirm, remove, add or reorder. Wait for their answer.
+2. **Then ask about ONE section per message, in order, starting with the
+   hero.** Ask only that section's questions, then stop and wait for the
+   answer before moving to the next section. Never ask about two sections
+   in one message.
+   - **Hero**: the small label above the title (eyebrow), the title, any
+     words to highlight in the gradient, one or two lines of intro, and
+     the button text + where each button goes.
+   - **A content section**: its heading, a short intro (optional), and its
+     items, e.g. for cards how many, and a title + one line for each; any
+     images (path or link). If it has a few clear choices (light / cream
+     background, 3 or 4 cards), offer them as options to pick.
+   - **Closing**: heading, one line, button text + link.
+   - **Last question**: the page title and description for Google and
+     share previews (or "use the hero").
+3. After each answer, repeat back in one or two lines what you'll put in
+   that section, then ask the next section's questions in the same message.
+   If the user wants to change an earlier section, update it and carry on.
+4. Use their words as given: fix only spelling and obvious typos, and keep
+   their language (English or Hinglish).
+5. If they leave something blank or say "you write it", draft just that
+   part, show it, and move on only after they OK it.
+6. **Build only after the last section is answered.** Show a one-screen
+   summary of all sections first and wait for "ok" / "build it".
+7. Put all the page's text in one `content` object at the top of the
+   feature component (`const content = { hero: {...}, sections: [...] }`),
+   so it's easy to change later without touching the layout.
+
+When the user asks to change text on an existing page, edit that
+`content` object. Don't rebuild the page.
 
 ## Build the page from the brand blocks
 
@@ -64,7 +108,9 @@ import { BrandButton, BrandCard, BrandDivider, BrandHero, BrandSection } from "@
 4. **Fonts.** Headings `font-display` (Playfair), body text the default
    sans (Poppins). Don't add other fonts.
 5. **Logo.** Leave it to SiteShell and the page-logo skill.
-6. **Not for event pages.** A couple's or host's event page keeps its
+6. **No invented copy.** Every heading, paragraph, button label and card
+   comes from the user (see "Content comes from the user").
+7. **Not for event pages.** A couple's or host's event page keeps its
    chosen template theme. This skill is for EveryMoment's own platform
    pages only.
 

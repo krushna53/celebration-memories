@@ -116,7 +116,8 @@ test('screenshot style (default): first-screen screenshot uploaded to LinkedIn, 
   assert.equal(q.get('url'), 'https://everymoment.in/wedding/webpages/karan-ananya');
   assert.equal(q.get('screenshot.fullPage'), null, 'first screen only, not the whole page');
   assert.equal(q.get('viewport.width'), '1200');
-  assert.equal(q.get('viewport.height'), '627');
+  assert.equal(q.get('viewport.height'), '630');
+  assert.equal(q.get('viewport.deviceScaleFactor'), '1.2', '1440px wide: fits Instagram too');
   assert.equal(calls.filter((c) => c.url.startsWith('https://api.microlink.io/')).length, 1, 'one screenshot shared by all platforms');
 
   const init = JSON.parse(calls.find((c) => c.url.includes('initializeUpload')).init.body);

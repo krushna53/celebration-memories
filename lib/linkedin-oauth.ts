@@ -32,9 +32,11 @@ export function authorizeUrl(origin: string, state: string): string {
   return `https://www.linkedin.com/oauth/v2/authorization?${params}`;
 }
 
-/** Only same-site dashboard paths may be returned to after connecting. */
+/** Only same-site dashboard paths (or the Claude sign-in page) may be returned to after connecting. */
 export function safeReturnTo(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith("/admin") || raw.startsWith("//") || raw.includes("\\")) return "/admin/linkedin";
+  if (!raw || raw.startsWith("//") || raw.includes("\\") || /[\u0000-\u001f]/.test(raw)) return "/admin/linkedin";
+  // The dashboard, or the Claude sign-in page (app/oauth/authorize), which connects LinkedIn on the way.
+  if (!raw.startsWith("/admin") && !raw.startsWith("/oauth/authorize?")) return "/admin/linkedin";
   return raw;
 }
 

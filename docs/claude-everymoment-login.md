@@ -1,70 +1,96 @@
-# "everymoment login" in Claude
+# EveryMoment in Claude: sign in once, post to your own LinkedIn and Instagram
 
-Anyone with an EveryMoment host account can use Claude (Claude Code or
-the Claude app) to post EveryMoment pages to **their own** LinkedIn:
+Anyone with an EveryMoment host account can use Claude (Claude Code or the
+Claude app) to share EveryMoment pages on **their own** LinkedIn. They
+sign in **once**; Claude remembers it and doesn't ask again.
 
-1. In Claude: **everymoment login**
-2. Claude replies with a link and a code, e.g. `WXYZ-4821`.
-3. The link opens EveryMoment's login page in the browser. Sign in with
-   email + password (or Google), check the code matches, click
-   **Approve Claude**. The password is typed on EveryMoment's website,
-   never in the Claude chat.
-4. Back in Claude, say **done**. Claude confirms who you're logged in as
-   and whether your LinkedIn is connected. If it isn't, it gives the link
-   to connect it (Dashboard → Share on LinkedIn → Connect LinkedIn).
-5. **share https://everymoment.in/… on LinkedIn**. Claude previews the
-   page (screenshot of the first screen), proposes a caption, and posts to
-   **your** profile after you confirm.
+## For users
 
-**everymoment logout** logs that Claude session out. A login lasts for
-that Claude session; after restarting Claude, log in again.
+1. Add the connector (once):
+   - **Claude Code in this project:** it's in `.mcp.json` as `everymoment`.
+     Elsewhere: `claude mcp add --transport http everymoment https://everymoment.in/api/mcp/everymoment`
+   - **Claude app:** Settings → Connectors → Add custom connector → URL
+     `https://everymoment.in/api/mcp/everymoment`
+2. The first time, Claude opens the browser (in Claude Code: `/mcp` →
+   **everymoment** → **Authenticate** if it doesn't open by itself).
+3. On EveryMoment's page: sign in with **email + password** (or Google),
+   then click **Allow & connect LinkedIn**. LinkedIn opens, approve it,
+   and you're brought back and finished automatically. The password is
+   only ever typed on EveryMoment's website, never in Claude.
+   Instagram (Business/Creator accounts): click **Connect Instagram** on
+   the same page. See `docs/instagram-sharing.md`.
+4. Back in Claude: *"share https://everymoment.in/samples on LinkedIn"*
+   (or *"…on LinkedIn and Instagram"* to post to both at once).
+   Claude shows the screenshot and caption, and posts to **your** profile
+   after you confirm.
 
-## How it works
+How long it lasts:
+- **Claude's sign-in** renews itself silently; it only ends if it's
+  unused for 90 days, or with *"log me out of EveryMoment"*.
+- **LinkedIn** connections last about 60 days (LinkedIn's rule). When it
+  runs out, Claude says so with a one-click link to reconnect.
 
-| File | What it does |
-|---|---|
-| `app/api/mcp/everymoment/route.ts` | The connector address: `https://everymoment.in/api/mcp/everymoment`. Gives each Claude session an id (`Mcp-Session-Id`). |
-| `services/everymoment-mcp.ts` | The tools: `everymoment_login`, `everymoment_status`, `everymoment_logout`, `preview_page`, `share_page` |
-| `services/claude-sessions.ts` | Login codes and which user each Claude session belongs to |
-| `app/claude/connect/page.tsx` + `features/claude-connect/` | The browser page: sign in, check the code, approve |
-| `supabase/migrations/20261209100000_claude_sessions.sql` | Table `claude_sessions` (only a hash of each session id is stored) |
-| `tests/claude-login.cjs` | Tests |
+## Where things are stored
 
-It reuses the LinkedIn connection each user already made on the website
-(`social_connections`, see `docs/linkedin-per-user-sharing.md`). Nothing
-new is needed in `.env`.
+**Logins stay in Supabase** (with the rest of EveryMoment's accounts).
+**Each user's LinkedIn token is in Firebase.**
 
-Safety:
-- The connector needs no secret, but does nothing until someone logs in.
-- Codes expire after 10 minutes and work once.
-- The approve page tells people to approve only a code they asked for
-  themselves.
-- Posts only go to the logged-in person's own LinkedIn, and only for
-  EveryMoment pages.
+| Where | What | Protection |
+|---|---|---|
+| Supabase `oauth_clients` | Claude apps that registered (Claude Code, Claude app) | No secrets |
+| Supabase `oauth_codes` | One-time sign-in codes, 5 minutes | Stored as SHA-256 hashes |
+| Supabase `oauth_tokens` | Claude's passes: access (1 hour) and refresh (90 days, rotating) | Stored as SHA-256 hashes |
+| Firebase `social_connections` | Each user's LinkedIn token, name, expiry (`<userId>__linkedin`) | Token encrypted with `SOCIAL_TOKEN_KEY` |
 
-This is separate from the owner-only connector
-(`docs/social-share-connector.md`), which posts with the site's own token.
+Firebase uses the service account in `.env` (`FIREBASE_PROJECT_ID`,
+`FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`). Put the private key in
+**straight** quotes (`"…"`): curly quotes from copy-paste (`“…”`) break it.
 
-## Adding the connector
+**Passwords are never stored by this feature.** Sign-in itself is the
+existing Supabase login.
 
-**Claude Code (this project):** add to `.mcp.json`:
+**Firestore rules:** only server code uses these collections. Make sure
+your rules deny client access (Firebase console → Firestore → Rules):
 
-```json
-"everymoment": {
-  "type": "http",
-  "url": "https://everymoment.in/api/mcp/everymoment"
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if false; }
+  }
 }
 ```
 
-**Local testing** (dev server running):
+(If other parts of your app read Firestore from the browser, keep their
+rules and just make sure `social_connections` stays closed.)
+
+## How it works (standard connector sign-in, OAuth 2.1 + PKCE)
+
+| Step | File |
+|---|---|
+| Claude without a pass gets 401 + where to sign in | `app/api/mcp/everymoment/route.ts` |
+| Login discovery | `app/.well-known/oauth-protected-resource/…`, `app/.well-known/oauth-authorization-server` |
+| Claude registers itself | `app/api/oauth/register` |
+| Sign in, Allow, LinkedIn in one visit | `app/oauth/authorize/page.tsx`, `features/oauth-consent/` |
+| Code → pass, silent renewals | `app/api/oauth/token` |
+| Codes, passes, logout (Supabase) | `services/oauth-server.ts`, `supabase/migrations/20261209150000_oauth_logins.sql` |
+| Tools Claude sees | `services/everymoment-mcp.ts` (`everymoment_status`, `everymoment_logout`, `preview_page`, `share_page`) |
+| Tests | `tests/claude-oauth.cjs` |
+
+## Setup
+
+1. `.env` / Netlify already need: `LINKEDIN_CLIENT_ID`,
+   `LINKEDIN_CLIENT_SECRET`, `SOCIAL_TOKEN_KEY` (see
+   `docs/linkedin-per-user-sharing.md`) and the three `FIREBASE_*` values.
+   For Instagram also `META_APP_ID`, `META_APP_SECRET` and `META_INSTAGRAM_CONFIG_ID`
+   (`docs/instagram-sharing.md`).
+2. Firestore must be created in the Firebase project (Firebase console →
+   Firestore Database → Create database), with the rules above.
+3. Supabase → Authentication → Redirect URLs: `http://localhost:3000/**`
+   for testing Google sign-in locally.
+
+**Local testing:**
 
 ```
-claude mcp add --transport http --scope user everymoment-local http://127.0.0.1:3000/api/mcp/everymoment
+claude mcp add --transport http --scope user everymoment-local http://localhost:3000/api/mcp/everymoment
 ```
-
-Login links then point at `http://localhost:3000/claude/connect`. For
-Google sign-in there, `http://localhost:3000/**` must be in Supabase →
-Authentication → Redirect URLs.
-
-**Claude app:** Settings → Connectors → Add custom connector → name
-"EveryMoment", URL `https://everymoment.in/api/mcp/everymoment`.
