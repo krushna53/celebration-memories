@@ -26,6 +26,7 @@ import { WeddingHero } from "./wedding-hero";
 import { WeddingEventTimeline } from "./wedding-timeline";
 import { WeddingCountdown } from "./countdown";
 import { PalaceV2, type PalaceGuestCard } from "./palace-v2";
+import { CopyHashtag, PalaceReveal, SectionPetals } from "./palace-v2-motion";
 import { weddingPlatformTheme } from "./theme";
 import styles from "./wedding.module.css";
 import layouts from "./wedding-layouts.module.css";
@@ -57,6 +58,8 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const composition = selectedTheme ? weddingThemeRegistry[selectedTheme].composition : null;
   // Royal Punjabi Palace v2: its own one-card layout (palace-v2.tsx) instead of the shared sections
   const palace = composition === "palace-card";
+  // Royal Punjabi Palace: text fades up on scroll and petals fall (palace-v2-motion.tsx).
+  const royalMotion = selectedTheme === "royal" && !palace;
   const illustratedTheme = composition === "illustrated-arch" || palace;
   const customArtwork = (preview ? design.localPreviewArtwork : undefined) || safeWeddingUrl(design.heroImage)
     || (design.heroStoragePath ? publicMediaUrl("gallery", design.heroStoragePath) : undefined);
@@ -155,7 +158,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
           {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           {palace ? (
-            <PalaceV2 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
+            <PalaceV2 hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
               venue={event?.venueName} artwork={showCaricature ? caricature : "/punjabi-wedding/royal-decor.webp"} customArtwork={customArtwork}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
@@ -170,36 +173,38 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               closing={design.closing}>
               {extras}
             </PalaceV2>
-          ) : (<>
+          ) : (<PalaceReveal contents>
           <WeddingHero themed={Boolean(selectedTheme)} artwork={showCaricature ? caricature : undefined}
             customArtwork={customArtwork} title={title} intro={heroIntro} date={date} startAt={event?.startAt}
-            hashtag={design.hashtag} schedule={schedule.length > 0} rsvp={Boolean(publicRsvp)} exploreLabel={design.exploreLabel} />
+            hashtag={design.hashtag} motion={royalMotion} venue={event?.venueName?.trim() || undefined} venueAddress={venueAddress || undefined} schedule={schedule.length > 0} rsvp={Boolean(publicRsvp)} exploreLabel={design.exploreLabel} />
           {countdownArtwork}
           {showWelcome && (
             <section id="welcome" className={styles.welcome}>
-              <p className={styles.kicker}>{design.welcomeKicker || "With the blessings of our families"}</p>
-              <h2>{design.welcomeTitle || "Welcome to our wedding"}</h2>
-              {event?.wishMessage && <p className={styles.prose}>{event.wishMessage}</p>}
-              <div className={styles.families}>
+              {royalMotion && <SectionPetals />}
+              <p data-reveal={royalMotion ? "" : undefined} data-reveal-style="zoom" className={styles.kicker}>{design.welcomeKicker || "With the blessings of our families"}</p>
+              <h2 data-reveal={royalMotion || undefined} data-reveal-style="title">{design.welcomeTitle || "Welcome to our wedding"}</h2>
+              {event?.wishMessage && <p data-reveal={royalMotion || undefined} className={styles.prose}>{event.wishMessage}</p>}
+              <div data-reveal={royalMotion || undefined} className={styles.families}>
                 {design.brideParents && <div><h3>{design.bride || "Bride"}</h3><p>Daughter of {design.brideParents}</p></div>}
                 {design.groomParents && <div><h3>{design.groom || "Groom"}</h3><p>Son of {design.groomParents}</p></div>}
               </div>
             </section>
           )}
-          <WeddingEventTimeline schedule={schedule} title={design.scheduleTitle || "Wedding Ceremonies"} themed={Boolean(selectedTheme)} />
+          <WeddingEventTimeline schedule={schedule} title={design.scheduleTitle || "Wedding Ceremonies"} themed={Boolean(selectedTheme)} motion={royalMotion} />
           {showGuestDetails && (
             <section className={styles.details} id="guest-details">
-              <h2>{design.guestDetailsTitle || "For our guests"}</h2>
+              {royalMotion && <SectionPetals />}
+              <h2 data-reveal={royalMotion || undefined} data-reveal-style="title">{design.guestDetailsTitle || "For our guests"}</h2>
               <div className={styles.detailGrid}>
-                {showVenue && <div><h3>{design.venueTitle || "Venue & directions"}</h3><p>{event?.venueName}</p>
+                {showVenue && <div data-reveal={royalMotion || undefined} data-reveal-style="unveil" className={royalMotion ? palaceStyles.royalCard : undefined} style={royalMotion ? { transitionDelay: "0ms" } : undefined}><h3>{design.venueTitle || "Venue & directions"}</h3><p>{event?.venueName}</p>
                   <p className={styles.prose}>{event?.venueAddress}</p>
                   {directions && <a href={directions} target="_blank" rel="noreferrer">{design.directionsLabel || "Open Google Maps"}</a>}
                 </div>}
-                {event?.dressCode && <div><h3>{design.dressCodeTitle || "Dress code"}</h3><p className={styles.prose}>{event.dressCode}</p></div>}
-                {design.gift && <div><h3>{design.giftTitle || "Gift preferences"}</h3><p className={styles.prose}>{design.gift}</p></div>}
-                {design.accommodation && <div><h3>{design.accommodationTitle || "Accommodation"}</h3><p className={styles.prose}>{design.accommodation}</p></div>}
-                {design.travel && <div><h3>{design.travelTitle || "Travel information"}</h3><p className={styles.prose}>{design.travel}</p></div>}
-                {event?.additionalNotes && <div><h3>{design.notesTitle || "Good to know"}</h3><p className={styles.prose}>{event.additionalNotes}</p></div>}
+                {event?.dressCode && <div data-reveal={royalMotion || undefined} data-reveal-style="unveil" className={royalMotion ? palaceStyles.royalCard : undefined} style={royalMotion ? { transitionDelay: "140ms" } : undefined}><h3>{design.dressCodeTitle || "Dress code"}</h3><p className={styles.prose}>{event.dressCode}</p></div>}
+                {design.gift && <div data-reveal={royalMotion || undefined} data-reveal-style="unveil" className={royalMotion ? palaceStyles.royalCard : undefined} style={royalMotion ? { transitionDelay: "280ms" } : undefined}><h3>{design.giftTitle || "Gift preferences"}</h3><p className={styles.prose}>{design.gift}</p></div>}
+                {design.accommodation && <div data-reveal={royalMotion || undefined} data-reveal-style="unveil" className={royalMotion ? palaceStyles.royalCard : undefined} style={royalMotion ? { transitionDelay: "0ms" } : undefined}><h3>{design.accommodationTitle || "Accommodation"}</h3><p className={styles.prose}>{design.accommodation}</p></div>}
+                {design.travel && <div data-reveal={royalMotion || undefined} data-reveal-style="unveil" className={royalMotion ? palaceStyles.royalCard : undefined} style={royalMotion ? { transitionDelay: "140ms" } : undefined}><h3>{design.travelTitle || "Travel information"}</h3><p className={styles.prose}>{design.travel}</p></div>}
+                {event?.additionalNotes && <div data-reveal={royalMotion || undefined} data-reveal-style="unveil" className={royalMotion ? palaceStyles.royalCard : undefined} style={royalMotion ? { transitionDelay: "280ms" } : undefined}><h3>{design.notesTitle || "Good to know"}</h3><p className={styles.prose}>{event.additionalNotes}</p></div>}
               </div>
               {mapEmbed && (
                 <iframe className={styles.venueMap} src={mapEmbed} title={`Google Map for ${event?.venueName || "the wedding venue"}`}
@@ -208,8 +213,16 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
             </section>
           )}
           {extras}
-          {design.closing && <section id="closing" className={styles.closing}><p className={styles.prose}>{design.closing}</p><h2>{title}</h2></section>}
-          </>)}
+          {(design.closing || design.hashtag?.trim()) && <section id="closing" className={styles.closing}>
+            {royalMotion && <SectionPetals />}
+            {design.closing && <p data-reveal={royalMotion || undefined} className={styles.prose}>{design.closing}</p>}
+            <h2 data-reveal={royalMotion || undefined} data-reveal-style="title">{title}</h2>
+            {design.hashtag?.trim() && <div data-reveal={royalMotion || undefined} className={palaceStyles.closingTag}>
+              <p>Tag your photos and be part of our story</p>
+              <CopyHashtag hashtag={design.hashtag.trim()} />
+            </div>}
+          </section>}
+          </PalaceReveal>)}
         </div>
       </SiteShell>
     </TemplateThemeWrapper>

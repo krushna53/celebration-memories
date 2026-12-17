@@ -1,23 +1,29 @@
 import { CalendarDays, MapPin } from "lucide-react";
+import motionStyles from "./palace-v2.module.css";
+import { SectionPetals } from "./palace-v2-motion";
 import { safeWeddingUrl, type PreviewCeremony } from "@/lib/wedding-content";
 import { WeddingImage } from "./wedding-image";
 import styles from "./wedding.module.css";
 import layouts from "./wedding-layouts.module.css";
 
-export function WeddingEventTimeline({ schedule, title, themed }: {
+export function WeddingEventTimeline({ schedule, title, themed, motion }: {
   schedule: PreviewCeremony[]; title: string; themed: boolean;
+  /** Royal Punjabi Palace: petals over the section, ceremonies slide in from alternate sides. */
+  motion?: boolean;
 }) {
   if (!schedule.length) return null;
 
   return (
     <section className={styles.schedule} id="ceremonies">
-      <h2 className={themed ? layouts.sectionTitle : undefined}>{title}</h2>
+      {motion && <SectionPetals />}
+      <h2 data-reveal={motion ? "" : undefined} data-reveal-style={motion ? "title" : undefined} className={themed ? layouts.sectionTitle : undefined}>{title}</h2>
       <ol className={styles.ceremonies}>
-        {schedule.map(({ key, name, time, venue, details, dressCode, imageUrl, mapsUrl }) => {
+        {schedule.map(({ key, name, time, venue, details, dressCode, imageUrl, mapsUrl }, index) => {
           const image = safeWeddingUrl(imageUrl);
           const directions = safeWeddingUrl(mapsUrl, true);
           return (
-            <li key={key} className={themed ? layouts.ceremony : undefined}>
+            <li key={key} className={[themed ? layouts.ceremony : "", motion ? motionStyles.royalCeremony : ""].join(" ").trim() || undefined}
+              {...(motion ? { "data-reveal": "", "data-reveal-style": index % 2 ? "right" : "left" } : {})}>
               {image ? <WeddingImage width={360} height={240} unoptimized src={image} alt="" className={layouts.ceremonyPhoto}
                 fallback={themed ? <span className={layouts.ceremonyArt} aria-hidden="true" /> : null} />
                 : themed ? <span className={layouts.ceremonyArt} aria-hidden="true" /> : null}
