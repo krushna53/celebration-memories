@@ -504,3 +504,475 @@
   .closing { padding-bottom: 4.2rem; }
   .explore { padding-inline: 1.3rem; font-size: .86rem; text-align: center; }
 }
+
+/* ---------- Motion: text fades up on scroll, falling petals, copyable hashtag ---------- */
+
+/* Only hidden once PalaceReveal is running, so content never disappears without JavaScript. */
+.revealReady [data-reveal] {
+  opacity: 0;
+  transform: translateY(1.4rem);
+  transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1);
+}
+.revealReady [data-reveal].revealed {
+  opacity: 1;
+  transform: none;
+}
+.guestCard { transition: transform .35s ease, box-shadow .35s ease; }
+.revealReady .guestCard.revealed:hover {
+  transform: translateY(-.3rem);
+  box-shadow: 0 1rem 2rem -1.3rem #7a512a80;
+}
+.revealReady .guestCard.revealed .guestIcon { animation: v2IconBob 3.2s ease-in-out infinite; }
+@keyframes v2IconBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-.2rem); }
+}
+
+.petals {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.petal, .leaf {
+  position: absolute;
+  top: -2rem;
+  opacity: .85;
+  animation-name: v2Fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.petal {
+  border-radius: 80% 0 80% 0;
+  background: radial-gradient(circle at 30% 30%, #f7b6be, #d9546a 70%, #a8324a);
+}
+.leaf {
+  border-radius: 0 90% 0 90%;
+  background: linear-gradient(135deg, #a9c47f, #5f8a3d);
+  opacity: .7;
+}
+@keyframes v2Fall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--drift, 30px), 50vh, 0) rotate(200deg); }
+  100% { transform: translate3d(calc(var(--drift, 30px) * -.5), 108vh, 0) rotate(420deg); }
+}
+
+.hashtagCard {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: .9rem;
+  margin: clamp(1.4rem, 3vw, 2.2rem) clamp(1rem, 4vw, 3rem) 0;
+  padding: clamp(1.3rem, 3vw, 1.9rem) 1.2rem;
+  border: 1px solid var(--v2-line, #c9a46a73);
+  border-radius: 1.1rem;
+  background: linear-gradient(180deg, #fffaf2e6, #fcf0dde6);
+  text-align: center;
+}
+.hashtagCard h2 { margin: 0; font-size: clamp(1.25rem, 2.2vw, 1.6rem); }
+.hashtagButton {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .7rem 1.3rem;
+  border: 1px dashed var(--v2-maroon, #70252b);
+  border-radius: 999px;
+  background: #fffdf9;
+  color: var(--v2-maroon, #70252b);
+  font-family: var(--v2-serif, var(--font-display, Georgia, serif));
+  font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+  cursor: pointer;
+  transition: transform .2s ease, background .2s ease;
+}
+.hashtagButton:hover { background: #fff4e3; transform: translateY(-1px); }
+.hashtagButton:focus-visible { outline: 2px solid var(--v2-maroon, #70252b); outline-offset: 3px; }
+.hashtagHint {
+  flex-basis: 100%;
+  font-family: inherit;
+  font-size: .72rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  opacity: .7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .petals { display: none; }
+  .revealReady .guestCard.revealed .guestIcon { animation: none; }
+}
+/* Phones: half as many petals so they never crowd the text. */
+@media (max-width: 640px) {
+  .petals > span:nth-child(2n) { display: none; }
+}
+
+/* ---------- Royal Punjabi Palace: richer motion ---------- */
+.revealReady [data-reveal-style="zoom"] { transform: scale(.9); }
+.revealReady [data-reveal-style="left"] { transform: translateX(-2.2rem); }
+.revealReady [data-reveal-style="right"] { transform: translateX(2.2rem); }
+.revealReady [data-reveal-style].revealed { transform: none; filter: none; }
+.revealReady :is([data-reveal-style="zoom"], [data-reveal-style="unveil"]).revealed:hover { transform: translateY(-.3rem); transition-delay: 0s !important; }
+
+/* A few petals drift down over a section, once, when it comes into view. */
+.sectionPetals {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+:where(section, header):where(:has(> .sectionPetals)) { position: relative; isolation: isolate; }
+/* Petals drift behind the words, never over them. */
+:where(section, header):where(:has(> .sectionPetals)) > :where(:not(.sectionPetals)) { position: relative; z-index: 1; }
+.sectionPetals .petal, .sectionPetals .leaf {
+  top: -1.5rem;
+  opacity: 0;
+  animation: v2SectionFall 5.5s ease-in both paused;
+}
+.sectionPetals.revealed .petal, .sectionPetals.revealed .leaf { animation-play-state: running; }
+@keyframes v2SectionFall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  12% { opacity: .9; }
+  70% { opacity: .75; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 30px), 22rem, 0) rotate(300deg); }
+}
+
+/* Hashtag under the names: tap to copy, with a slow gold shimmer. */
+.hashtagInline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  margin: .3rem auto;
+  padding: .2rem .6rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.hashtagInline .hashtagHint { font-size: .62rem; }
+.hashtagInline > span:first-child, .closingTag .hashtagButton > span:first-child {
+  background: linear-gradient(90deg, #8a5a1c, #d8a64a, #8a5a1c);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: v2Shimmer 4s ease-in-out infinite;
+}
+@keyframes v2Shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+
+.closingTag {
+  display: grid;
+  justify-items: center;
+  gap: .6rem;
+  margin-top: 1.2rem;
+}
+.closingTag > p { margin: 0; font-size: .95rem; letter-spacing: .04em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sectionPetals { display: none; }
+  .hashtagInline > span:first-child, .closingTag .hashtagButton > span:first-child { animation: none; }
+}
+
+/* ---------- Royal Punjabi Palace: invitation-card frames, unveil, glint ---------- */
+.revealReady [data-reveal-style="title"] {
+  transform: translateY(.7rem);
+  filter: blur(6px);
+  transition: opacity 1.1s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), filter 1.1s ease;
+}
+.revealReady [data-reveal-style="unveil"] {
+  transform: scale(1.05);
+  filter: blur(6px);
+  transition: opacity 1.2s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1), filter 1.2s ease;
+}
+
+/* Guest details as small framed invitation cards: arched top, double gold rule, flowers in the corners. */
+.royalCard {
+  position: relative;
+  overflow: hidden;
+  padding: 2.6rem 1.4rem 2.2rem !important;
+  border: 1px solid #c9a46a;
+  border-radius: 10rem 10rem 1.1rem 1.1rem / 4rem 4rem 1.1rem 1.1rem;
+  background:
+    url("/punjabi-wedding/fresh-flowers.webp") left -1.2rem bottom -1.4rem / 5.5rem auto no-repeat,
+    linear-gradient(180deg, #fffaf2, #fbead0);
+  box-shadow: inset 0 0 0 .32rem #fffaf2, inset 0 0 0 .4rem #c9a46a73, 0 1.1rem 2.2rem -1.6rem #7a512a99;
+  text-align: center;
+}
+.royalCard h3 { position: relative; margin-top: .4rem; }
+.royalCard h3::before {
+  content: "❦";
+  display: block;
+  margin-bottom: .25rem;
+  color: #b8893a;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.royalCard h3::after {
+  content: "";
+  display: block;
+  width: 3.2rem;
+  height: 1px;
+  margin: .55rem auto .2rem;
+  background: linear-gradient(90deg, transparent, #b8893a, transparent);
+}
+/* the card's words follow it in, one line at a time */
+.revealReady .royalCard > * { opacity: 0; transform: translateY(.5rem); transition: opacity .7s ease, transform .7s ease; }
+.revealReady .royalCard.revealed > * { opacity: 1; transform: none; }
+.revealReady .royalCard.revealed > :nth-child(1) { transition-delay: .45s; }
+.revealReady .royalCard.revealed > :nth-child(2) { transition-delay: .65s; }
+.revealReady .royalCard.revealed > :nth-child(3) { transition-delay: .85s; }
+.revealReady .royalCard.revealed > :nth-child(n+4) { transition-delay: 1.05s; }
+
+/* a soft line of light sweeps across a card once it has appeared */
+.royalCard::after, .royalCeremony::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, #fff6dfcc 50%, transparent 62%);
+  transform: translateX(-130%);
+}
+.revealReady .royalCard.revealed::after, .revealReady .royalCeremony.revealed::after { animation: v2Glint 1.6s .9s ease-out both; }
+@keyframes v2Glint { to { transform: translateX(130%); } }
+
+/* Ceremonies as framed cards too (they slide in from alternate sides). */
+li.royalCeremony {
+  position: relative;
+  padding: .7rem !important;
+  border: 1px solid #c9a46a !important;
+  border-radius: 1.1rem !important;
+  background: linear-gradient(180deg, #fffaf2, #fbead0) !important;
+  box-shadow: inset 0 0 0 .28rem #fffaf2, inset 0 0 0 .34rem #c9a46a66, 0 1rem 2rem -1.6rem #7a512a99;
+}
+li.royalCeremony + li.royalCeremony { margin-top: .4rem; }
+
+/* The couple's picture breathes: a very slow zoom, like a film. */
+.kenBurns { overflow: hidden; }
+.kenBurns img { animation: v2KenBurns 22s ease-in-out infinite alternate; transform-origin: 50% 40%; }
+@keyframes v2KenBurns { from { transform: scale(1); } to { transform: scale(1.07); } }
+
+/* Hero petals keep drifting down, gently. */
+.sectionPetalsLoop .petal, .sectionPetalsLoop .leaf {
+  animation: v2Fall 14s linear infinite !important;
+  animation-play-state: running !important;
+  opacity: .8;
+}
+.sectionPetalsLoop > span:nth-child(odd) { animation-duration: 18s !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kenBurns img, .royalCard::after, .royalCeremony::after { animation: none !important; }
+}
+
+/* ---------- Final pass: Aanchal-style timing (fade + 40px rise, 2s, soft ease), real tumbling rose petals ---------- */
+.revealReady [data-reveal] {
+  transform: translateY(40px);
+  transition: opacity 2s cubic-bezier(.19, 1, .22, 1), transform 2s cubic-bezier(.19, 1, .22, 1);
+}
+.revealReady [data-reveal-style="title"] { transform: translateY(40px); filter: none; transition: opacity 2s cubic-bezier(.19, 1, .22, 1), transform 2s cubic-bezier(.19, 1, .22, 1); }
+.revealReady :is([data-reveal-style="unveil"], [data-reveal-style="zoom"]) { transform: scale(.9); filter: none; transition: opacity 2s cubic-bezier(.19, 1, .22, 1), transform 2s cubic-bezier(.19, 1, .22, 1); }
+.revealReady [data-reveal-style="left"] { transform: translateX(-60px); transition: opacity 2s cubic-bezier(.19, 1, .22, 1), transform 2s cubic-bezier(.19, 1, .22, 1); }
+.revealReady [data-reveal-style="right"] { transform: translateX(60px); transition: opacity 2s cubic-bezier(.19, 1, .22, 1), transform 2s cubic-bezier(.19, 1, .22, 1); }
+.revealReady .royalCard > * { transform: translateY(24px); transition: opacity 1.6s cubic-bezier(.19, 1, .22, 1), transform 1.6s cubic-bezier(.19, 1, .22, 1); }
+.revealReady .royalCard.revealed > :nth-child(1) { transition-delay: .35s; }
+.revealReady .royalCard.revealed > :nth-child(2) { transition-delay: .6s; }
+.revealReady .royalCard.revealed > :nth-child(3) { transition-delay: .85s; }
+.revealReady .royalCard.revealed > :nth-child(n+4) { transition-delay: 1.1s; }
+.revealReady .royalCard.revealed::after, .revealReady .royalCeremony.revealed::after { animation: v2Glint 1.8s 1.2s ease-out both; }
+
+/*
+ * Falling rose petals (PetalShower), three motions layered like a real petal in the air:
+ * it falls the height of the screen, sways side to side on the breeze, and flutters over in 3D.
+ */
+.petalMarker { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+:where(section, header):where(:has(> .petalMarker)) { position: relative; }
+.petalShower { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.petalFall {
+  position: absolute;
+  top: 0;
+  animation: v2PetalFall linear both;
+  will-change: transform, opacity;
+}
+.petalSway { display: block; perspective: 300px; animation: v2PetalSway ease-in-out infinite alternate; }
+.petalFlip {
+  display: block;
+  height: auto;
+  filter: drop-shadow(0 4px 3px #5a101a38);
+  animation: v2PetalFlip linear infinite;
+}
+/* petals further back: smaller, softer, slower */
+.petalFar .petalFlip { opacity: .75; filter: blur(.4px) drop-shadow(0 2px 2px #5a101a26); }
+@keyframes v2PetalFall {
+  0% { transform: translateY(-3rem); opacity: 0; }
+  6% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(105vh); opacity: 0; }
+}
+@keyframes v2PetalSway {
+  from { transform: translateX(calc(var(--sway) * -1)) rotate(-16deg); }
+  to { transform: translateX(var(--sway)) rotate(16deg); }
+}
+@keyframes v2PetalFlip {
+  from { transform: rotate3d(var(--axis), 0deg); }
+  to { transform: rotate3d(var(--axis), 360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .petalShower { display: none !important; }
+}
+
+/* ---------- Royal Punjabi Palace hero: picture melts into the paper, one centred invitation column ---------- */
+.royalHero {
+  --rh-ink: var(--ink, #70252b);
+  --rh-gold: var(--trim, #b38a49);
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 62%, #fff6e6 0%, transparent 70%),
+    var(--paper, #fff8ea) !important;
+  padding-bottom: 1rem;
+  overflow: visible;
+}
+/* leafy sprigs in the bottom corners, beside the countdown */
+.royalHero::before, .royalHero::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  bottom: -11rem;
+  width: clamp(5.5rem, 13vw, 11rem);
+  aspect-ratio: 210 / 330;
+  background: url("/punjabi-wedding/royal-sprig.svg") no-repeat bottom left / contain;
+  pointer-events: none;
+}
+.royalHero::before { left: 0; }
+.royalHero::after { right: 0; transform: scaleX(-1); }
+.royalArt {
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 98%), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(#000 55%, transparent 98%), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-composite: intersect;
+}
+.royalArt img { display: block; width: 100%; height: auto; }
+.royalInvite {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: .55rem;
+  width: min(calc(100% - 2rem), 52rem);
+  margin: clamp(-4rem, -5vw, -1.5rem) auto 0;
+  padding: 0 0 1.5rem;
+  color: var(--body, #42352c);
+  text-align: center;
+}
+.royalInvite h1 {
+  margin: .15rem 0 0;
+  max-width: 16ch;
+  color: var(--rh-ink);
+  font-size: clamp(2.5rem, 7vw, 5.4rem);
+  line-height: 1.08;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+.royalIntro { margin: 0; max-width: 34ch; font: clamp(1.02rem, 2vw, 1.3rem)/1.45 Georgia, serif; color: #4b2f2a; text-wrap: balance; }
+/* gold rule with the rings, or a diamond, in the middle */
+.royalRule { display: flex; align-items: center; justify-content: center; gap: .9rem; color: var(--rh-gold); }
+.royalRule::before, .royalRule::after { content: ""; width: clamp(3.5rem, 12vw, 8.5rem); height: 1px; background: linear-gradient(90deg, transparent, var(--rh-gold)); }
+.royalRule::after { background: linear-gradient(90deg, var(--rh-gold), transparent); }
+.royalRings { color: #c49a52; filter: drop-shadow(0 1px 1px #8a5a2a33); }
+.royalDiamond { margin: .25rem 0 .35rem; }
+.royalDiamond i { width: .55rem; height: .55rem; background: var(--rh-ink); transform: rotate(45deg); }
+.royalDiamond::before, .royalDiamond::after { width: clamp(5rem, 16vw, 12rem); background: var(--rh-ink); opacity: .55; }
+.royalMeta { display: flex; align-items: flex-start; justify-content: center; gap: .6rem; margin: 0; font: clamp(1.05rem, 2.1vw, 1.35rem)/1.4 Georgia, serif; color: #3d2a25; }
+.royalMeta svg { flex: none; margin-top: .15em; color: var(--rh-ink); }
+.royalMeta span { display: grid; text-align: center; }
+.royalMeta small { font-size: .82em; color: #5a463c; }
+.royalLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: .9rem; }
+.royalLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .85rem clamp(1.3rem, 4vw, 2.3rem);
+  border: 1.5px solid #d4ae6a;
+  border-radius: 99rem;
+  color: #fff8e7;
+  background: linear-gradient(180deg, #9a2232, #6e1220);
+  box-shadow: 0 8px 22px #6e122033, inset 0 1px 0 #ffffff33;
+  font: clamp(.98rem, 1.8vw, 1.15rem)/1.3 Georgia, serif;
+  text-decoration: none;
+  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+}
+.royalLinks a + a { color: var(--rh-ink); background: #fff8ea; box-shadow: none; }
+.royalLinks a:hover { transform: translateY(-2px); box-shadow: 0 12px 26px #6e122040; filter: brightness(1.06); }
+.royalLinks a:focus-visible { outline: 2px solid var(--rh-ink); outline-offset: 3px; }
+/* the countdown right under it: a soft paper card */
+.royalHero + section[id="countdown"] {
+  position: relative;
+  z-index: 2;
+  width: min(calc(100% - 2rem), 46rem);
+  margin: .25rem auto 2.5rem;
+  padding: 1.1rem clamp(.75rem, 3vw, 2rem) 1.3rem;
+  border: 1px solid #e2c79c;
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, #faeedb, #f6e6cb);
+  box-shadow: 0 12px 32px #8a5a2a14, inset 0 0 0 5px #fff8ea8c;
+}
+.royalHero + section[id="countdown"] h2 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  color: var(--ink, #70252b);
+  font: italic 400 clamp(1.1rem, 2.6vw, 1.55rem)/1.3 Georgia, serif;
+  letter-spacing: 0;
+}
+.royalHero + section[id="countdown"] h2::before, .royalHero + section[id="countdown"] h2::after { content: ""; flex: 1; height: 1px; background: #c9a46a99; }
+.royalHero + section[id="countdown"] dl { max-width: 36rem; margin-top: .7rem; }
+.royalHero + section[id="countdown"] dl > div { display: flex; flex-direction: column-reverse; align-items: center; border-color: #c9a46a99 !important; }
+.royalHero + section[id="countdown"] dd { margin: 0; color: var(--ink, #70252b); font: clamp(1.8rem, 5.2vw, 2.8rem)/1.1 Georgia, serif; font-variant-numeric: tabular-nums; }
+.royalHero + section[id="countdown"] dt { font: clamp(.85rem, 1.8vw, 1.05rem)/1.3 Georgia, serif; text-transform: capitalize; letter-spacing: 0; color: #4b2f2a; }
+@media (max-width: 40rem) {
+  .royalHero::before, .royalHero::after { bottom: -9.5rem; width: 4.6rem; opacity: .9; }
+  .royalInvite { margin-top: -1.5rem; }
+  .royalMeta { gap: .45rem; }
+}
+/* no picture: the theme's own top padding is for its painted scene, which this hero does not use */
+.royalHero { padding-top: 0 !important; }
+.royalHero:not(:has(.royalArt)) .royalInvite { margin-top: clamp(3rem, 8vw, 6rem); }
+.royalArt { width: min(100%, 64rem); }
+
+/* Royal hero type: Playfair Display names, EB Garamond lines, like a printed card. The title only takes
+   focus so screen readers land on it after the curtain; it is not a control, so no focus box. */
+.royalInvite h1 {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-weight: 500;
+  color: #7a1626;
+  letter-spacing: -.01em;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 #fff8ea, 0 2px 14px #c49a5226;
+}
+.royalInvite h1:focus { outline: none; }
+.royalIntro, .royalMeta, .royalLinks a { font-family: var(--font-eb-garamond), Georgia, serif; }
+.royalIntro { font-size: clamp(1.12rem, 2.1vw, 1.4rem); font-weight: 500; color: #3f2622; }
+.royalMeta { font-size: clamp(1.15rem, 2.2vw, 1.45rem); font-weight: 500; }
+.royalLinks a { font-size: clamp(1.05rem, 1.9vw, 1.2rem); font-weight: 500; letter-spacing: .01em; }
+.royalHero + section[id="countdown"] h2 { font-family: var(--font-eb-garamond), Georgia, serif; font-weight: 500; }
+.royalHero + section[id="countdown"] dd { font-family: var(--font-playfair), Georgia, serif; font-weight: 500; color: #7a1626; }
+.royalHero + section[id="countdown"] dt { font-family: var(--font-eb-garamond), Georgia, serif; font-weight: 500; }
+/* names as on the printed card: classic Garamond, deep crimson, one long line before wrapping */
+.royalInvite h1 {
+  max-width: 20ch;
+  font-family: var(--font-eb-garamond), Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(2.4rem, 6.6vw, 5.2rem);
+  line-height: 1.12;
+  letter-spacing: 0;
+  color: #8a1426;
+  text-wrap: wrap;
+  text-shadow: 0 1px 0 #fff8ea;
+}
+.royalHero + section[id="countdown"] dd { font-variant-numeric: lining-nums tabular-nums; }

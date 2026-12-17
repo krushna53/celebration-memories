@@ -32,13 +32,20 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
   const [autoScroll, setAutoScroll] = useState(false);
   useAutoScroll(autoScroll, scrollRoot, () => setAutoScroll(false));
 
+  // The invitation always opens on the hero: a reload would otherwise put the guest back where they had scrolled to.
+  const scrollToHero = useCallback(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    scrollRoot.current?.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, []);
+
   const dismiss = useCallback(() => {
     if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
     videoRef.current?.pause();
     dialogRef.current?.close();
     setIntroOpen(false);
+    if (!window.location.hash) scrollToHero();
     document.getElementById("punjabi-wedding-title")?.focus({ preventScroll: true });
-  }, []);
+  }, [scrollToHero]);
 
   const finishOpening = useCallback(() => {
     if (!dialogRef.current?.open || revealingRef.current) return;
@@ -99,7 +106,10 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
     const dialog = dialogRef.current;
     let frame = 0;
     scrollRoot.current = dialog?.closest("main") ?? null;
+    const restoration = window.history.scrollRestoration;
     if (dialog && !window.location.hash) {
+      window.history.scrollRestoration = "manual";
+      scrollToHero();
       dialog.showModal();
       setIntroOpen(true);
       if (autoPreview && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -111,10 +121,11 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
     setBooting(false);
     return () => {
       cancelAnimationFrame(frame);
+      window.history.scrollRestoration = restoration;
       dialog?.close();
       if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
     };
-  }, [autoPreview, openInvitation]);
+  }, [autoPreview, openInvitation, scrollToHero]);
 
   return (
     <>
