@@ -18,6 +18,7 @@ const palettes: Partial<Record<WeddingThemeId, Pick<TemplateTheme["colors"], "na
   royalV2: { navy950: "#42352C", gold500: "#B38A49", gold600: "#8C1B27", ivory50: "#FEF4E3", ivory100: "#F7E6CB" },
   editorial: { navy950: "#392918", gold500: "#a9815d", gold600: "#54351f", ivory50: "#faf5ee", ivory100: "#eee1d4" },
   phulkari: { navy950: "#431d29", gold500: "#d9872c", gold600: "#990447", ivory50: "#fff4d5", ivory100: "#ffe8ba" },
+  phulkariV2: { navy950: "#3d1a22", gold500: "#d9a441", gold600: "#a3123f", ivory50: "#fdf1d8", ivory100: "#fbe8c4" },
   cinematic: { navy950: "#320c12", gold500: "#bd8a46", gold600: "#71372d", ivory50: "#fff0dd", ivory100: "#f7e1ca" },
   rajasthani: { navy950: "#482e24", gold500: "#a9623c", gold600: "#7c3828", ivory50: "#f9eddb", ivory100: "#f1d4bc" },
   christian: { navy950: "#394b3f", gold500: "#807d59", gold600: "#485b4d", ivory50: "#fffbf5", ivory100: "#eef0e5" },

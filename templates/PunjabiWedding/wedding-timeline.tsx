@@ -6,24 +6,26 @@ import { WeddingImage } from "./wedding-image";
 import styles from "./wedding.module.css";
 import layouts from "./wedding-layouts.module.css";
 
-export function WeddingEventTimeline({ schedule, title, themed, motion }: {
+export function WeddingEventTimeline({ schedule, title, themed, motion, animated = motion }: {
   schedule: PreviewCeremony[]; title: string; themed: boolean;
   /** Royal Punjabi Palace: petals over the section, ceremonies slide in from alternate sides. */
   motion?: boolean;
+  /** Petals and slide-in without the royal frame (Phulkari). */
+  animated?: boolean;
 }) {
   if (!schedule.length) return null;
 
   return (
     <section className={styles.schedule} id="ceremonies">
-      {motion && <SectionPetals />}
-      <h2 data-reveal={motion ? "" : undefined} data-reveal-style={motion ? "title" : undefined} className={themed ? layouts.sectionTitle : undefined}>{title}</h2>
+      {animated && <SectionPetals />}
+      <h2 data-reveal={animated ? "" : undefined} data-reveal-style={animated ? "title" : undefined} className={themed ? layouts.sectionTitle : undefined}>{title}</h2>
       <ol className={styles.ceremonies}>
         {schedule.map(({ key, name, time, venue, details, dressCode, imageUrl, mapsUrl }, index) => {
           const image = safeWeddingUrl(imageUrl);
           const directions = safeWeddingUrl(mapsUrl, true);
           return (
             <li key={key} className={[themed ? layouts.ceremony : "", motion ? motionStyles.royalCeremony : ""].join(" ").trim() || undefined}
-              {...(motion ? { "data-reveal": "", "data-reveal-style": index % 2 ? "right" : "left" } : {})}>
+              {...(animated ? { "data-reveal": "", "data-reveal-style": index % 2 ? "right" : "left" } : {})}>
               {image ? <WeddingImage width={360} height={240} unoptimized src={image} alt="" className={layouts.ceremonyPhoto}
                 fallback={themed ? <span className={layouts.ceremonyArt} aria-hidden="true" /> : null} />
                 : themed ? <span className={layouts.ceremonyArt} aria-hidden="true" /> : null}

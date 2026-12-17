@@ -6,7 +6,7 @@ import { WeddingImage } from "./wedding-image";
 import styles from "./wedding.module.css";
 import layouts from "./wedding-layouts.module.css";
 
-export function WeddingHero({ themed, artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, motion, venue, venueAddress }: {
+export function WeddingHero({ themed, artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, motion, animated, petals, venue, venueAddress }: {
   themed: boolean;
   artwork?: string;
   customArtwork?: string;
@@ -20,17 +20,20 @@ export function WeddingHero({ themed, artwork, customArtwork, title, intro, date
   exploreLabel?: string;
   /** Royal Punjabi Palace: the lines rise in one after another (palace-v2-motion.tsx). */
   motion?: boolean;
+  /** Lines rise in and petals fall (Royal Punjabi Palace, Phulkari). */
+  animated?: boolean;
+  petals?: "rose" | "phulkari";
   /** Royal Punjabi Palace shows the venue under the date. */
   venue?: string;
   venueAddress?: string;
 }) {
   if (motion) return <RoyalHero {...{ artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, venue, venueAddress }} />;
-  const rise = (step: number) => motion ? { "data-reveal": "", style: { transitionDelay: `${step * 160}ms` } } : {};
+  const rise = (step: number) => animated ? { "data-reveal": "", style: { transitionDelay: `${step * 160}ms` } } : {};
   const hero = themed ? layouts.hero : artwork ? `${styles.hero} ${styles.portraitHero}` : styles.hero;
   return (
     <header className={hero}>
-      {motion && <SectionPetals loop />}
-      {artwork && <div className={[themed ? layouts.artwork : "", motion ? motionStyles.kenBurns : ""].join(" ").trim() || undefined}>
+      {animated && <SectionPetals loop art={petals} />}
+      {artwork && <div className={[themed ? layouts.artwork : ""].join(" ").trim() || undefined}>
         {customArtwork ? (
           <WeddingImage src={customArtwork} width={1440} height={960} unoptimized sizes="100vw" alt="Couple wedding artwork"
             className={styles.portrait} fallback={<span className={layouts.artworkFallback} aria-hidden="true" />} />
@@ -41,7 +44,7 @@ export function WeddingHero({ themed, artwork, customArtwork, title, intro, date
       </div>}
       <div className={themed ? layouts.invitation : styles.invite}>
         {intro && <p {...rise(0)} className={styles.hosts}>{intro}</p>}
-        <h1 {...rise(1)} data-reveal-style={motion ? "title" : undefined} id="punjabi-wedding-title" tabIndex={-1}>{title}</h1>
+        <h1 {...rise(1)} data-reveal-style={animated ? "title" : undefined} id="punjabi-wedding-title" tabIndex={-1} className={styles.title}>{title}</h1>
         {themed && <span className={layouts.flourish} aria-hidden="true">❧</span>}
         {date && <time {...rise(2)} dateTime={startAt}>{date}</time>}
         {hashtag && <span {...rise(3)}><CopyHashtag hashtag={hashtag} className={`${styles.hashtag} ${motionStyles.hashtagInline}`} /></span>}
