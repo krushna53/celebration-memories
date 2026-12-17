@@ -4,6 +4,7 @@ export const weddingThemeRegistry = {
   royalV2: { label: "Royal Punjabi Palace v2", composition: "palace-card" },
   editorial: { label: "Modern Luxury", composition: "editorial" },
   phulkari: { label: "Punjabi Phulkari", composition: "illustrated-arch" },
+  phulkariV2: { label: "Punjabi Phulkari v2", composition: "phulkari-card" },
   cinematic: { label: "Cinematic Wedding", composition: "cinematic" },
   rajasthani: { label: "Royal Rajasthani", composition: "jharokha" },
   christian: { label: "Christian Elegance", composition: "botanical" },

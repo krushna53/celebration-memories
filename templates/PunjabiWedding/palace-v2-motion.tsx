@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy } from "lucide-react";
 import styles from "./palace-v2.module.css";
 
@@ -20,8 +21,10 @@ export function PalaceReveal({ children, contents }: { children: ReactNode; /** 
     const check = () => {
       frame = 0;
       const line = window.innerHeight * 0.92;
+      // At the very bottom of the page nothing can scroll any higher, so whatever is left shows.
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
       pending = pending.filter((item) => {
-        if (item.getBoundingClientRect().top >= line) return true;
+        if (!atEnd && item.getBoundingClientRect().top >= line) return true;
         item.classList.add(styles.revealed!);
         return false;
       });
@@ -92,6 +95,10 @@ export function CopyHashtag({ hashtag, className }: { hashtag: string; className
 }
 
 /** Rose (pink, red, deep maroon) and marigold petals: public/punjabi-wedding/petals. Roses come up most often. */
+const PHULKARI_ART = ["phulkari-star-yellow", "phulkari-flower-magenta", "phulkari-diamond-magenta", "phulkari-petal-magenta",
+  "phulkari-star-orange", "phulkari-flower-orange", "phulkari-petal-yellow", "phulkari-diamond-green", "phulkari-petal-green", "phulkari-flower-magenta"];
+/** The Sacred Garden (Aanchal) petals: soft cream petals that drift down gently (Phulkari v2). */
+const GARDEN_PETALS = [1, 2, 3, 4, 5, 6].map((n) => `/invite-art/sacred/petal-${n}.webp`);
 const PETAL_ART = ["rose-pink-1", "rose-pink-2", "rose-red-1", "rose-pink-1", "rose-deep-1", "rose-red-2",
   "rose-pink-2", "rose-deep-2", "marigold-1", "rose-red-1", "marigold-2", "rose-pink-1"];
 
@@ -106,17 +113,19 @@ const between = (min: number, max: number) => min + Math.random() * (max - min);
  * to it later). `loop` (the hero) also starts the shower itself and keeps a light drift going while
  * the hero is on screen. Nothing for reduced motion.
  */
-export function SectionPetals({ loop }: { loop?: boolean }) {
+export function SectionPetals({ loop, art = "rose" }: { loop?: boolean; /** Phulkari: embroidered motifs; garden: the Aanchal petals, drifting gently. */ art?: "rose" | "phulkari" | "garden" }) {
   return (
     <>
       <span data-petal-burst={loop ? "loop" : "once"} className={styles.petalMarker} aria-hidden="true" />
-      {loop && <PetalShower />}
+      {loop && <PetalShower art={art === "phulkari" ? PHULKARI_ART : art === "garden" ? GARDEN_PETALS : PETAL_ART} spin={art === "phulkari"} gentle={art === "garden"} />}
     </>
   );
 }
 
-function PetalShower() {
+function PetalShower({ art, spin, gentle }: { art: string[]; /** Embroidered motifs turn flat, like cloth, instead of flipping over. */ spin?: boolean; /** Aanchal-style: slow, a slight tilt, never flipping. */ gentle?: boolean }) {
   const [petals, setPetals] = useState<Petal[]>([]);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -126,10 +135,11 @@ function PetalShower() {
       const far = Math.random() < .35;
       return {
         id: nextId++, left: between(2, 96), delay, far,
-        size: far ? between(phone ? 12 : 14, phone ? 16 : 20) : between(phone ? 18 : 22, phone ? 24 : 32),
-        art: PETAL_ART[Math.floor(Math.random() * PETAL_ART.length)]!,
-        fall: far ? between(10, 13) : between(7, 9.5),
-        sway: between(18, phone ? 32 : 46), swayT: between(2.4, 4), flip: between(3, 6),
+        size: gentle ? (far ? between(phone ? 18 : 22, phone ? 24 : 28) : between(phone ? 26 : 32, phone ? 34 : 42))
+          : far ? between(phone ? 12 : 14, phone ? 16 : 20) : between(phone ? 18 : 22, phone ? 24 : 32),
+        art: art[Math.floor(Math.random() * art.length)]!,
+        fall: gentle ? (far ? between(13, 16) : between(10, 13)) : far ? between(10, 13) : between(7, 9.5),
+        sway: gentle ? between(14, phone ? 26 : 34) : between(18, phone ? 32 : 46), swayT: gentle ? between(3.2, 5) : between(2.4, 4), flip: between(3, 6),
         axis: `${between(.2, .9).toFixed(2)}, ${between(.2, .9).toFixed(2)}, 1`,
       };
     };
@@ -155,12 +165,14 @@ function PetalShower() {
       if (heroOnScreen && !document.hidden) add([make(0)]);
     }, phone ? 1600 : 1000);
     return () => { observer.disconnect(); window.clearInterval(drift); };
-  }, []);
+  }, [art, gentle]);
 
   const remove = (id: number) => setPetals((current) => current.filter((petal) => petal.id !== id));
 
-  return (
-    <div className={styles.petalShower} aria-hidden="true">
+  if (!mounted) return null;
+  // Rendered into <body>: no section's own layer (isolation, z-index) can put the petals behind it.
+  return createPortal(
+    <div className={`${styles.petalShower} ${spin ? styles.petalShowerSpin : ""} ${gentle ? styles.petalShowerGentle : ""}`} aria-hidden="true">
       {petals.map((petal) => (
         <span key={petal.id} className={`${styles.petalFall} ${petal.far ? styles.petalFar : ""}`}
           style={{ left: `${petal.left}%`, animationDuration: `${petal.fall}s`, animationDelay: `${petal.delay}s` }}
@@ -168,12 +180,13 @@ function PetalShower() {
           <span className={styles.petalSway}
             style={{ ["--sway" as string]: `${petal.sway}px`, animationDuration: `${petal.swayT}s` }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/punjabi-wedding/petals/${petal.art}.svg`} alt="" width={Math.round(petal.size)} height={Math.round(petal.size)}
+            <img src={petal.art.startsWith("/") ? petal.art : `/punjabi-wedding/petals/${petal.art}.svg`} alt="" width={Math.round(petal.size)} height={Math.round(petal.size)}
               className={styles.petalFlip}
               style={{ ["--axis" as string]: petal.axis, animationDuration: `${petal.flip}s` }} />
           </span>
         </span>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }

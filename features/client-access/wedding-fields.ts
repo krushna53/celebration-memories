@@ -69,6 +69,7 @@ export const weddingCurtainFilms = [
   ["curtain-gold", "Palace gold curtains"],
   ["curtain-ivory", "Ivory floral curtains"],
   ["curtain-phulkari", "Phulkari & marigold curtains"],
+  ["curtain-phulkari-v2", "Phulkari v2 curtains"],
   ["curtain-velvet", "Burgundy velvet curtains"],
 ] as const;
 
