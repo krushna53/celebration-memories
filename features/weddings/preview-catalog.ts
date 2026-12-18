@@ -1,4 +1,5 @@
 import type { WeddingThemeId } from "@/lib/wedding-themes";
+import { regionalInviteCatalog } from "@/lib/wedding-regional-themes";
 
 /** Generic "Designs" gallery URLs: wedding designs and every other occasion (birthdays, reunions…). */
 export const weddingDesignsHref = "/designs/wedding";
@@ -12,6 +13,8 @@ interface WeddingPreviewDesign {
   theme: WeddingThemeId;
   opening: string;
   image: string;
+  /** One line under the name in the gallery (the regional designs). */
+  description?: string;
 }
 
 export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
@@ -27,6 +30,10 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "south-indian-heritage", label: "South Indian Heritage", theme: "southIndian", opening: "ivory-wax", image: "south-indian-decor.webp" },
   { slug: "royal-wax-seal", label: "Royal Wax Seal", theme: "royal", opening: "envelope", image: "royal-decor.webp" },
   { slug: "candlelit-envelope", label: "Candlelit Envelope", theme: "cinematic", opening: "burgundy", image: "cinematic-detail.webp" },
+  // Regional designs (lib/wedding-regional-themes.ts): the invite has its own seal-and-ribbon opening
+  ...regionalInviteCatalog.map(({ theme, id, slug, label, description }) => ({
+    slug, label, theme: theme as WeddingThemeId, opening: "none", image: `regional/${id}/card.webp`, description,
+  })),
 ];
 
 export function weddingDesignEditHref(design: WeddingPreviewDesign): string {

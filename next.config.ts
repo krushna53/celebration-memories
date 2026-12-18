@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS },
+      // Regional wedding invite art: cached a week in the browser (file names carry no hash, so not immutable)
+      { source: "/punjabi-wedding/regional/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
       ...["events", "designs", "invite", "event-day", "session", "share", "games", "plan", "reels", "p", "media", "event-access", "client-access", "client-dashboard", "admin", "api/mobile", "api/support-access"].map(route => ({ source: `/${route}/:path*`, headers: [
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Netlify-CDN-Cache-Control", value: "no-store" },

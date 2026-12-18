@@ -27,8 +27,14 @@ import { WeddingEventTimeline } from "./wedding-timeline";
 import { WeddingCountdown } from "./countdown";
 import { PalaceV2, type PalaceGuestCard } from "./palace-v2";
 import { PhulkariV2 } from "./phulkari-v2";
+import { RajasthaniV6 } from "./rajasthani-v6";
+import { ChristianV4 } from "./christian-v4";
+import { MaharashtrianV6 } from "./maharashtrian-v6";
 import { CopyHashtag, PalaceReveal, SectionPetals } from "./palace-v2-motion";
 import { weddingPlatformTheme } from "./theme";
+import { RegionalInviteFrame } from "./regional-invite-frame";
+import { regionalInviteTheme } from "@/lib/wedding-regional-themes";
+import { getEventWhatsAppContact } from "@/services/event-extras";
 import styles from "./wedding.module.css";
 import layouts from "./wedding-layouts.module.css";
 import palaceStyles from "./palace-v2.module.css";
@@ -61,6 +67,14 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const palace = composition === "palace-card";
   // Punjabi Phulkari v2: its own layout too (phulkari-v2.tsx)
   const phulkariV2 = composition === "phulkari-card";
+  // Royal Rajasthani: its own layout too (rajasthani-v6.tsx), with its own palace-gate intro
+  const rajasthaniV6 = composition === "rajasthani-card";
+  // Christian Elegance: its own layout too (christian-v4.tsx), with its own ribbon-tied card intro
+  const christianV4 = composition === "christian-card";
+  // Maharashtrian Tradition: its own layout too (maharashtrian-v6.tsx), with its own antarpat intro
+  const maharashtrianV6 = composition === "maharashtrian-card";
+  // Designs that bring their own intro, layout and type (the shared layout classes and palette settings stay off)
+  const ownDesign = rajasthaniV6 || christianV4 || maharashtrianV6;
   // Royal Punjabi Palace: text fades up on scroll and petals fall (palace-v2-motion.tsx).
   const royalMotion = selectedTheme === "royal" && !palace;
   // Phulkari gets the same reveal and petals, in its own colours (magenta, marigold, yellow).
@@ -142,7 +156,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
     </>
   );
   const venueAddress = event?.venueAddress?.trim();
-  const guestCards: PalaceGuestCard[] = !(palace || phulkariV2) || !showGuestDetails ? [] : [
+  const guestCards: PalaceGuestCard[] = !(palace || phulkariV2 || ownDesign) || !showGuestDetails ? [] : [
     ...(showVenue ? [{
       key: "venue" as const, title: design.venueTitle || "Venue & directions",
       lines: [event?.venueName, venueAddress && !venueAddress.startsWith(event?.venueName?.trim() || "\0") ? venueAddress : null],
@@ -155,14 +169,91 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
     ...(event?.additionalNotes ? [{ key: "notes" as const, title: design.notesTitle || "Good to know", lines: [event.additionalNotes] }] : []),
   ];
 
+  // Regional designs (Gujarati Bandhani, …): their own standalone invite, full screen, instead of the sections below
+  const regional = regionalInviteTheme(selectedTheme);
+  if (regional && event) {
+    const whatsapp = preview ? null : (await getEventWhatsAppContact(event.id))?.number;
+    const storyPhotos = preview || !showGallery ? [] : galleryPhotos.slice(0, 6).map((photo) => ({ src: photo.url, caption: photo.caption ?? "" }));
+    return (
+      <>
+        {!preview && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
+        <RegionalInviteFrame title={`Wedding invitation: ${title}`} hide={[
+          // Event Settings → sections, same switches as the other designs
+          ...(!showCountdown ? ["date" as const] : []),
+          ...(hidden.has("timeline") ? ["fest" as const, "reception" as const] : []),
+          // A couple's own invite shows Our Story only with their photos (never the demo couple)
+          ...(hidden.has("gallery") || design.gallery === "false" || (!demo && !storyPhotos.length) ? ["story" as const] : []),
+          ...(hidden.has("eventDetails") ? ["reach" as const] : []),
+          // RSVP stays hidden: the project's RSVP isn't wired to this invite's form
+          "rsvp" as const,
+        ]} hashtag={design.hashtag?.trim() || undefined} demoPhotos={demo} data={{
+          theme: regional, startAt: event.startAt, timezone: event.timezone,
+          bride: design.bride, groom: design.groom, honoreeName: event.honoreeName,
+          brideParents: design.brideParents, groomParents: design.groomParents, families: event.hostedBy,
+          venueName: event.venueName, venueAddress: event.venueAddress, mapsUrl: directions,
+          schedule, whatsapp, couplePhoto: customArtwork, music: design.invitationAudio !== "off",
+          story: storyPhotos,
+        }} />
+      </>
+    );
+  }
+
   return (
     <TemplateThemeWrapper theme={weddingPlatformTheme(selectedTheme)} overrides={event?.themeOverrides}>
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
-        <div className={`${styles.site} ${layout} ${layouts.custom} ${palace ? palaceStyles.page : ""}`}
-          data-composition={composition ?? undefined} data-palette={design.weddingPalette} data-typography={design.weddingTypography} data-decoration={design.weddingDecoration}>
-          {opening !== "none" && <OpeningIntro mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
+        <div className={`${styles.site} ${ownDesign ? "" : layout} ${layouts.custom} ${palace ? palaceStyles.page : ""}`}
+          data-composition={composition ?? undefined} data-palette={ownDesign ? undefined : design.weddingPalette} data-typography={ownDesign ? undefined : design.weddingTypography} data-decoration={ownDesign ? undefined : design.weddingDecoration}>
+          {opening !== "none" && !ownDesign && <OpeningIntro mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
-          {phulkariV2 ? (
+          {maharashtrianV6 ? (
+            <MaharashtrianV6 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
+              venueName={event?.venueName} hashtag={design.hashtag?.trim() || undefined} showIntro={opening !== "none"}
+              countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
+              welcome={showWelcome ? {
+                kicker: design.welcomeKicker || "With the blessings of our families",
+                title: design.welcomeTitle || "Welcome to our wedding", message: event?.wishMessage,
+                brideParents: design.brideParents, groomParents: design.groomParents,
+              } : null}
+              schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
+              explore={schedule.length || guestCards.length ? {
+                href: schedule.length ? "#ceremonies" : "#guest-details", label: design.exploreLabel || "Explore our wedding celebrations",
+              } : null}
+              guestTitle={design.guestDetailsTitle || "Good to know"} guestCards={guestCards} closing={design.closing}>
+              {extras}
+            </MaharashtrianV6>
+          ) : christianV4 ? (
+            <ChristianV4 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
+              venueName={event?.venueName} hashtag={design.hashtag?.trim() || undefined} showIntro={opening !== "none"}
+              countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
+              welcome={showWelcome ? {
+                kicker: design.welcomeKicker || "With the blessings of our families",
+                title: design.welcomeTitle || "Welcome to our wedding", message: event?.wishMessage,
+                brideParents: design.brideParents, groomParents: design.groomParents,
+              } : null}
+              schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
+              explore={schedule.length || guestCards.length ? {
+                href: schedule.length ? "#ceremonies" : "#guest-details", label: design.exploreLabel || "Explore our wedding celebrations",
+              } : null}
+              guestTitle={design.guestDetailsTitle || "Good to know"} guestCards={guestCards} closing={design.closing}>
+              {extras}
+            </ChristianV4>
+          ) : rajasthaniV6 ? (
+            <RajasthaniV6 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
+              venueName={event?.venueName} hashtag={design.hashtag?.trim() || undefined} showIntro={opening !== "none"}
+              countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
+              welcome={showWelcome ? {
+                kicker: design.welcomeKicker || "With the blessings of our families",
+                title: design.welcomeTitle || "Welcome to our wedding", message: event?.wishMessage,
+                brideParents: design.brideParents, groomParents: design.groomParents,
+              } : null}
+              schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
+              explore={schedule.length || guestCards.length ? {
+                href: schedule.length ? "#ceremonies" : "#guest-details", label: design.exploreLabel || "Explore Our Wedding Celebrations",
+              } : null}
+              guestTitle={design.guestDetailsTitle || "Good to know"} guestCards={guestCards} closing={design.closing}>
+              {extras}
+            </RajasthaniV6>
+          ) : phulkariV2 ? (
             <PhulkariV2 hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
               artwork={showCaricature ? caricature : "/punjabi-wedding/phulkari-couple.webp"} customArtwork={customArtwork}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}

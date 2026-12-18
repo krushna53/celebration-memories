@@ -495,3 +495,13 @@
   .phulkari li.ceremony { grid-template-columns: clamp(7rem, 12vw, 10rem) minmax(0, 1fr); }
   .phulkari li.ceremony:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - .7rem); }
 }
+
+/* Wide screens: slimmer photo column so names like "Nichayathartham" don't break, and a lone last card sits centred. */
+@media (min-width: 55rem) {
+  :is(.editorial,.cinematic,.rajasthani,.maharashtrian,.southIndian) ol:has(> li.ceremony) { display: flex; flex-wrap: wrap; justify-content: center; }
+  :is(.editorial,.cinematic,.rajasthani,.maharashtrian,.southIndian) li.ceremony {
+    flex: 0 1 calc((100% - 2rem) / 3);
+    grid-template-columns: clamp(4.5rem, 8vw, 6.5rem) minmax(0, 1fr);
+  }
+  :is(.editorial,.cinematic,.rajasthani,.maharashtrian,.southIndian) li.ceremony h3 { overflow-wrap: normal; hyphens: auto; }
+}
