@@ -32,7 +32,10 @@ export default function WeddingDesigns() {
                   <Image src={`/punjabi-wedding/${design.image}`} alt="" width={768} height={512} sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw"
                     className="aspect-[3/2] w-full object-cover" />
                   <div className="flex min-h-16 items-center justify-between gap-3 px-5 py-3">
-                    <h2 className="font-display text-xl group-hover:underline">{design.label}</h2>
+                    <div>
+                      <h2 className="font-display text-xl group-hover:underline">{design.label}</h2>
+                      {design.description && <p className="mt-1 text-sm text-stone-600">{design.description}</p>}
+                    </div>
                     <span className="text-[#70252b]" aria-hidden="true">↗</span>
                   </div>
                 </Link>

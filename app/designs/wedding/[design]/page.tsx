@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
 import { weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+import { applyWeddingPreviewSample, weddingPreviewSample } from "@/features/weddings/preview-samples";
 import { readWeddingPreview } from "@/features/wedding-preview/model";
 import { toEventDisplayData } from "@/lib/event-display";
 import { getEventBySlug } from "@/services/events";
@@ -14,6 +15,7 @@ export default async function WeddingDesign({ params }: { params: Promise<{ desi
   if (!variant) notFound();
   const event = await getEventBySlug(PUNJABI_DEMO_SLUG);
   if (!event || event.pageStatus !== "published" || event.templateSlug !== PUNJABI_TEMPLATE) notFound();
-  const { preview } = readWeddingPreview(event, { weddingTheme: variant.theme, openingStyle: variant.opening, coupleCaricature: "theme-default" });
+  const { preview: base } = readWeddingPreview(event, { ...weddingPreviewSample(variant.slug), weddingTheme: variant.theme, openingStyle: variant.opening, coupleCaricature: "theme-default" });
+  const preview = applyWeddingPreviewSample(variant.slug, base);
   return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview />;
 }

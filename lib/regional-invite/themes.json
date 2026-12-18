@@ -1,0 +1,257 @@
+[
+  {
+    "id": "gujarati-bandhani",
+    "name": "Gujarati Bandhani",
+    "good_for": "Gujarati lagna, NRI Gujarati families",
+    "look": "Red bandhani dots, green borders with mirror-work, hanging mirror toran",
+    "colors": {
+      "paper": "#fbf1df",
+      "blush": "#f3dcc0",
+      "pearl": "#fffaf0",
+      "ink": "#3d0f10",
+      "mauve": "#7d3a2a",
+      "rose": "#b3121b",
+      "rose-lt": "#d23a2a",
+      "wine": "#7d0b12",
+      "gold": "#c08a1e",
+      "gold-lt": "#f2c94c",
+      "glow": "rgb(251,241,223)",
+      "glow2": "rgb(255,250,240)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 140,
+    "particles": {
+      "petals": [
+        "#f2b51c",
+        "#b3121b",
+        "#1f6b3a",
+        "#e0407a",
+        "#ffffff"
+      ],
+      "hearts": [
+        "#b3121b",
+        "#f2b51c",
+        "#1f6b3a"
+      ]
+    },
+    "invocation": "॥ શ્રી ગણેશાય નમઃ ॥",
+    "blessing": "શુભ લગ્ન",
+    "rsvp_greeting": "Jai Shri Krishna!",
+    "muhurat_label": "Hast Melap",
+    "typical_events": [
+      "Mehendi",
+      "Garba Night",
+      "Pithi",
+      "Lagna",
+      "Reception"
+    ],
+    "art": {
+      "frame": "themes/gujarati-bandhani/frame.jpg",
+      "envelope": "themes/gujarati-bandhani/envelope.jpg",
+      "curtain": "themes/gujarati-bandhani/curtain.jpg"
+    }
+  },
+  {
+    "id": "bengali-topor",
+    "name": "Bengali Topor",
+    "good_for": "Bengali biye, Kolkata and NRI",
+    "look": "Deep red paper, white alpona rosettes, topor pair, conch shells, lal-paar arch",
+    "colors": {
+      "paper": "#fbf3e6",
+      "blush": "#f2dfcc",
+      "pearl": "#fffaf2",
+      "ink": "#3a0d0f",
+      "mauve": "#8a3a34",
+      "rose": "#a8121c",
+      "rose-lt": "#c8232c",
+      "wine": "#6e0a10",
+      "gold": "#b8862f",
+      "gold-lt": "#efd08a",
+      "glow": "rgb(251,243,230)",
+      "glow2": "rgb(255,250,242)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 0,
+    "particles": {
+      "petals": [
+        "#ffffff",
+        "#c8232c",
+        "#fde7e4",
+        "#a8121c",
+        "#fff6e8"
+      ],
+      "hearts": [
+        "#c8232c",
+        "#ffffff",
+        "#a8121c"
+      ]
+    },
+    "invocation": "॥ শ্রী শ্রী প্রজাপতয়ে নমঃ ॥",
+    "blessing": "শুভ বিবাহ",
+    "rsvp_greeting": "Nomoskar!",
+    "muhurat_label": "Saat Paak",
+    "typical_events": [
+      "Aiburobhat",
+      "Gaye Holud",
+      "Biye",
+      "Bou Bhaat"
+    ],
+    "art": {
+      "frame": "themes/bengali-topor/frame.jpg",
+      "envelope": "themes/bengali-topor/envelope.jpg",
+      "curtain": "themes/bengali-topor/curtain.jpg"
+    }
+  },
+  {
+    "id": "telugu-pelli",
+    "name": "Telugu Pelli",
+    "good_for": "Andhra, Telangana, US NRI",
+    "look": "Haldi-cream paper, mango-leaf and marigold toran, banana leaves, pattu green-gold border",
+    "colors": {
+      "paper": "#fdf0c8",
+      "blush": "#f6e0a0",
+      "pearl": "#fffbee",
+      "ink": "#23340f",
+      "mauve": "#5a5a2a",
+      "rose": "#2f7a2a",
+      "rose-lt": "#4c9a3c",
+      "wine": "#b8141d",
+      "gold": "#c99a45",
+      "gold-lt": "#f3d98f",
+      "glow": "rgb(255,251,238)",
+      "glow2": "rgb(255,253,245)"
+    },
+    "dark_envelope": false,
+    "ribbon_hue": 48,
+    "particles": {
+      "petals": [
+        "#f2b81e",
+        "#ffd659",
+        "#f28a0c",
+        "#5aa646",
+        "#ffffff"
+      ],
+      "hearts": [
+        "#b8141d",
+        "#f2b81e",
+        "#2f7a2a"
+      ]
+    },
+    "invocation": "॥ శ్రీ గణేశాయ నమః ॥",
+    "blessing": "శుభ వివాహం",
+    "rsvp_greeting": "Namaskaram!",
+    "muhurat_label": "Jeelakarra Bellam",
+    "typical_events": [
+      "Haldi",
+      "Mehendi",
+      "Pelli",
+      "Reception"
+    ],
+    "art": {
+      "frame": "themes/telugu-pelli/frame.jpg",
+      "envelope": "themes/telugu-pelli/envelope.jpg",
+      "curtain": "themes/telugu-pelli/curtain.jpg"
+    }
+  },
+  {
+    "id": "banarasi-ghat",
+    "name": "Banarasi Ghat",
+    "good_for": "Any North Indian wedding",
+    "look": "Dusk over Varanasi ghats, temple skyline, floating diyas; indigo brocade envelope",
+    "colors": {
+      "paper": "#f6e6d2",
+      "blush": "#efd3b4",
+      "pearl": "#fdf5ea",
+      "ink": "#1f1a3a",
+      "mauve": "#5a4a6e",
+      "rose": "#c2561a",
+      "rose-lt": "#e0782f",
+      "wine": "#2a2350",
+      "gold": "#c99a45",
+      "gold-lt": "#f3d98f",
+      "glow": "rgb(253,240,222)",
+      "glow2": "rgb(255,248,238)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 30,
+    "particles": {
+      "petals": [
+        "#ff9f1c",
+        "#ffbf3c",
+        "#f28a0c",
+        "#ffd36b",
+        "#fff1d0"
+      ],
+      "hearts": [
+        "#e0782f",
+        "#c99a45",
+        "#2a2350"
+      ]
+    },
+    "invocation": "॥ श्री गणेशाय नमः ॥",
+    "blessing": "शुभ विवाह",
+    "rsvp_greeting": "Pranam!",
+    "muhurat_label": "Pheras",
+    "typical_events": [
+      "Haldi",
+      "Ganga Aarti",
+      "Sangeet",
+      "Shaadi"
+    ],
+    "art": {
+      "frame": "themes/banarasi-ghat/frame.jpg",
+      "envelope": "themes/banarasi-ghat/envelope.jpg",
+      "curtain": "themes/banarasi-ghat/curtain.jpg"
+    }
+  },
+  {
+    "id": "vedic-minimal",
+    "name": "Vedic Minimal",
+    "good_for": "Any region, simple and modern",
+    "look": "Off-white handmade paper, single gold line temple arch, lotus, terracotta dots",
+    "colors": {
+      "paper": "#f8f4ec",
+      "blush": "#efe8db",
+      "pearl": "#fdfbf6",
+      "ink": "#3a2f28",
+      "mauve": "#7a6a5c",
+      "rose": "#a4442a",
+      "rose-lt": "#c0623f",
+      "wine": "#6e2a18",
+      "gold": "#b89150",
+      "gold-lt": "#e3c98a",
+      "glow": "rgb(248,244,236)",
+      "glow2": "rgb(253,251,246)"
+    },
+    "dark_envelope": false,
+    "ribbon_hue": 20,
+    "particles": {
+      "petals": [
+        "#ffffff",
+        "#f3ead8",
+        "#e3c98a",
+        "#d98a6a",
+        "#fdf6ea"
+      ],
+      "hearts": [
+        "#a4442a",
+        "#b89150",
+        "#c0623f"
+      ]
+    },
+    "invocation": "॥ ॐ ॥",
+    "blessing": "Shubh Vivah",
+    "rsvp_greeting": "Namaste!",
+    "muhurat_label": "Pheras",
+    "typical_events": [
+      "Haldi",
+      "Wedding",
+      "Dinner"
+    ],
+    "art": {
+      "frame": "themes/vedic-minimal/frame.jpg",
+      "envelope": "themes/vedic-minimal/envelope.jpg",
+      "curtain": "themes/vedic-minimal/curtain.jpg"
+    }
+  }
+]
