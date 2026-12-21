@@ -6,6 +6,8 @@
  *   node scripts/agents/mailer-mcp.cjs occasions [--from YYYY-MM-DD] [--days N]
  *   node scripts/agents/mailer-mcp.cjs preview   [--date YYYY-MM-DD]
  *   node scripts/agents/mailer-mcp.cjs send      [--date YYYY-MM-DD] [--parts all|personal|announcements] --confirm
+ *   node scripts/agents/mailer-mcp.cjs connections   (LinkedIn / Instagram / email sender status, read-only)
+ *   node scripts/agents/mailer-mcp.cjs connect-link --network linkedin|instagram   (link the admin opens to approve)
  *
  * `send` really emails people and refuses to run without --confirm.
  * The token is read from .env.local (MAILER_MCP_TOKEN) and is never printed.
@@ -74,7 +76,13 @@ function buildCall(command) {
     args.confirm = true;
     return { name: "send_occasion_emails", args };
   }
-  fail("command must be occasions, preview or send.");
+  if (command === "connections") return { name: "check_connections", args: {} };
+  if (command === "connect-link") {
+    const network = arg("network");
+    if (network !== "linkedin" && network !== "instagram") fail("--network must be linkedin or instagram.");
+    return { name: "get_connect_link", args: { network } };
+  }
+  fail("command must be occasions, preview, send, connections or connect-link.");
 }
 
 (async () => {
