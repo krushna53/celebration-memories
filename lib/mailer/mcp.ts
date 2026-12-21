@@ -14,7 +14,7 @@
  */
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
-const SERVER_INFO = { name: "everymoment-mailer", version: "0.3.0" };
+const SERVER_INFO = { name: "everymoment-mailer", version: "0.4.0" };
 
 export interface McpOccasion {
   date: string;
@@ -63,6 +63,20 @@ export interface McpEmailOutcome {
 
 export type McpEmailParts = "all" | "personal" | "announcements";
 
+/** What's connected — names and states only, never a token or password. */
+export interface McpConnections {
+  social: { network: McpNetwork; configured: boolean; connected: boolean; account: string | null; expiresAt: string | null }[];
+  senders: { id: string; label: string; senderName: string; fromEmail: string; isDefault: boolean; status: string; help: string; canSend: boolean }[];
+  /** Where senders are added (needs the SMTP / API password, so it's never done through chat). */
+  emailSettingsUrl: string;
+}
+
+export interface McpSenderCheck {
+  steps: { step: string; ok: boolean; message: string }[];
+  status: string;
+  canSend: boolean;
+}
+
 export interface McpDeps {
   /** Today in the Mailer's time zone (YYYY-MM-DD). */
   today: () => string;
@@ -75,6 +89,11 @@ export interface McpDeps {
   previewEmails: (date: string) => Promise<McpEmailPreview>;
   /** Sends what's due on `date` and hasn't been sent yet. */
   sendEmails: (date: string, parts: McpEmailParts) => Promise<McpEmailOutcome[]>;
+  connections: () => Promise<McpConnections>;
+  /** A link the admin opens in their browser to approve LinkedIn / Instagram themselves. */
+  connectLink: (network: McpNetwork) => Promise<string>;
+  /** Connection test → test email to `recipient` → domain check, for one sender. */
+  verifySender: (senderId: string, recipient: string) => Promise<McpSenderCheck>;
 }
 
 /** A problem to show the user (bad id, not connected, already posted…), not a server fault. */
@@ -197,6 +216,44 @@ export const MCP_TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
+  {
+    name: "check_connections",
+    title: "Check LinkedIn, Instagram and email sender",
+    description:
+      "Shows whether LinkedIn and Instagram are connected (account name, when the login expires) and each email sender's state (verified or what's missing). Never returns tokens or passwords. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_connect_link",
+    title: "Link to connect LinkedIn or Instagram",
+    description:
+      "Returns a link the user opens in their browser (signed in to EveryMoment as this Mailer's admin) to connect LinkedIn or Instagram. They log in to LinkedIn / Instagram and click Allow themselves — Claude never sees their password. Afterwards run check_connections. Read-only: nothing changes until the user approves in the browser.",
+    inputSchema: {
+      type: "object",
+      properties: { network: { type: "string", enum: ["linkedin", "instagram"] } },
+      required: ["network"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "verify_email_sender",
+    title: "Verify an email sender",
+    description:
+      "Verifies one sender from check_connections: tests the login to its mail server, sends one test email to test_recipient, then checks the domain's SPF/DKIM/DMARC. A sender can send birthday emails once the test email is accepted. Ask the user which address should get the test email and get their yes before passing confirm: true. Adding a sender needs its SMTP / API password, so that's done on the Email Settings page, not here.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sender_id: { type: "string", description: "The sender's id from check_connections." },
+        test_recipient: { type: "string", description: "Email address that gets the test email." },
+        confirm: { type: "boolean", description: "true only after the user agreed to send the test email." },
+      },
+      required: ["sender_id", "test_recipient", "confirm"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
 ] as const;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -254,6 +311,23 @@ function previewText(p: McpEmailPreview): string {
   if (!p.workingDay) lines.push("", `Not a working day${p.nextWorkingDay ? `; announcements move to ${p.nextWorkingDay}` : ""}.`);
   if (p.note) lines.push("", p.note);
   return lines.join("\n");
+}
+
+const NETWORK_NAME: Record<McpNetwork, string> = { linkedin: "LinkedIn", instagram: "Instagram" };
+const SENDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function connectionsText(c: McpConnections): string {
+  const social = c.social.map((s) => {
+    const name = NETWORK_NAME[s.network];
+    if (s.connected) return `- ${name}: connected${s.account ? ` as ${s.account}` : ""}${s.expiresAt ? ` (login expires ${s.expiresAt.slice(0, 10)})` : ""}`;
+    if (!s.configured) return `- ${name}: not set up — add the app keys in Event Mailer → ${name} Settings first.`;
+    return `- ${name}: not connected — use get_connect_link.`;
+  });
+  const senders = c.senders.length
+    ? c.senders.map((s) => `- ${s.senderName} <${s.fromEmail}>${s.isDefault ? " (default)" : ""} · ${s.status}${s.canSend ? "" : ` — ${s.help}`} · id ${s.id}`)
+    : [`- No email sender yet. Add one at ${c.emailSettingsUrl} (it needs the mail server password, so it isn't done through chat).`];
+  return ["Social accounts:", ...social, "", "Email senders:", ...senders].join("\n");
 }
 
 function outcomeLine(o: McpEmailOutcome): string {
@@ -318,6 +392,37 @@ async function callTool(name: unknown, rawArgs: unknown, deps: McpDeps) {
         : `Posted ✅\n\n${draftText(draft)}`;
       return textResult(text, { draft: draft as unknown as Json }, failed.length > 0);
     }
+    if (name === "check_connections") {
+      const c = await deps.connections();
+      return textResult(connectionsText(c), { connections: c as unknown as Json });
+    }
+    if (name === "get_connect_link") {
+      const network = args.network;
+      if (network !== "linkedin" && network !== "instagram") throw new ToolInputError('"network" must be "linkedin" or "instagram".');
+      const url = await deps.connectLink(network);
+      const text = [
+        `Open this link to connect ${NETWORK_NAME[network]}:`,
+        url,
+        "",
+        `1. Open it in a browser where you're signed in to EveryMoment as this Mailer's admin (it asks you to sign in otherwise).`,
+        `2. Log in to ${NETWORK_NAME[network]} there and click Allow — your password stays with ${NETWORK_NAME[network]}.`,
+        "3. You come back to the Mailer's Social posts page. Then ask me to check the connections.",
+      ].join("\n");
+      return textResult(text, { network, url });
+    }
+    if (name === "verify_email_sender") {
+      const senderId = typeof args.sender_id === "string" ? args.sender_id.trim() : "";
+      if (!SENDER_ID.test(senderId)) throw new ToolInputError('"sender_id" must be a sender id from check_connections.');
+      const recipient = typeof args.test_recipient === "string" ? args.test_recipient.trim() : "";
+      if (!EMAIL.test(recipient) || recipient.length > 254) throw new ToolInputError('"test_recipient" must be an email address.');
+      if (args.confirm !== true) {
+        throw new ToolInputError("Not checked. Tell the user a test email will go to that address, and call again with confirm: true only after they say yes.");
+      }
+      const r = await deps.verifySender(senderId, recipient);
+      const lines = r.steps.map((s) => `- ${s.ok ? "✅" : "❌"} ${s.step}: ${s.message}`);
+      const head = r.canSend ? `Sender can send emails now (${r.status}).` : `Sender can't send yet (${r.status}).`;
+      return textResult([head, ...lines].join("\n"), { check: r as unknown as Json }, !r.canSend);
+    }
     if (name === "preview_occasion_emails") {
       const date = dateArg(args, "date", deps.today());
       const preview = await deps.previewEmails(date);
@@ -372,7 +477,7 @@ export async function handleMcpMessage(msg: JsonRpcMessage, deps: McpDeps): Prom
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
           instructions:
-            "EveryMoment Event Mailer for one company: upcoming birthdays/work anniversaries, birthday/work-anniversary social posts, and the day's birthday/anniversary emails. Posts are public — always show the draft (people, caption, card) and get the user's explicit yes before publish_social_post with confirm: true. Emails: run preview_occasion_emails, show who will be emailed, and get an explicit yes before send_occasion_emails with confirm: true. Dates are India time (YYYY-MM-DD).",
+            "EveryMoment Event Mailer for one company: upcoming birthdays/work anniversaries, birthday/work-anniversary social posts, the day's birthday/anniversary emails, and setting up LinkedIn/Instagram and the email sender (check_connections, get_connect_link, verify_email_sender). Posts are public — always show the draft (people, caption, card) and get the user's explicit yes before publish_social_post with confirm: true. Emails: run preview_occasion_emails, show who will be emailed, and get an explicit yes before send_occasion_emails with confirm: true. Dates are India time (YYYY-MM-DD).",
         },
       });
     }

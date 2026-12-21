@@ -19,6 +19,8 @@ m._compile(
 );
 const { handleMcpMessage, MCP_TOOLS, McpToolError } = m.exports;
 
+const SENDER = '0b9c6f1e-2a3d-4e5f-8a7b-1c2d3e4f5a6b';
+
 function deps(calls = []) {
   return {
     today: () => '2026-12-03',
@@ -69,6 +71,25 @@ function deps(calls = []) {
         { type: 'Birthday team announcement', name: 'Alka Kumari', status: 'sent', recipients: 4 },
       ];
     },
+    connections: async () => {
+      calls.push(['connections']);
+      return {
+        social: [
+          { network: 'linkedin', configured: true, connected: true, account: 'Krushna Web Works', expiresAt: '2027-02-10T00:00:00.000Z' },
+          { network: 'instagram', configured: true, connected: false, account: null, expiresAt: null },
+        ],
+        senders: [{ id: SENDER, label: 'Main', senderName: 'HR Team', fromEmail: 'hr@acme.in', isDefault: true, status: 'Not tested yet', help: 'Run Test SMTP Connection to check these settings.', canSend: false }],
+        emailSettingsUrl: 'https://everymoment.in/admin/mailer/email-settings',
+      };
+    },
+    connectLink: async (network) => {
+      calls.push(['connectLink', network]);
+      return `https://everymoment.in/api/mailer/social/connect/${network}?for=t1`;
+    },
+    verifySender: async (id, to) => {
+      calls.push(['verifySender', id, to]);
+      return { steps: [{ step: 'Mail server login', ok: true, message: 'ok' }, { step: `Test email to ${to}`, ok: true, message: 'accepted' }], status: 'Domain authentication pending', canSend: true };
+    },
   };
 }
 
@@ -92,11 +113,11 @@ test('notifications get no reply; unknown method / bad message are errors', asyn
 
 test('tools/list: read tools marked read-only; publish is the only open-world tool', async () => {
   const r = await handleMcpMessage({ jsonrpc: '2.0', id: 5, method: 'tools/list' }, deps());
-  assert.deepEqual(r.result.tools.map((t) => t.name), ['list_upcoming_occasions', 'list_social_drafts', 'prepare_social_posts', 'update_social_caption', 'publish_social_post', 'preview_occasion_emails', 'send_occasion_emails']);
+  assert.deepEqual(r.result.tools.map((t) => t.name), ['list_upcoming_occasions', 'list_social_drafts', 'prepare_social_posts', 'update_social_caption', 'publish_social_post', 'preview_occasion_emails', 'send_occasion_emails', 'check_connections', 'get_connect_link', 'verify_email_sender']);
   const byName = Object.fromEntries(MCP_TOOLS.map((t) => [t.name, t]));
   assert.equal(byName.list_social_drafts.annotations.readOnlyHint, true);
   assert.equal(byName.publish_social_post.annotations.readOnlyHint, false);
-  assert.deepEqual(MCP_TOOLS.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['publish_social_post', 'send_occasion_emails']);
+  assert.deepEqual(MCP_TOOLS.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['publish_social_post', 'send_occasion_emails', 'verify_email_sender']);
   assert.equal(byName.preview_occasion_emails.annotations.readOnlyHint, true);
   assert.deepEqual(byName.send_occasion_emails.inputSchema.required, ['confirm']);
   assert.deepEqual(byName.publish_social_post.inputSchema.required, ['id', 'confirm']);
@@ -222,4 +243,39 @@ test('send_occasion_emails: says when nothing was due, flags failures', async ()
   const failed = await call('send_occasion_emails', { date: '2026-12-02', confirm: true });
   assert.equal(failed.result.isError, true);
   assert.match(failed.result.content[0].text, /1 of 1 failed.*\n.*SMTP login failed/);
+});
+
+test('check_connections: networks and senders, read-only, no secrets', async () => {
+  const r = await call('check_connections', {});
+  const text = r.result.content[0].text;
+  assert.match(text, /LinkedIn: connected as Krushna Web Works \(login expires 2027-02-10\)/);
+  assert.match(text, /Instagram: not connected — use get_connect_link/);
+  assert.match(text, new RegExp(`HR Team <hr@acme.in> \\(default\\) · Not tested yet — Run Test SMTP`));
+  assert.match(text, new RegExp(SENDER));
+  assert.equal(MCP_TOOLS.find((t) => t.name === 'check_connections').annotations.readOnlyHint, true);
+});
+
+test('get_connect_link: only linkedin / instagram; returns the link and the steps', async () => {
+  const calls = [];
+  const r = await call('get_connect_link', { network: 'instagram' }, deps(calls));
+  assert.deepEqual(calls, [['connectLink', 'instagram']]);
+  assert.match(r.result.content[0].text, /connect\/instagram\?for=t1/);
+  assert.match(r.result.content[0].text, /click Allow/);
+  const bad = await call('get_connect_link', { network: 'facebook' });
+  assert.equal(bad.result.isError, true);
+});
+
+test('verify_email_sender: needs a sender id, an address and confirm: true', async () => {
+  const calls = [];
+  const d = deps(calls);
+  assert.equal((await call('verify_email_sender', { sender_id: 'x', test_recipient: 'a@b.in', confirm: true }, d)).result.isError, true);
+  assert.equal((await call('verify_email_sender', { sender_id: SENDER, test_recipient: 'not-an-email', confirm: true }, d)).result.isError, true);
+  const unconfirmed = await call('verify_email_sender', { sender_id: SENDER, test_recipient: 'a@b.in' }, d);
+  assert.equal(unconfirmed.result.isError, true);
+  assert.match(unconfirmed.result.content[0].text, /Not checked/);
+  assert.deepEqual(calls, []);
+  const r = await call('verify_email_sender', { sender_id: SENDER, test_recipient: 'a@b.in', confirm: true }, d);
+  assert.deepEqual(calls, [['verifySender', SENDER, 'a@b.in']]);
+  assert.notEqual(r.result.isError, true);
+  assert.match(r.result.content[0].text, /Sender can send emails now/);
 });

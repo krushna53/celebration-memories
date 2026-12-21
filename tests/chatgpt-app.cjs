@@ -280,3 +280,48 @@ test('account tool scopes results to the verified caller only', async () => {
   const spoof = await b.callTool({ name: 'get_my_everymoment_account', arguments: { userId: USER_A } });
   assert.equal(spoof.isError, true);
 });
+
+// ---- Event Mailer's Claude connector: same OAuth server, separate trust --------
+
+function loadWithEnv(file, mocks, env) {
+  const exports = {};
+  const src = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(src, { exports, URL, process: { env }, require: (n) => (n in mocks ? mocks[n] : (() => { throw Error(n); })()) });
+  return exports;
+}
+const mailerOauth = (env = {}) => {
+  const cfg = loadWithEnv('features/chatgpt-app/config.ts', { '@/lib/constants': { SITE_URL: SITE } }, env);
+  return loadWithEnv('features/mailer/mcp-oauth.ts', { '@/features/chatgpt-app/config': cfg, '@/lib/constants': { SITE_URL: SITE } }, env);
+};
+
+test('mailer connector: metadata points at /api/mcp; Claude is trusted by default, ChatGPT is not', () => {
+  const m = mailerOauth();
+  assert.equal(m.MAILER_MCP_URL, `${SITE}/api/mcp`);
+  assert.equal(m.MAILER_RESOURCE_METADATA_URL, `${SITE}/.well-known/oauth-protected-resource/api/mcp`);
+  assert.deepEqual([...m.mailerTrustedClientConfig().redirectOrigins], ['https://claude.ai', 'https://claude.com']);
+});
+
+test('consent: each request is for exactly one app, and anything else cannot be allowed', () => {
+  const m = mailerOauth();
+  assert.equal(m.consentAppFor('x', 'https://claude.ai/api/mcp/auth_callback'), 'mailer');
+  assert.equal(m.consentAppFor('x', 'https://claude.com/api/mcp/auth_callback'), 'mailer');
+  assert.equal(m.consentAppFor('x', 'https://chatgpt.com/connector_platform_oauth_redirect'), 'chatgpt');
+  for (const bad of ['https://evil.example/cb', 'http://claude.ai/api/mcp/auth_callback', 'https://claude.ai.evil.example/cb', 'http://localhost:3000/cb', 'not a url']) {
+    assert.equal(m.consentAppFor('x', bad), null, bad);
+  }
+  assert.equal(mailerOauth({ MAILER_MCP_OAUTH_CLIENT_IDS: 'desk-1' }).consentAppFor('desk-1', 'http://localhost:5555/cb'), 'mailer');
+});
+
+test('tokens do not cross over: a ChatGPT token fails the Mailer check, a Claude token fails the ChatGPT check', async () => {
+  const user = { id: USER_A, email: null, isAnonymous: false };
+  const clients = { 'chatgpt-client': ['https://chatgpt.com/connector_platform_oauth_redirect'], 'claude-client': ['https://claude.ai/api/mcp/auth_callback'] };
+  const mailerTrust = { clientIds: [], redirectOrigins: [...mailerOauth().mailerTrustedClientConfig().redirectOrigins] };
+  const check = async (client, trusted) => {
+    const token = jwt(claimsFor(USER_A, { client_id: client }));
+    return (await auth.verifyAccessToken(token, { ...verifyDeps({ valid: { [token]: user }, clients }), trusted })).ok;
+  };
+  assert.equal(await check('claude-client', mailerTrust), true);
+  assert.equal(await check('chatgpt-client', mailerTrust), false);
+  assert.equal(await check('claude-client', verifyDeps().trusted), false);
+  assert.equal(await check('chatgpt-client', verifyDeps().trusted), true);
+});
