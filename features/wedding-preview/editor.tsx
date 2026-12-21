@@ -1,16 +1,59 @@
 "use client";
 
-import { useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { appearanceFields, eventPreviewFields, invitationPreviewFields, themes, type PreviewDraft } from "./model";
 import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
 
 import { scheduleFields } from "@/lib/wedding-content";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
 import { placeFullAddress } from "@/lib/place-search";
+import { weddingDesignSlugFor, weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
+import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-tour-controller";
+import { EditCountdown } from "@/features/weddings/edit-countdown";
+import { saveGuidedWeddingEdits } from "@/features/weddings/guided-actions";
+import { readStoredWeddingDraft, saveWeddingDraft, saveWeddingDraftForLater, storeWeddingDraft, weddingDraftForm } from "./draft-storage";
 import { shareWeddingPreview } from "./actions";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg border border-stone-300 px-3 py-2 text-sm";
+/** The editor's walkthrough: where each part of the invitation is filled in. Shown once per browser. */
+function editorTour(own: OwnInvitation | undefined): TourStep[] {
+  const checkout = needsPayment(own);
+  return [
+    { href: "design", title: "Choose your design", description: "Pick one of the wedding designs. The preview on the right updates as you change anything." },
+    { href: "opening", title: "Opening animation", description: "How guests first see your invitation: curtains, an envelope or a wax seal. Changing it replays it in the preview." },
+    { href: "artwork", title: "Couple artwork", description: "Keep the design's illustration, or upload your own caricature or photo." },
+    { href: "details", title: "Your wedding details", description: "Start here: the bride's and groom's names, both families, the invitation line, hashtag, venue and the wedding date and time." },
+    { href: "schedule", title: "Ceremony schedule", description: "Open this to add each function (Mehendi, Sangeet, Baraat, Reception…) with its time, venue and a note. Reorder or remove the ones you don't need." },
+    { href: "preview", title: "Live preview", description: "Exactly what your guests will see. Switch between desktop and mobile, or replay the opening." },
+    own && !checkout
+      ? { href: "save", title: own.live ? "Publish your changes" : "Save your changes", description: own.live ? "Your changes go live on your invitation straight away." : "Saves everything to your account." }
+      : { href: "save", title: "Pay and publish", description: own
+        ? "When it looks right, pay to choose your web address and publish. Not ready yet? Save draft keeps your work in your account."
+        : "When it looks right, pay to publish. You'll sign in, choose your web address and share it on WhatsApp. Your edits are kept. Not ready yet? Save draft keeps them in your account." },
+  ];
+}
+
+/** Not paid for yet (the demo, or their own unpaid draft): offer Pay and "Save draft". */
+function needsPayment(own: OwnInvitation | undefined) {
+  return !own || (!own.live && !own.paid);
+}
+
+const tourSeenKey = "em-wedding-editor-tour-seen";
+function readTourSeen() {
+  try {
+    return window.localStorage.getItem(tourSeenKey) === "1";
+  } catch {
+    return false;
+  }
+}
+function markEditorTourSeen() {
+  try {
+    window.localStorage.setItem(tourSeenKey, "1");
+  } catch {}
+}
+
 type DraftFieldProps = { label: string; value: string; change: (value: string) => void; type?: string; limit?: number; multiline?: boolean; rows?: number };
 
 function DraftField({ label, value, change, type, limit = 240, multiline, rows = 3 }: DraftFieldProps) {
@@ -24,9 +67,19 @@ function DraftField({ label, value, change, type, limit = 240, multiline, rows =
   );
 }
 
-export function WeddingPreviewEditor({ path, initial, original }: { path: string; initial: PreviewDraft; original: PreviewDraft }) {
+/** Editing the couple's own saved invitation (app/account/weddings/[id]/edit) instead of the demo. */
+interface OwnInvitation { eventId: string; live: boolean; paid: boolean; editableUntil: string | null; timezone: string; rsvpQuestions: string; accountHref: string }
+
+export function WeddingPreviewEditor({ path, initial, original, requested = {}, own }: {
+  path: string;
+  initial: PreviewDraft;
+  original: PreviewDraft;
+  /** Design choices named in the URL (a design card's "Edit design"), applied over a remembered draft. */
+  requested?: Record<string, string>;
+  own?: OwnInvitation;
+}) {
   const [draft, setDraft] = useState(initial);
-  const [artwork, setArtwork] = useState<{ url: string; name: string }>();
+  const [artwork, setArtwork] = useState<{ url: string; name: string; file: File }>();
   const [artworkError, setArtworkError] = useState("");
   useEffect(() => () => {
     if (artwork) URL.revokeObjectURL(artwork.url);
@@ -37,12 +90,108 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
       return;
     }
     setArtworkError("");
-    setArtwork({ url: URL.createObjectURL(file), name: file.name });
+    setArtwork({ url: URL.createObjectURL(file), name: file.name, file });
+  }
+  const [saving, setSaving] = useState<"" | "primary" | "draft">("");
+  /** Which button row (top or bottom) the last save came from, so its message shows beside it. */
+  const [savedFrom, setSavedFrom] = useState<"top" | "bottom">("top");
+  const [saveError, setSaveError] = useState("");
+  const [rsvpQuestions, setRsvpQuestions] = useState(own?.rsvpQuestions ?? "");
+  const [saved, setSaved] = useState("");
+  const [restored, setRestored] = useState(false);
+  const [tourUnseen] = useState(() => typeof window !== "undefined" && !readTourSeen());
+  const tourSteps = useMemo(() => editorTour(own), [own]);
+  useEffect(() => {
+    let first = draft;
+    // Their own invitation loads from the server, not this browser's demo draft.
+    if (!own) {
+      const stored = readStoredWeddingDraft();
+      if (stored) {
+        first = { ...stored.draft, fields: { ...stored.draft.fields, ...requested } };
+        setDraft(first);
+        setRsvpQuestions(stored.rsvpQuestions);
+      }
+      setRestored(true);
+    }
+    // Greet them with the invitation's opening, the way guests will first see it.
+    if (first.fields.openingStyle !== "none") setOpeningPreview({ draft: first, run: 1 });
+    // Only on first load: later changes to `requested` come from this page's own state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (restored) storeWeddingDraft({ draft, rsvpQuestions });
+  }, [restored, draft, rsvpQuestions]);
+  const priceLabel = weddingPublicationPriceLabelFor(weddingDesignSlugFor(draft.fields.weddingTheme, draft.fields.openingStyle));
+  const checkout = needsPayment(own);
+  /** "primary" is Pay (or Save/Publish changes once paid for); "draft" saves without heading to payment. */
+  async function save(mode: "primary" | "draft", from: "top" | "bottom") {
+    setSaving(mode);
+    setSavedFrom(from);
+    setSaveError("");
+    setSaved("");
+    const input = { draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none" };
+    try {
+      if (own) {
+        const result = await saveGuidedWeddingEdits(own.eventId, weddingDraftForm(input));
+        if (!result.success) throw new Error(result.error);
+        // Pay on their unpaid draft: everything is saved, continue to the account page's checkout.
+        if (checkout && mode === "primary") {
+          window.location.assign(own.accountHref);
+          return;
+        }
+        setSaved(mode === "draft" ? "Draft saved." : own.live ? "Saved. Your changes are live." : "Saved.");
+        setSaving("");
+        return;
+      }
+      if (mode === "draft") {
+        const result = await saveWeddingDraftForLater(input);
+        if (result.signedIn) {
+          setSaved("Draft saved to your account.");
+          setSaving("");
+          return;
+        }
+        window.location.assign(result.next);
+        return;
+      }
+      window.location.assign(await saveWeddingDraft(input));
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save the invitation.");
+      setSaving("");
+    }
+  }
+  const primaryLabel = own && !checkout ? (own.live ? "Publish changes" : "Save changes") : `Pay ${priceLabel}`;
+  const saveHelp = own
+    ? checkout ? "Save a draft any time. Pay when you're ready to choose your web address and publish."
+      : own.live ? "Changes go live on your invitation straight away." : "Your changes are saved to your account."
+    : "Save your edits and continue to sign-in.";
+  function saveButtons(from: "top" | "bottom") {
+    return <>
+      <button type="button" className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50"
+        disabled={Boolean(saving)} onClick={() => save("primary", from)}>
+        {saving === "primary" ? "Saving invitation…" : primaryLabel}
+      </button>
+      {checkout && <button type="button" className="rounded-lg border border-[#70252b] bg-white px-4 py-2 font-semibold text-[#70252b] disabled:opacity-50"
+        disabled={Boolean(saving)} onClick={() => save("draft", from)}>
+        {saving === "draft" ? "Saving draft…" : "Save draft"}
+      </button>}
+    </>;
+  }
+  function saveMessages(from: "top" | "bottom") {
+    if (savedFrom !== from || (!saveError && !saved)) return null;
+    return <div className={from === "top" ? "mt-2" : undefined}>
+      {saveError && <p role="alert" className="text-sm text-red-800">{saveError}</p>}
+      {saved && <p role="status" className="text-sm text-green-800">{saved}</p>}
+    </div>;
   }
   const [mobile, setMobile] = useState(false);
   const [sharing, startSharing] = useTransition();
   const [shareResult, setShareResult] = useState<{ url?: string; error?: string; draft: PreviewDraft }>();
-  const deferred = useDeferredValue(draft);
+  // The preview reloads the whole invitation, so refresh it once typing pauses rather than on every keystroke.
+  const [settled, setSettled] = useState(draft);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(draft), 600);
+    return () => clearTimeout(timer);
+  }, [draft]);
   const previewPanel = useRef<HTMLElement>(null);
   const [openingPreview, setOpeningPreview] = useState<{ draft: PreviewDraft; run: number }>();
   const activeOpening = openingPreview?.draft === draft ? openingPreview : undefined;
@@ -58,7 +207,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
   const localArtwork: Record<string, string> = artwork ? { artwork: artwork.url } : {};
   const fullUrl = `${path}?${new URLSearchParams({ ...draftChanges(draft), ...localArtwork, view: "invitation" })}`;
   const previewUrl = `${path}?${new URLSearchParams({
-    ...draftChanges(activeOpening ? draft : deferred),
+    ...draftChanges(activeOpening ? draft : settled),
     ...localArtwork,
     view: activeOpening ? "inline-opening" : "inline",
     ...(activeOpening ? { run: String(activeOpening.run) } : {}),
@@ -115,13 +264,27 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
 
   return (
     <main className="mx-auto max-w-[100rem] px-4 py-8 text-stone-900">
-      <h1 className="font-display text-3xl">Wedding invitation preview editor</h1>
-      <p className="mt-2 text-sm text-stone-600">Try different designs and opening styles. Edits here apply to your preview.</p>
-      <a className="mt-3 inline-block text-sm underline" href={`${path.replace(/\/edit$/, "")}/designs`}>See ten wedding design previews</a>
+      <h1 className="font-display text-3xl">{own ? "Edit your invitation" : "Wedding invitation preview editor"}</h1>
+      <p className="mt-2 text-sm text-stone-600">{own
+        ? "Check every detail: names, families, date, venue and the ceremony schedule."
+        : "Try different designs and opening styles. Edits here apply to your preview."}</p>
+      {own
+        ? <a className="mt-3 inline-block text-sm underline" href={own.accountHref}>Back to your invitation</a>
+        : <a className="mt-3 inline-block text-sm underline" href={weddingDesignsHref}>See ten wedding design previews</a>}
+      {own?.live && own.editableUntil && <div className="mt-3 max-w-2xl">
+        <EditCountdown until={own.editableUntil} timezone={own.timezone} />
+      </div>}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div data-tour-id="save" className="flex flex-wrap gap-2">{saveButtons("top")}</div>
+        <span className="text-sm text-stone-600">{saveHelp}</span>
+        <AdminTourController steps={tourSteps} autoStart={tourUnseen} onSeen={markEditorTourSeen} scrollBlock="center"
+          triggerClassName="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-stone-100" />
+      </div>
+      {saveMessages("top")}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
-          <label className="grid gap-1 text-sm font-medium">
+          <label data-tour-id="opening" className="grid gap-1 text-sm font-medium">
             Invitation opening
             <select className={control} value={draft.fields.openingStyle} onChange={(event) => changeOpening(event.target.value)}>
               <optgroup label="Curtain films">
@@ -138,7 +301,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
           </label>
           {draft.fields.openingStyle === "envelope" && <DraftField label="Wax seal initials" value={draft.fields.sealMonogram ?? ""} limit={sealMonogramLimit}
             change={(value) => update("sealMonogram", value)} />}
-          <label className="grid gap-1 text-sm font-medium">
+          <label data-tour-id="artwork" className="grid gap-1 text-sm font-medium">
             Couple artwork
             <select className={control} value={artwork ? "custom" : draft.fields.coupleCaricature} onChange={(event) => {
               if (event.target.value === "custom") return;
@@ -164,8 +327,9 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             <p className="basis-full text-stone-600">Custom artwork is visible in this browser while the editor is open. Choose a built-in option to share a link.</p>
           </div>}
           <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Preview the opening</a>
+          <DraftField label="Custom RSVP questions, one per line" value={rsvpQuestions} limit={800} multiline change={setRsvpQuestions} />
           <h2 className="text-lg font-semibold">Design</h2>
-          <label className="grid gap-1 text-sm font-medium">
+          <label data-tour-id="design" className="grid gap-1 text-sm font-medium">
             Wedding design
             <select value={draft.fields.weddingTheme} className={control} onChange={(event) => update("weddingTheme", event.target.value)}>
               {themes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -180,7 +344,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             </label>
           ))}
           <details open className="rounded-lg border border-stone-200 p-3">
-            <summary className="cursor-pointer font-medium">Wedding information</summary>
+            <summary data-tour-id="details" className="cursor-pointer font-medium">Wedding information</summary>
             <div className="mt-4 grid gap-3">
               {invitationPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
                 change={(value) => update(key, value)} limit={["gift", "closing", "accommodation", "travel", "coupleStory", "heroImage"].includes(key) ? 2000 : 240} multiline={["gift", "closing", "accommodation", "travel", "coupleStory"].includes(key)} />)}
@@ -204,7 +368,7 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             </div>
           </details>
           <details className="rounded-lg border border-stone-200 p-3">
-            <summary className="cursor-pointer font-medium">Ceremony schedule</summary>
+            <summary data-tour-id="schedule" className="cursor-pointer font-medium">Ceremony schedule</summary>
             {draft.schedule.map((item, index) => (
               <fieldset key={item.key} className="mt-4 grid gap-2 rounded border border-stone-200 p-2">
                 <legend className="font-medium">{item.name || "New ceremony"}</legend>
@@ -224,8 +388,13 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
             }))}>Add ceremony</button>
           </details>
           <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setDraft(original); }}>Reset to published settings</button>
+          <div className="grid gap-2 border-t border-stone-200 pt-4">
+            <div className="flex flex-wrap gap-2">{saveButtons("bottom")}</div>
+            <p className="text-sm text-stone-600">{saveHelp}</p>
+            {saveMessages("bottom")}
+          </div>
         </section>
-        <section ref={previewPanel} className="min-w-0 lg:sticky lg:top-4">
+        <section ref={previewPanel} data-tour-id="preview" className="min-w-0 lg:sticky lg:top-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="mr-auto font-semibold">Invitation preview</h2>
             <button className={button} type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
@@ -234,9 +403,9 @@ export function WeddingPreviewEditor({ path, initial, original }: { path: string
               <button className={button} type="button" onClick={() => playOpening(draft)}>Replay opening</button>
             )}
             <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open full preview</a>
-            <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
+            {!own && <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
               {sharing ? "Creating link…" : "Create share link"}
-            </button>
+            </button>}
           </div>
           {!artwork && share?.url && <div className="mb-3 grid gap-2 text-sm">
             <label className="grid gap-1">Read-only link · expires in 7 days

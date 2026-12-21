@@ -10,6 +10,7 @@ import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-
 import { FaqChatbot } from "@/features/admin/support/faq-chatbot";
 import { ActiveEventBanner } from "@/features/admin/events/active-event-banner";
 import { StorageQuotaBanner } from "@/features/admin/storage/storage-quota-banner";
+import { EditWindowBanner } from "@/features/admin/edit-window/edit-window-banner";
 import { NotificationBell } from "@/features/admin/notifications/notification-bell";
 import { AdminNav } from "@/features/admin/components/admin-nav";
 import { ADMIN_NAV } from "@/lib/admin-nav";
@@ -119,6 +120,7 @@ export default async function AdminDashboardLayout({
 
       <ActiveEventBanner admin={admin} />
       <StorageQuotaBanner admin={admin} />
+      <EditWindowBanner admin={admin} />
 
       {/* Bottom padding on phones clears the fixed bottom tab bar (AdminNav). */}
       <main className="mx-auto max-w-6xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:py-8">{children}</main>

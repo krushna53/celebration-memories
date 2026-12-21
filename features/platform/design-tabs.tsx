@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { cn } from "@/lib/utils";
 
 /** The "Designs" menu entry's two pages: wedding designs and every other sample event. */
 const DESIGN_TABS = [
   { id: "wedding", label: "Wedding", href: weddingDesignsHref },
-  { id: "others", label: "Others", href: "/samples" },
+  { id: "others", label: "Others", href: otherDesignsHref },
 ] as const;
 
 export function DesignTabs({ active, className }: { active: (typeof DESIGN_TABS)[number]["id"]; className?: string }) {

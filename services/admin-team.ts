@@ -297,6 +297,11 @@ export interface InviteTeamMemberInput {
   makeEventOwner?: boolean;
   /** Defaults to full access. A reviewer is never made the event owner. */
   role?: TeamRole;
+  /**
+   * Send the set-password link in our own email (weddings) instead of Supabase's generic one. Returns whether it
+   * went; if not, Supabase's email goes instead, so the person is never left without a link.
+   */
+  sendInvite?: (actionLink: string) => Promise<boolean>;
 }
 
 /** Whether the person already had a dashboard login (so they were linked, not invited). */
@@ -323,6 +328,7 @@ export async function inviteTeamMemberByEmail({
   canMakeEventOwner = canAddExistingAccounts,
   makeEventOwner = false,
   role = "client",
+  sendInvite,
 }: InviteTeamMemberInput): Promise<AddTeamMemberOutcome> {
   const trimmedEmail = email.trim().toLowerCase();
   const trimmedName = name.trim();
@@ -338,19 +344,9 @@ export async function inviteTeamMemberByEmail({
   }
 
   const client = supabaseAdmin();
-  const { data, error } = await client.auth.admin.inviteUserByEmail(trimmedEmail, {
-    data: { name: trimmedName },
-    redirectTo: `${SITE_URL}/admin/set-password`,
-  });
-
-  const user = error ? await findExistingAuthUser(trimmedEmail, error) : data.user;
-  if (!user) throw new Error("Failed to send the invite email.");
-  if (error) {
-    const { error: resetError } = await client.auth.resetPasswordForEmail(trimmedEmail, {
-      redirectTo: `${SITE_URL}/admin/set-password`,
-    });
-    if (resetError) throw new Error(`Failed to send the login email: ${resetError.message}`);
-  }
+  const { user, existingLogin } = sendInvite
+    ? await inviteWithOwnEmail(trimmedEmail, trimmedName, sendInvite)
+    : await inviteWithSupabaseEmail(trimmedEmail, trimmedName);
 
   const { error: insertError } = await insertNewMember(user.id, trimmedEmail, trimmedName, eventId, role);
 
@@ -358,10 +354,55 @@ export async function inviteTeamMemberByEmail({
     // The auth user was created but the allowlist row wasn't — undo the
     // auth side so this doesn't leave a half-provisioned account that
     // can never actually reach the dashboard.
-    if (!error) await client.auth.admin.deleteUser(user.id).catch(() => {});
+    if (!existingLogin) await client.auth.admin.deleteUser(user.id).catch(() => {});
     throw new Error(`Failed to grant dashboard access: ${insertError.message}`);
   }
   return { existingAccount: false };
+}
+
+const setPasswordUrl = `${SITE_URL}/admin/set-password`;
+
+/**
+ * Supabase's own invite email; someone who already has a login (but no dashboard account yet) gets its
+ * password-reset email instead, which signs them in without changing anything until they choose a password.
+ */
+async function inviteWithSupabaseEmail(email: string, name: string) {
+  const client = supabaseAdmin();
+  const { data, error } = await client.auth.admin.inviteUserByEmail(email, { data: { name }, redirectTo: setPasswordUrl });
+  const user = error ? await findExistingAuthUser(email, error) : data.user;
+  if (!user) throw new Error("Failed to send the invite email.");
+  if (error) {
+    const { error: resetError } = await client.auth.resetPasswordForEmail(email, { redirectTo: setPasswordUrl });
+    if (resetError) throw new Error(`Failed to send the login email: ${resetError.message}`);
+  }
+  return { user, existingLogin: !!error };
+}
+
+/** The same links, made without Supabase emailing them, then sent in our own email — Supabase's if ours can't go. */
+async function inviteWithOwnEmail(email: string, name: string, send: (actionLink: string) => Promise<boolean>) {
+  const client = supabaseAdmin();
+  const invited = await client.auth.admin.generateLink({ type: "invite", email, options: { data: { name }, redirectTo: setPasswordUrl } });
+  const existingLogin = !!invited.error;
+  const user = invited.error ? await findExistingAuthUser(email, invited.error) : invited.data.user;
+  if (!user) throw new Error("Failed to create the invite.");
+  const link = invited.error
+    ? await client.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: setPasswordUrl } })
+    : invited;
+  if (link.error) {
+    if (!existingLogin) await client.auth.admin.deleteUser(user.id).catch(() => {});
+    throw new Error(`Failed to create the sign-in link: ${link.error.message}`);
+  }
+  if (!(await send(link.data.properties.action_link))) {
+    // A not-yet-confirmed invite can be re-sent by Supabase itself (it makes a fresh link).
+    const { error } = existingLogin
+      ? await client.auth.resetPasswordForEmail(email, { redirectTo: setPasswordUrl })
+      : await client.auth.admin.inviteUserByEmail(email, { data: { name }, redirectTo: setPasswordUrl });
+    if (error) {
+      if (!existingLogin) await client.auth.admin.deleteUser(user.id).catch(() => {});
+      throw new Error(`Failed to send the invite email: ${error.message}`);
+    }
+  }
+  return { user, existingLogin };
 }
 
 export interface AddTeamMemberWithPasswordInput {

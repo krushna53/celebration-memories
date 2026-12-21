@@ -4,11 +4,18 @@ export const weddingThemeRegistry = {
   royalV2: { label: "Royal Punjabi Palace v2", composition: "palace-card" },
   editorial: { label: "Modern Luxury", composition: "editorial" },
   phulkari: { label: "Punjabi Phulkari", composition: "illustrated-arch" },
+  phulkariV2: { label: "Punjabi Phulkari v2", composition: "phulkari-card" },
   cinematic: { label: "Cinematic Wedding", composition: "cinematic" },
-  rajasthani: { label: "Royal Rajasthani", composition: "jharokha" },
-  christian: { label: "Christian Elegance", composition: "botanical" },
-  maharashtrian: { label: "Maharashtrian Tradition", composition: "woven" },
+  rajasthani: { label: "Royal Rajasthani", composition: "rajasthani-card" },
+  christian: { label: "Christian Elegance", composition: "christian-card" },
+  maharashtrian: { label: "Maharashtrian Tradition", composition: "maharashtrian-card" },
   southIndian: { label: "South Indian Heritage", composition: "temple" },
+  // Regional designs: the standalone invite (lib/regional-invite) in a full-screen iframe
+  gujaratiBandhani: { label: "Gujarati Elegance", composition: "regional-invite" },
+  bengaliTopor: { label: "Bengali Heritage", composition: "regional-invite" },
+  teluguPelli: { label: "Telugu Tradition", composition: "regional-invite" },
+  banarasiGhat: { label: "Banarasi Royal", composition: "regional-invite" },
+  vedicMinimal: { label: "Vedic Minimal", composition: "regional-invite" },
 } as const;
 
 export type WeddingThemeId = keyof typeof weddingThemeRegistry;

@@ -153,13 +153,15 @@ export function TeamManager({ memberCap, eventId, currentAdminId, initialMembers
           isOwner={isOwner}
           defaultMakeEventOwner={initiallyAdding}
           onClose={() => setShowAddForm(false)}
-          onAdded={(member, existingAccount) => {
+          onAdded={(member, existingAccount, emailed) => {
             setMembers((prev) => [...prev, member]);
             setShowAddForm(false);
             setNotice(
               existingAccount
                 ? `${member.name || member.email} already had an EveryMoment login, so they've been given access to this event too. They sign in with their usual password and pick it under “Switch event” — we've emailed to let them know.`
-                : null,
+                : emailed
+                  ? `We've emailed ${member.name || member.email} where to sign in. The password isn't in the email — share it with them yourself.`
+                  : null,
             );
           }}
         />
@@ -190,7 +192,7 @@ function AddMemberForm({
   /** Pre-ticked when the owner arrived via "Create Login" on /admin/events — that's someone being set up as this event's owner. */
   defaultMakeEventOwner: boolean;
   onClose: () => void;
-  onAdded: (member: TeamMember, existingAccount: boolean) => void;
+  onAdded: (member: TeamMember, existingAccount: boolean, emailed: boolean) => void;
 }) {
   const [method, setMethod] = useState<"invite" | "password">("invite");
   const [name, setName] = useState("");
@@ -225,7 +227,7 @@ function AddMemberForm({
       return;
     }
 
-    if (result.member) onAdded(result.member, result.existingAccount === true);
+    if (result.member) onAdded(result.member, result.existingAccount === true, result.emailed === true);
   }
 
   return (

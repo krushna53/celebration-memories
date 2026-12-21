@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireAdminForEvent } from "@/services/admin-auth";
+import { contentChangeBlocked } from "@/services/event-edit-window";
 import { withoutPlanLimits } from "@/lib/plan-limits";
 import { getEventById, updateEvent, type EventUpdateInput } from "@/services/events";
 import { snapshotEventSettings } from "@/services/event-snapshots";
@@ -158,6 +159,9 @@ export async function updateEventAction(
   if (admin.role !== "owner") input = withoutPlanLimits(input);
 
   try {
+    // After the editing window closes, page content is frozen (services/event-edit-window.ts).
+    const blocked = await contentChangeBlocked(admin, eventId, input, await getEventById(eventId));
+    if (blocked) return { success: false, error: blocked };
     // Best-effort — never let a snapshot failure block the actual save.
     await snapshotEventSettings(eventId, admin.id).catch((err) => console.error("snapshotEventSettings failed:", err));
     // Private templates (TemplateSummary.access) can only be applied by the people they're shared with.
@@ -204,6 +208,8 @@ export async function updateSectionConfigAction(
   }
 
   try {
+    const blocked = await contentChangeBlocked(admin, eventId, { sectionConfig: config }, await getEventById(eventId));
+    if (blocked) return { success: false, error: blocked };
     await snapshotEventSettings(eventId, admin.id).catch((err) => console.error("snapshotEventSettings failed:", err));
     await updateEvent(eventId, { sectionConfig: config });
     revalidatePath("/admin/event-settings");

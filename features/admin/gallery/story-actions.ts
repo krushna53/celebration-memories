@@ -3,7 +3,7 @@ import { isVideoMedia } from "@/lib/curated-media";
 
 import { revalidatePath } from "next/cache";
 
-import { requireAdminForOrganizerArea } from "@/services/admin-auth";
+import { requireAdminForEditableArea } from "@/services/event-edit-window";
 import { getGalleryPhotoById, getGalleryPhotoPaths } from "@/services/gallery-photos";
 import { publicMediaUrl } from "@/services/uploads";
 import { externalMediaUrl } from "@/services/external-media";
@@ -28,14 +28,14 @@ const fail = (err: unknown) => ({ success: false as const, error: err instanceof
 async function requireAdminForPhoto(id: string) {
   const photo = await getGalleryPhotoById(id);
   if (!photo) throw new Error("Photo not found.");
-  const admin = await requireAdminForOrganizerArea(photo.eventId, "gallery");
+  const admin = await requireAdminForEditableArea(photo.eventId, "gallery");
   if (isVideoMedia(photo.url)) throw new Error("This tool is available for photos only.");
   return { admin, photo };
 }
 
 export async function createGalleryPairAction(eventId: string, thenPhotoId: string, nowPhotoId: string, caption: string) {
   try {
-    await requireAdminForOrganizerArea(eventId, "gallery");
+    await requireAdminForEditableArea(eventId, "gallery");
     await createGalleryPair({ eventId, thenPhotoId, nowPhotoId, caption: caption.slice(0, 200) });
     revalidate();
     return { success: true as const };
@@ -46,7 +46,7 @@ export async function createGalleryPairAction(eventId: string, thenPhotoId: stri
 
 export async function deleteGalleryPairAction(eventId: string, pairId: string) {
   try {
-    await requireAdminForOrganizerArea(eventId, "gallery");
+    await requireAdminForEditableArea(eventId, "gallery");
     await deleteGalleryPair(eventId, pairId);
     revalidate();
     return { success: true as const };

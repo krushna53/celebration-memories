@@ -1,7 +1,11 @@
-import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import type { WeddingThemeId } from "@/lib/wedding-themes";
+import { regionalInviteCatalog } from "@/lib/wedding-regional-themes";
 
-export const weddingDesignsHref = `/events/${PUNJABI_DEMO_SLUG}/designs`;
+/** Generic "Designs" gallery URLs: wedding designs and every other occasion (birthdays, reunions…). */
+export const weddingDesignsHref = "/designs/wedding";
+export const otherDesignsHref = "/designs/others";
+/** The design editor for the Punjabi demo wedding (every "Edit design" link opens it). */
+export const WEDDING_EDITOR_PATH = "/events/wedding/edit";
 
 interface WeddingPreviewDesign {
   slug: string;
@@ -9,6 +13,8 @@ interface WeddingPreviewDesign {
   theme: WeddingThemeId;
   opening: string;
   image: string;
+  /** One line under the name in the gallery (the regional designs). */
+  description?: string;
 }
 
 export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
@@ -16,6 +22,7 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "royal-punjabi-palace-v2", label: "Royal Punjabi Palace v2", theme: "royalV2", opening: "curtain-gold", image: "royal-palace-v2.webp" },
   { slug: "modern-luxury", label: "Modern Luxury", theme: "editorial", opening: "ivory-rose", image: "editorial-decor.webp" },
   { slug: "punjabi-phulkari", label: "Punjabi Phulkari", theme: "phulkari", opening: "curtain-phulkari", image: "phulkari-couple.webp" },
+  { slug: "punjabi-phulkari-v2", label: "Punjabi Phulkari v2", theme: "phulkariV2", opening: "curtain-phulkari-v2", image: "phulkari-decor.webp" },
   { slug: "cinematic-wedding", label: "Cinematic Wedding", theme: "cinematic", opening: "curtain-velvet", image: "cinematic-decor.webp" },
   { slug: "royal-rajasthani", label: "Royal Rajasthani", theme: "rajasthani", opening: "palace-gold", image: "rajasthani-decor.webp" },
   { slug: "christian-elegance", label: "Christian Elegance", theme: "christian", opening: "curtain-ivory", image: "christian-decor.webp" },
@@ -23,6 +30,10 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "south-indian-heritage", label: "South Indian Heritage", theme: "southIndian", opening: "ivory-wax", image: "south-indian-decor.webp" },
   { slug: "royal-wax-seal", label: "Royal Wax Seal", theme: "royal", opening: "envelope", image: "royal-decor.webp" },
   { slug: "candlelit-envelope", label: "Candlelit Envelope", theme: "cinematic", opening: "burgundy", image: "cinematic-detail.webp" },
+  // Regional designs (lib/wedding-regional-themes.ts): the invite has its own seal-and-ribbon opening
+  ...regionalInviteCatalog.map(({ theme, id, slug, label, description }) => ({
+    slug, label, theme: theme as WeddingThemeId, opening: "none", image: `regional/${id}/card.webp`, description,
+  })),
 ];
 
 export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
@@ -31,5 +42,10 @@ export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
     openingStyle: design.opening,
     coupleCaricature: "theme-default",
   });
-  return `/events/${PUNJABI_DEMO_SLUG}/edit?${selection}`;
+  return `${WEDDING_EDITOR_PATH}?${selection}`;
+}
+
+/** The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor. */
+export function weddingDesignSlugFor(theme: string | undefined, opening: string | undefined): string {
+  return weddingPreviewCatalog.find((design) => design.theme === theme && design.opening === opening)?.slug ?? "custom";
 }

@@ -12,13 +12,31 @@ const inputClasses =
 /**
  * Where a team-invite email (services/admin-team.ts's
  * inviteTeamMemberByEmail, via Supabase's auth.admin.inviteUserByEmail)
- * sends the invitee. Supabase's client SDK parses the invite/recovery
- * token out of the URL on load and establishes a session automatically
- * (createBrowserClient's default detectSessionInUrl behavior) — this
- * page just needs to confirm that happened, then let them set a
- * password via auth.updateUser(). Nothing else in the app previously
- * needed a "consume a Supabase invite link" page.
+ * sends the invitee, then lets them set a password via auth.updateUser().
+ *
+ * Invite and password-reset links are made server-side, so Supabase sends
+ * the invitee back with the session in the URL hash (#access_token=…).
+ * The browser client (@supabase/ssr) only accepts PKCE (?code=) callbacks
+ * and ignores that hash, so the session is taken from it here.
  */
+async function sessionFromLink(): Promise<boolean> {
+  const supabase = supabaseBrowser();
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const query = new URLSearchParams(window.location.search);
+  const accessToken = hash.get("access_token");
+  const refreshToken = hash.get("refresh_token");
+  if (accessToken && refreshToken) {
+    const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    // Keep the tokens out of the address bar and browser history.
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+    return !error && !!data.session;
+  }
+  // An expired or already-used link: say so, even if this browser is signed in as someone else.
+  if (hash.get("error_code") || hash.get("error") || query.get("error_code") || query.get("error")) return false;
+  const { data } = await supabase.auth.getSession();
+  return !!data.session;
+}
+
 export default function SetPasswordPage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
@@ -30,10 +48,10 @@ export default function SetPasswordPage() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    supabaseBrowser()
-      .auth.getSession()
-      .then(({ data }) => {
-        setHasSession(!!data.session);
+    sessionFromLink()
+      .catch(() => false)
+      .then((signedIn) => {
+        setHasSession(signedIn);
         setCheckingSession(false);
       });
   }, []);

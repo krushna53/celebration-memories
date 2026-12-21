@@ -3,7 +3,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { getCashfreeOrder, isCashfreeOrderPaid } from "@/lib/cashfree";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { weddingPublicationPrice } from "@/lib/wedding-publication";
+import { editUnlockPrice, weddingPublicationPriceFor } from "@/lib/wedding-publication";
 import { PUNJABI_DEMO_SLUG } from "@/features/client-access/wedding-fields";
 import { cashfreeSettings } from "@/services/cashfree-settings";
 
@@ -16,7 +16,9 @@ export interface WeddingPublicationOrder {
   event_id: string;
   event_version: string;
   customer_phone: string;
-  status: "pending" | "published" | "review" | "expired";
+  guided_review: boolean;
+  kind: "publish" | "edit";
+  status: "paid" | "pending" | "published" | "review" | "expired";
 }
 
 export async function getWeddingPublicationOrder(id: string, userId?: string) {
@@ -30,15 +32,16 @@ export async function getWeddingPublicationOrder(id: string, userId?: string) {
 
 export async function reconcileWeddingPublication(id: string, userId?: string) {
   const order = await getWeddingPublicationOrder(id, userId);
-  if (!order || order.status === "published" || order.status === "review") return order?.status;
+  if (!order || order.status === "paid" || order.status === "published" || order.status === "review") return order?.status;
   if ((await cashfreeSettings()).environment !== "production") throw new Error("Production Cashfree configuration is required.");
 
   const orderId = weddingOrderPrefix + id;
   const verified = await getCashfreeOrder(orderId);
-  if (isCashfreeOrderPaid(verified, {
-    orderId, amount: weddingPublicationPrice.amountPaise / 100, currency: weddingPublicationPrice.currency,
-  })) {
-    const { data, error } = await supabaseAdmin().rpc("confirm_wedding_publication", { target: id });
+  const price = order.kind === "edit" ? editUnlockPrice : weddingPublicationPriceFor(order.design_slug);
+  if (isCashfreeOrderPaid(verified, { orderId, amount: price.amountPaise / 100, currency: price.currency })) {
+    const confirm = order.kind === "edit" ? "confirm_event_edit_payment"
+      : order.guided_review ? "confirm_guided_wedding_payment" : "confirm_wedding_publication";
+    const { data, error } = await supabaseAdmin().rpc(confirm, { target: id });
     if (error) throw error;
     if (data === "published") revalidatePath(`/events/${PUNJABI_DEMO_SLUG}`, "layout");
     return data as WeddingPublicationOrder["status"];

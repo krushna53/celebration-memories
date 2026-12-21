@@ -7,7 +7,7 @@ import { Loader2, Save, ScanText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EVENT_CATEGORY_LABELS, getEventFieldCopy } from "@/lib/event-category";
 import { categoryOptionsBySegment } from "@/lib/event-segment";
-import { buildEventSlugSuggestion, isValidSlug } from "@/lib/slug";
+import { buildEventSlugSuggestion, isReservedSlug, isValidSlug, RESERVED_SLUG_MESSAGE } from "@/lib/slug";
 import { zonedInputValueToUtcIso, utcIsoToZonedInputValue, listSupportedTimezones } from "@/lib/timezone";
 import { buildMapsEmbedUrl, buildMapsSearchUrl } from "@/lib/maps";
 import { placeFullAddress, type PlaceSuggestion } from "@/lib/place-search";
@@ -176,6 +176,10 @@ export function EventBasicsForm({ token, event, updateAction, nextHref, prefille
     setError(null);
 
     const normalizedSlug = form.slug.trim().toLowerCase();
+    if (isReservedSlug(normalizedSlug)) {
+      setSlugError(RESERVED_SLUG_MESSAGE);
+      return;
+    }
     if (!isValidSlug(normalizedSlug)) {
       setSlugError(
         "URL slug must be 3-80 characters: lowercase letters, numbers, and hyphens only (no leading, trailing, or double hyphens).",

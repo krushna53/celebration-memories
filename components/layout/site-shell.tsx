@@ -58,7 +58,7 @@ export function SiteShell({
 }: SiteShellProps) {
   return (
     <>
-      {!hideNavbar && <PlatformChrome>
+      {!hideNavbar && <PlatformChrome headerOrFooter>
         <Navbar
           honoreeName={honoreeName}
           navLinks={navLinks}
@@ -69,7 +69,7 @@ export function SiteShell({
       </PlatformChrome>}
       <main>{children}</main>
       <PlatformChrome>
-        {hideFooter ? null : <Footer designerCredit={designerCredit} variant={footerVariant} />}
+        {hideFooter ? null : <PlatformChrome headerOrFooter><Footer designerCredit={designerCredit} variant={footerVariant} /></PlatformChrome>}
         {hideChatWidget ? null : <SupportChatWidget />}
       </PlatformChrome>
     </>

@@ -14,7 +14,8 @@ export type AdminNotificationType =
   | "event_payment_settings_submitted"
   | "event_payment_settings_reviewed"
   | "rsvp_payment_submitted"
-  | "rsvp_payment_received";
+  | "rsvp_payment_received"
+  | "wedding_changed";
 
 export interface AdminNotification {
   id: string;
@@ -204,6 +205,14 @@ export async function notifyOwnersOfEventPaymentSettingsSubmission(params: {
       }),
     ),
   );
+}
+
+/** A couple's paid wedding invitation changed in a way the platform owner should see (see features/weddings/guided-actions.ts). */
+export async function notifyOwnersOfWeddingChange(params: { eventId: string; title: string; body: string }): Promise<void> {
+  const owners = await getOwnersToNotify();
+  await Promise.all(owners.map((owner) => createAdminNotification({
+    adminId: owner.id, eventId: params.eventId, type: "wedding_changed", title: params.title, body: params.body, link: "/admin/editing",
+  })));
 }
 
 /** The owner approved or rejected a client's submitted payment settings — see features/admin/payment-settings-review/actions.ts. */

@@ -3,7 +3,7 @@ import { assertEventMediaPath, isVideoMedia } from "@/lib/curated-media";
 
 import { revalidatePath } from "next/cache";
 
-import { requireAdminForOrganizerArea } from "@/services/admin-auth";
+import { requireAdminForEditableArea } from "@/services/event-edit-window";
 import { createSignedGalleryUpload } from "@/services/uploads";
 import {
   createGalleryPhoto,
@@ -40,7 +40,7 @@ export async function requestGalleryUploadUrlAction(
   fileSize: number,
 ) {
   try {
-    await requireAdminForOrganizerArea(eventId, "gallery");
+    await requireAdminForEditableArea(eventId, "gallery");
     const upload = await createSignedGalleryUpload({ eventId, fileName, contentType, fileSize });
     return { success: true as const, data: upload };
   } catch (err) {
@@ -56,7 +56,7 @@ export async function confirmGalleryUploadAction(
   options?: GalleryUploadOptions,
 ) {
   try {
-    const admin = await requireAdminForOrganizerArea(eventId, "gallery");
+    const admin = await requireAdminForEditableArea(eventId, "gallery");
     // Best-effort — never let a snapshot failure block the actual save.
     await snapshotGallery(eventId, admin.id).catch((err) => console.error("snapshotGallery failed:", err));
     assertEventMediaPath(eventId, path);
@@ -74,7 +74,7 @@ export async function confirmGalleryUploadAction(
 async function requireAdminForPhoto(id: string) {
   const photo = await getGalleryPhotoById(id);
   if (!photo) throw new Error("Photo not found.");
-  const admin = await requireAdminForOrganizerArea(photo.eventId, "gallery");
+  const admin = await requireAdminForEditableArea(photo.eventId, "gallery");
   return { admin, photo };
 }
 
@@ -105,7 +105,7 @@ export async function reorderGalleryPhotosAction(orderedIds: string[]) {
     if (orderedIds.length === 0) return { success: true as const };
     const first = await getGalleryPhotoById(orderedIds[0]!);
     if (!first) throw new Error("Photo not found.");
-    await requireAdminForOrganizerArea(first.eventId, "gallery");
+    await requireAdminForEditableArea(first.eventId, "gallery");
     await reorderGalleryPhotos(orderedIds);
     revalidateGalleryPaths();
     return { success: true as const };
@@ -153,7 +153,7 @@ export async function applyGalleryTagSuggestionsAction(
   updates: Array<{ id: string } & GalleryTagSuggestion>,
 ) {
   try {
-    const admin = await requireAdminForOrganizerArea(eventId, "gallery");
+    const admin = await requireAdminForEditableArea(eventId, "gallery");
     const allowed = new Set(["childhood", "wedding", "family", "friends", "travel", "grandchildren"]);
     const valid: typeof updates = [];
     for (const update of updates) {

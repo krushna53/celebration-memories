@@ -428,3 +428,80 @@
 }
 
 .artworkFallback { display: block; aspect-ratio: 3 / 2; background: var(--scene) center / cover; }
+
+/* Phulkari hero: one picture, framed in an arch on deep magenta with a faint stitched lattice,
+   instead of the busy tassel scene showing round its edges. */
+.phulkari .hero:has(.artwork) {
+  padding-top: clamp(1.25rem, 3.5vw, 2.75rem);
+  background:
+    repeating-linear-gradient(45deg, #fbc84b12 0 2px, transparent 2px 24px),
+    repeating-linear-gradient(-45deg, #fbc84b12 0 2px, transparent 2px 24px),
+    radial-gradient(ellipse 80% 65% at 50% 32%, #c41b5f 0%, #9b0640 55%, #780332 100%);
+}
+.phulkari .hero .artwork {
+  width: min(calc(100% - 2rem), 52rem);
+  overflow: hidden;
+  border: 5px solid #fbc84b;
+  border-radius: 48% 48% 1.2rem 1.2rem / 24% 24% 1.2rem 1.2rem;
+  box-shadow: 0 0 0 3px #b52465, 0 0 0 7px #ef8f32, 0 22px 45px #3a00185c;
+}
+.phulkari .hero .artwork img { display: block; }
+@media (max-width: 35rem) {
+  .phulkari .hero .artwork { width: calc(100% - 1.5rem); border-width: 4px; border-radius: 46% 46% 1rem 1rem / 20% 20% 1rem 1rem; }
+}
+
+/* ---------- Phulkari: stitched cards, roomier ceremonies, tighter spacing, a stronger hero ---------- */
+.phulkari .invitation > p { font-size: clamp(1.05rem, 2vw, 1.3rem); color: #5a1530; }
+.phulkari .invitation h1 { font-size: clamp(2.6rem, 7.2vw, 6.4rem); }
+.phulkari .invitation time {
+  padding: .35rem 1.15rem;
+  border: 2px dotted #ef8f32;
+  border-radius: 99rem;
+  background: #fff3d6;
+  color: #9b0640;
+  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
+}
+.phulkari :is([id="ceremonies"], [id="guest-details"]) { padding-block: clamp(2rem, 4vw, 3.5rem); }
+.phulkari [id="closing"] { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
+/* bagh corners: little stitched triangles in marigold and magenta, a dotted border, a flower on top */
+.phulkari li.ceremony,
+.phulkari :is([id="guest-details"], [id="welcome"]) > div > div {
+  position: relative;
+  border: 3px dotted #ef8f32;
+  border-radius: 1rem;
+  background:
+    linear-gradient(135deg, #ef8f32 0 9px, transparent 9px) top left / 20px 20px no-repeat,
+    linear-gradient(225deg, #c2185b 0 9px, transparent 9px) top right / 20px 20px no-repeat,
+    linear-gradient(45deg, #c2185b 0 9px, transparent 9px) bottom left / 20px 20px no-repeat,
+    linear-gradient(315deg, #ef8f32 0 9px, transparent 9px) bottom right / 20px 20px no-repeat,
+    var(--card);
+  box-shadow: 0 0 0 4px var(--card), 0 0 0 6px #c2185b2e, 0 12px 26px #7a033214;
+}
+.phulkari :is([id="guest-details"], [id="welcome"]) > div > div { padding-top: 1.6rem; }
+.phulkari :is([id="guest-details"], [id="welcome"]) > div > div::before {
+  content: "✿";
+  position: absolute;
+  top: -.95rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 .45rem;
+  background: var(--paper);
+  color: #c2185b;
+  font-size: 1.3rem;
+  line-height: 1.4;
+}
+@media (min-width: 55rem) {
+  .phulkari [id="ceremonies"] ol { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 62rem; gap: 1.4rem; }
+  .phulkari li.ceremony { grid-template-columns: clamp(7rem, 12vw, 10rem) minmax(0, 1fr); }
+  .phulkari li.ceremony:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - .7rem); }
+}
+
+/* Wide screens: slimmer photo column so names like "Nichayathartham" don't break, and a lone last card sits centred. */
+@media (min-width: 55rem) {
+  :is(.editorial,.cinematic,.rajasthani,.maharashtrian,.southIndian) ol:has(> li.ceremony) { display: flex; flex-wrap: wrap; justify-content: center; }
+  :is(.editorial,.cinematic,.rajasthani,.maharashtrian,.southIndian) li.ceremony {
+    flex: 0 1 calc((100% - 2rem) / 3);
+    grid-template-columns: clamp(4.5rem, 8vw, 6.5rem) minmax(0, 1fr);
+  }
+  :is(.editorial,.cinematic,.rajasthani,.maharashtrian,.southIndian) li.ceremony h3 { overflow-wrap: normal; hyphens: auto; }
+}

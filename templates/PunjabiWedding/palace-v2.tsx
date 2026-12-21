@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { CopyHashtag, FallingPetals, PalaceReveal } from "./palace-v2-motion";
 import type { ReactNode } from "react";
 import { ArrowRight, BedDouble, CalendarDays, Gift, Info, MapPin, Plane } from "lucide-react";
 
@@ -90,9 +91,11 @@ const GUEST_ICONS: Record<PalaceGuestCard["key"], ReactNode> = {
 };
 
 export function PalaceV2({
-  title, bride, groom, intro, date, startAt, venue, artwork, customArtwork, countdown,
+  hashtag, title, bride, groom, intro, date, startAt, venue, artwork, customArtwork, countdown,
   schedule, scheduleTitle, welcome, explore, rsvp, guestTitle, guestCards, closing, children,
 }: {
+  /** Shown with a copy button so guests can tag their photos. */
+  hashtag?: string;
   title: string;
   bride?: string;
   groom?: string;
@@ -117,6 +120,8 @@ export function PalaceV2({
   const families = welcome && (welcome.brideParents || welcome.groomParents);
   return (
     <div className={styles.frame}>
+      <FallingPetals />
+      <PalaceReveal>
       <span className={styles.cornerSprig} aria-hidden="true" />
       <header className={styles.hero}>
         <div className={styles.art}>
@@ -136,15 +141,15 @@ export function PalaceV2({
         <div className={styles.invite}>
           {intro && <p className={styles.intro}>{intro}</p>}
           <Flourish />
-          <h1 id="punjabi-wedding-title" tabIndex={-1}>
+          <h1 data-reveal id="punjabi-wedding-title" tabIndex={-1}>
             {bride && groom ? <><span>{bride} &amp;</span> <span>{groom}</span></> : title}
           </h1>
           {date && (
-            <p className={styles.datePill}>
+            <p data-reveal className={styles.datePill}>
               <CalendarDays size={18} strokeWidth={1.8} aria-hidden="true" /> <time dateTime={startAt}>{date}</time>
             </p>
           )}
-          {venue && <p className={styles.venue}><MapPin size={15} strokeWidth={2.4} aria-hidden="true" /> {venue}</p>}
+          {venue && <p data-reveal className={styles.venue}><MapPin size={15} strokeWidth={2.4} aria-hidden="true" /> {venue}</p>}
           <Flourish className={styles.flourishSmall} />
         </div>
       </header>
@@ -154,7 +159,7 @@ export function PalaceV2({
       {(schedule.length > 0 || welcome) && (
         <div className={`${styles.pair} ${schedule.length && welcome ? "" : styles.pairSingle}`}>
           {schedule.length > 0 && (
-            <section id="ceremonies" className={`${styles.card} ${styles.ceremonies}`}>
+            <section data-reveal id="ceremonies" className={`${styles.card} ${styles.ceremonies}`}>
               <h2>{scheduleTitle}</h2>
               <ol>
                 {schedule.map((ceremony, index) => (
@@ -170,7 +175,7 @@ export function PalaceV2({
             </section>
           )}
           {welcome && (
-            <section id="welcome" className={`${styles.card} ${styles.welcome}`}>
+            <section data-reveal id="welcome" className={`${styles.card} ${styles.welcome}`}>
               <h2>{welcome.title}</h2>
               {welcome.message && <p className={styles.message}>{welcome.message}</p>}
               {families && (
@@ -194,10 +199,10 @@ export function PalaceV2({
 
       {guestCards.length > 0 && (
         <section id="guest-details" className={styles.guests}>
-          <h2>{guestTitle}</h2>
+          <h2 data-reveal>{guestTitle}</h2>
           <ul>
-            {guestCards.map((card) => (
-              <li key={card.key} className={styles.guestCard}>
+            {guestCards.map((card, index) => (
+              <li data-reveal key={card.key} className={styles.guestCard} style={{ transitionDelay: `${(index % 3) * 120}ms` }}>
                 <span className={styles.guestIcon}>{GUEST_ICONS[card.key]}</span>
                 <h3>{card.title}</h3>
                 {card.lines.filter(Boolean).map((line) => <p key={line}>{line}</p>)}
@@ -205,6 +210,13 @@ export function PalaceV2({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {hashtag && (
+        <section data-reveal id="hashtag" className={styles.hashtagCard}>
+          <h2>Tag your photos and be part of our story</h2>
+          <CopyHashtag hashtag={hashtag} />
         </section>
       )}
 
@@ -217,10 +229,11 @@ export function PalaceV2({
             <span className={`${styles.flora} ${styles.floraFoot}`} />
           </span>
         ))}
-        {closing && <p>{closing}</p>}
-        <h2>{title}</h2>
+        {closing && <p data-reveal>{closing}</p>}
+        <h2 data-reveal>{title}</h2>
         <Fleur />
       </section>
+      </PalaceReveal>
     </div>
   );
 }

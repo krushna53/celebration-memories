@@ -1,0 +1,348 @@
+/* Punjabi Phulkari v2 (phulkari-v2.tsx): magenta, marigold and gold on warm paper. */
+.page {
+  --pv-magenta: #a3123f;
+  --pv-deep: #7a0332;
+  --pv-gold: #d9a441;
+  --pv-marigold: #ef7d1a;
+  --pv-paper: #fdf1d8;
+  --pv-card: #fff7e6;
+  --pv-ink: #3d1a22;
+  --pv-display: var(--font-playfair), Georgia, serif;
+  --pv-body: var(--font-poppins), system-ui, sans-serif;
+  color: var(--pv-ink);
+  font-family: var(--pv-body);
+  background:
+    repeating-linear-gradient(45deg, #c2185b08 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(-45deg, #c2185b08 0 1px, transparent 1px 26px),
+    var(--pv-paper);
+  overflow-x: clip;
+}
+.page :is(h1, h2, h3) { font-family: var(--pv-display); font-style: italic; color: var(--pv-magenta); }
+.mirror { transform: scaleX(-1); }
+
+/* ---------- Hero: drapes and tassels, the couple, a scalloped card in flowers ---------- */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  padding: clamp(1rem, 3vw, 2.5rem) 1rem clamp(2.5rem, 5vw, 4rem);
+  text-align: center;
+  background: radial-gradient(ellipse 60% 55% at 50% 38%, #ffcf7a55, transparent 70%), #8c0a3b;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/punjabi-wedding/phulkari-decor.webp") center top / cover no-repeat;
+  filter: saturate(1.15);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 30%;
+  z-index: -1;
+  background: linear-gradient(transparent, #7a033299);
+}
+.couple {
+  width: min(100%, 40rem);
+  -webkit-mask-image: radial-gradient(ellipse 52% 56% at 50% 44%, #000 50%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 56% at 50% 44%, #000 50%, transparent 100%);
+}
+.coupleImage { display: block; width: 100%; height: auto; }
+.coupleFallback { display: block; aspect-ratio: 3 / 2; background: #b3124c; }
+.card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .55rem;
+  width: min(100%, 36rem);
+  margin-top: clamp(-7rem, -12vw, -3rem);
+  padding: clamp(1.6rem, 4vw, 2.4rem) clamp(1.2rem, 4vw, 2.6rem) clamp(1.5rem, 3.5vw, 2.2rem);
+  border: 2px solid var(--pv-gold);
+  border-radius: 46% 46% 1.4rem 1.4rem / 3.2rem 3.2rem 1.4rem 1.4rem;
+  background: radial-gradient(ellipse at 50% 30%, #fffaf0, var(--pv-card) 60%, #fbe8c4);
+  box-shadow: inset 0 0 0 5px var(--pv-card), inset 0 0 0 6.5px #d9a44199, 0 22px 50px #3a001866;
+}
+/* flowers growing round both sides of the card */
+.card::before, .card::after {
+  content: "";
+  position: absolute;
+  bottom: -1.2rem;
+  width: clamp(5rem, 15vw, 9rem);
+  aspect-ratio: 185 / 305;
+  background: url("/punjabi-wedding/phulkari-sprig.svg") no-repeat bottom / contain;
+  pointer-events: none;
+}
+.card::before { left: clamp(-6.5rem, -11vw, -2.4rem); }
+.card::after { right: clamp(-6.5rem, -11vw, -2.4rem); transform: scaleX(-1); }
+.intro { margin: 0; max-width: 30ch; font-size: clamp(.95rem, 1.8vw, 1.1rem); color: #5a1530; text-wrap: balance; }
+.card h1 {
+  margin: 0;
+  font-size: clamp(2.3rem, 6.4vw, 4.2rem);
+  font-weight: 700;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.card h1 span { display: inline-block; }
+.card h1:focus { outline: none; }
+.date { display: inline-flex; align-items: center; gap: .5rem; margin: .2rem 0 0; font-size: clamp(1rem, 2vw, 1.2rem); font-weight: 500; }
+.date svg { color: var(--pv-magenta); }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .95rem;
+  border: 1px solid #e7c58a;
+  border-radius: 99rem;
+  background: #f9e3b8;
+  color: #6b3a12;
+  font: 500 .95rem/1.3 var(--pv-body);
+  cursor: pointer;
+}
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: .5rem; }
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem 1.5rem;
+  border: 1.5px solid var(--pv-gold);
+  border-radius: 99rem;
+  background: linear-gradient(180deg, #b3164a, var(--pv-deep));
+  box-shadow: 0 8px 20px #7a033240;
+  color: #fff6e6;
+  font-size: .95rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform .25s ease, filter .25s ease;
+}
+.actions a:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.actions a.quiet { background: #fff7e6; color: var(--pv-magenta); box-shadow: none; }
+
+/* ---------- Countdown on a magenta band ---------- */
+.countdown {
+  position: relative;
+  padding: clamp(1.4rem, 3vw, 2rem) 1rem clamp(1.8rem, 3.5vw, 2.4rem);
+  text-align: center;
+  color: #fff3dc;
+  background:
+    repeating-linear-gradient(45deg, #ffd27a10 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, #a3123f, #7a0332);
+  border-block: 3px solid var(--pv-gold);
+  border-radius: 0 0 50% 50% / 0 0 1.6rem 1.6rem;
+}
+.countdown h2 { margin: 0 0 .6rem; color: #ffe8b8; font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 500; }
+.countRow { display: flex; align-items: center; justify-content: center; gap: clamp(.5rem, 3vw, 2rem); }
+.countRow dl { display: grid; grid-template-columns: repeat(4, minmax(3.6rem, 6rem)); margin: 0; }
+.countRow dl > div { display: flex; flex-direction: column-reverse; align-items: center; padding-inline: .4rem; }
+.countRow dl > div + div { border-inline-start: 1px solid #ffd27a80; }
+.countRow dd { margin: 0; font: 500 clamp(1.8rem, 5vw, 2.8rem)/1.1 var(--pv-display); font-variant-numeric: lining-nums tabular-nums; color: #fff; }
+.countRow dt { font-size: clamp(.62rem, 1.4vw, .75rem); letter-spacing: .14em; text-transform: uppercase; color: #ffd9a0; }
+.countOrnament { width: clamp(4rem, 14vw, 10rem); color: var(--pv-gold); }
+
+/* ---------- Sections on paper ---------- */
+.section { position: relative; padding: clamp(2.2rem, 5vw, 3.8rem) 1rem; text-align: center; }
+.section > h2, .titleRow h2, .cartouche h2 { margin: 0; font-size: clamp(1.9rem, 4.6vw, 3rem); font-weight: 700; }
+.kicker { margin: 0 0 .5rem; font-size: .75rem; letter-spacing: .22em; text-transform: uppercase; color: #8a5a2a; }
+.kicker::before, .kicker::after { content: " — "; color: var(--pv-gold); }
+.message { max-width: 44rem; margin: .7rem auto 0; line-height: 1.7; }
+.welcome::before, .welcome::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  width: clamp(4.5rem, 12vw, 8.5rem);
+  aspect-ratio: 185 / 305;
+  background: url("/punjabi-wedding/phulkari-sprig.svg") no-repeat top / contain;
+  opacity: .95;
+  pointer-events: none;
+}
+.welcome::before { left: 0; }
+.welcome::after { right: 0; transform: scaleX(-1); }
+.families { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; max-width: 42rem; margin: 1.6rem auto 0; }
+.families > div, .guests > li, .ceremonies > li {
+  border: 1px solid #e3c48f;
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #fffaf0, #fdf0d6);
+  box-shadow: 0 10px 24px #7a033212, inset 0 0 0 4px #fffaf0, inset 0 0 0 5px #e9d2a6;
+}
+.families > div { padding: 1.1rem 1rem; }
+.families h3 { margin: 0 0 .3rem; font-size: 1.3rem; font-weight: 600; }
+.families p { margin: 0; font-size: .9rem; }
+
+.titleRow, .cartouche { display: flex; align-items: center; justify-content: center; gap: clamp(.4rem, 2vw, 1rem); margin-bottom: clamp(1.4rem, 3vw, 2rem); }
+.titleRow .ornament { width: clamp(3.5rem, 12vw, 8rem); color: var(--pv-gold); }
+.cartouche h2 { padding: .35rem clamp(1rem, 4vw, 2.2rem); border: 1.5px solid var(--pv-gold); border-radius: 99rem; background: #fff7e6; box-shadow: inset 0 0 0 4px #fff7e6, inset 0 0 0 5px #d9a44180; }
+.medallion { width: clamp(1.8rem, 4vw, 2.6rem); color: #c2185b; flex: none; }
+
+.ceremonies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 1.1rem; max-width: 60rem; margin: 0 auto; padding: 0; list-style: none; text-align: start; }
+.ceremonies > li { display: grid; grid-template-columns: clamp(5.5rem, 26%, 8.5rem) minmax(0, 1fr); gap: .9rem; padding: .55rem; }
+.ceremonyPhoto { width: 100%; height: 100%; min-height: 9rem; object-fit: cover; border-radius: .7rem; }
+.ceremonies h3 { margin: .25rem 0 .35rem; font-size: 1.3rem; font-weight: 700; }
+.meta { display: flex; align-items: flex-start; gap: .35rem; margin: .15rem 0; font-size: .85rem; line-height: 1.45; }
+.meta svg { flex: none; margin-top: .15em; color: #c2185b; }
+.details { margin: .45rem 0 0; font-size: .88rem; line-height: 1.55; }
+
+.guests { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; max-width: 66rem; margin: 0 auto; padding: 0; list-style: none; }
+.guests > li { padding: 1.3rem 1.1rem 1.2rem; }
+.guestIcon { display: inline-grid; place-items: center; color: #c2185b; }
+.guests h3 { margin: .35rem 0 .45rem; font-size: 1.25rem; font-weight: 700; }
+.guests p { margin: .15rem 0; font-size: .9rem; line-height: 1.55; }
+.guests a { display: inline-block; margin-top: .5rem; color: var(--pv-magenta); font-weight: 500; }
+.map { display: block; width: min(100%, 66rem); height: clamp(15rem, 34vw, 22rem); margin: 1.2rem auto 0; border: 1.5px solid #e3c48f; border-radius: 1rem; background: #f3e6cf; }
+.extras { position: relative; }
+
+/* ---------- Closing on magenta, flowers in the corners ---------- */
+.closing {
+  position: relative;
+  padding: clamp(3rem, 6vw, 4.5rem) 1rem clamp(2.5rem, 5vw, 3.5rem);
+  text-align: center;
+  color: #fff3dc;
+  background:
+    repeating-linear-gradient(45deg, #ffd27a10 0 1px, transparent 1px 22px),
+    radial-gradient(ellipse at 50% 0%, #b3164a, #7a0332 70%);
+  border-top: 3px solid var(--pv-gold);
+  border-radius: 50% 50% 0 0 / 2rem 2rem 0 0;
+}
+.closing::before, .closing::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: clamp(5rem, 14vw, 9.5rem);
+  aspect-ratio: 185 / 305;
+  background: url("/punjabi-wedding/phulkari-sprig.svg") no-repeat bottom / contain;
+  pointer-events: none;
+}
+.closing::before { left: .3rem; }
+.closing::after { right: .3rem; transform: scaleX(-1); }
+.closing > p { margin: 0 auto .4rem; max-width: 40rem; }
+.closing h2 { margin: 0; color: #ffe8b8; font-size: clamp(1.9rem, 5vw, 3.2rem); font-weight: 600; }
+.closingFlourish { display: flex; align-items: center; justify-content: center; gap: .3rem; margin-top: .5rem; color: var(--pv-gold); }
+.closingFlourish .ornament { width: clamp(4.5rem, 14vw, 8rem); }
+.closingFlourish .medallion { width: 1.8rem; color: #ff8fc4; }
+.closingTag { display: grid; justify-items: center; gap: .45rem; margin-top: 1.4rem; }
+.closingTag p { margin: 0; font-size: .95rem; color: #ffe3c2; }
+
+@media (max-width: 40rem) {
+  .card::before, .card::after { width: 4rem; bottom: -.5rem; }
+  .card::before { left: -1.6rem; }
+  .card::after { right: -1.6rem; }
+  .welcome::before, .welcome::after { width: 3.6rem; opacity: .75; }
+  .countOrnament { display: none; }
+  .ceremonies > li { grid-template-columns: 6rem minmax(0, 1fr); }
+}
+@media (min-width: 56rem) {
+  .ceremonies > li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - .55rem); }
+}
+/* phones: keep the flowers clear of the words */
+@media (max-width: 40rem) {
+  .welcome::before, .welcome::after { display: none; }
+  .card::before, .card::after { width: 3.2rem; bottom: -2.6rem; }
+  .card::before { left: -.4rem; }
+  .card::after { right: -.4rem; }
+  .hero { padding-bottom: 3.4rem; }
+  .actions a { padding-inline: 1.1rem; }
+}
+@media (max-width: 40rem) {
+  .closing { padding-bottom: 6.5rem; }
+  .closing::before, .closing::after { width: 3.4rem; }
+}
+
+/* ---------- Matched to the reference design ---------- */
+.page :is(h1, h2, h3) { font-weight: 600 !important; }
+/* golden glow behind the couple, over the drapes */
+.hero { background: #8c0a3b; padding-bottom: clamp(3.5rem, 6vw, 5rem); }
+.hero::after {
+  inset: 0;
+  height: auto;
+  background:
+    radial-gradient(circle at 38% 22%, #ffe2a066 0 2.2rem, transparent 2.4rem),
+    radial-gradient(circle at 62% 16%, #ffd58055 0 1.6rem, transparent 1.8rem),
+    radial-gradient(circle at 46% 10%, #fff0c055 0 1.1rem, transparent 1.3rem),
+    radial-gradient(circle at 57% 34%, #ffdc9044 0 2.8rem, transparent 3rem),
+    radial-gradient(ellipse 34% 40% at 50% 26%, #ffc86a99, #ffb04733 55%, transparent 75%),
+    linear-gradient(transparent 70%, #7a033266);
+}
+/* the couple: always the same box, whatever picture is chosen, so the layout never moves */
+.couple {
+  width: min(100%, 38rem);
+  aspect-ratio: 3 / 2;
+  -webkit-mask-image: radial-gradient(ellipse 50% 58% at 50% 42%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 58% at 50% 42%, #000 55%, transparent 100%);
+}
+.coupleImage { width: 100%; height: 100% !important; object-fit: cover; object-position: center 25%; }
+.coupleFallback { height: 100%; }
+/* the card: its outline is the SVG frame, so the box itself is clear */
+.card {
+  isolation: isolate;
+  width: min(100%, 34rem);
+  margin-top: clamp(-8.5rem, -15vw, -4rem);
+  padding: clamp(2.2rem, 5vw, 3rem) clamp(1.6rem, 5vw, 3rem) clamp(1.8rem, 4vw, 2.4rem);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 20px 34px #3a001866);
+}
+.cardFrame { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; }
+.card::before, .card::after { width: clamp(6rem, 16vw, 10rem); bottom: -2rem; z-index: 1; }
+.card::before { left: clamp(-7.5rem, -12vw, -3rem); }
+.card::after { right: clamp(-7.5rem, -12vw, -3rem); }
+/* beds of embroidered flowers in the lower corners of the hero */
+.flowerBed {
+  position: absolute;
+  bottom: -.5rem;
+  width: clamp(9rem, 30vw, 24rem);
+  height: clamp(8rem, 24vw, 17rem);
+  background:
+    url("/punjabi-wedding/phulkari-sprig.svg") 0 100% / 34% auto no-repeat,
+    url("/punjabi-wedding/phulkari-sprig.svg") 30% 100% / 30% auto no-repeat,
+    url("/punjabi-wedding/phulkari-sprig.svg") 62% 100% / 26% auto no-repeat,
+    url("/punjabi-wedding/phulkari-sprig.svg") 92% 100% / 22% auto no-repeat;
+  pointer-events: none;
+}
+.bedLeft { left: 0; }
+.bedRight { right: 0; transform: scaleX(-1); }
+/* countdown band curves on both edges, over the foot of the hero */
+.countdown {
+  margin-top: -1.6rem;
+  z-index: 1;
+  border-radius: 50% 50% 50% 50% / 1.6rem 1.6rem 1.6rem 1.6rem;
+  border-block: 3px solid var(--pv-gold);
+}
+/* ceremonies three across, as in the design */
+.ceremonies { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); max-width: 74rem; }
+.ceremonies > li { grid-template-columns: clamp(5.5rem, 32%, 7.5rem) minmax(0, 1fr); }
+.ceremonies h3 { font-size: 1.2rem; }
+.meta { font-size: .8rem; }
+.details { font-size: .84rem; }
+@media (min-width: 56rem) {
+  .ceremonies > li:last-child:nth-child(odd) { grid-column: auto; justify-self: stretch; width: auto; }
+}
+/* closing: big flower clusters over its top corners */
+.closing { margin-top: 2rem; overflow: visible; }
+.closing::before, .closing::after {
+  top: -3rem;
+  bottom: auto;
+  width: clamp(8rem, 22vw, 16rem);
+  height: clamp(8rem, 18vw, 12rem);
+  aspect-ratio: auto;
+  background:
+    url("/punjabi-wedding/phulkari-sprig.svg") 0 0 / 48% auto no-repeat,
+    url("/punjabi-wedding/phulkari-sprig.svg") 60% 20% / 38% auto no-repeat,
+    url("/punjabi-wedding/phulkari-sprig.svg") 100% 40% / 30% auto no-repeat;
+}
+.closing::before { left: 0; transform: rotate(180deg) scaleX(-1); }
+.closing::after { right: 0; transform: rotate(180deg); }
+@media (max-width: 40rem) {
+  .flowerBed { width: 8rem; height: 7rem; opacity: .95; }
+  .card { margin-top: -3.5rem; }
+  .card::before, .card::after { display: none; }
+  .closing { padding-bottom: clamp(2.5rem, 5vw, 3.5rem); }
+  .closing::before, .closing::after { width: 6rem; height: 6rem; top: -2rem; }
+  .ceremonies > li { grid-template-columns: 6rem minmax(0, 1fr); }
+}
+/* names on two lines, as in the design */
+.card { width: min(100%, 38rem); }
+.card h1 { font-size: clamp(2.1rem, 5.2vw, 3.5rem); max-width: 13em; }

@@ -2,8 +2,6 @@
 
 import Script from "next/script";
 import { useState } from "react";
-import { weddingPublicationPriceLabel } from "@/lib/wedding-publication";
-import { startWeddingCheckout } from "./checkout-actions";
 
 type CashfreeWindow = Window & {
   Cashfree?: (config: { mode: "production" }) => {
@@ -11,7 +9,10 @@ type CashfreeWindow = Window & {
   };
 };
 
-export function WeddingCheckoutForm({ design }: { design: string }) {
+export function WeddingCheckoutForm({ priceLabel, start }: {
+  priceLabel: string;
+  start: (phone: string) => Promise<{ sessionId?: string; error?: string }>;
+}) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -27,7 +28,7 @@ export function WeddingCheckoutForm({ design }: { design: string }) {
       setBusy(true);
       setMessage("");
       try {
-        const result = await startWeddingCheckout(design, String(input.get("phone") ?? ""));
+        const result = await start(String(input.get("phone") ?? ""));
         if (!result.sessionId) return setMessage(result.error ?? "Could not open checkout.");
         const response = await sdk({ mode: "production" }).checkout({ paymentSessionId: result.sessionId, redirectTarget: "_self" });
         if (response?.error) setMessage(response.error.message ?? "Checkout could not be completed.");
@@ -42,7 +43,7 @@ export function WeddingCheckoutForm({ design }: { design: string }) {
           className="w-full rounded-lg border border-stone-300 px-3 py-2" placeholder="+91" />
       </label>
       <button className="rounded-lg bg-[#70252b] px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={!ready || busy}>
-        {busy ? "Opening checkout…" : `Pay ${weddingPublicationPriceLabel} with Cashfree`}
+        {busy ? "Opening checkout…" : `Pay ${priceLabel} with Cashfree`}
       </button>
       {message && <p role="alert" className="text-sm text-red-800">{message}</p>}
     </form>

@@ -52,7 +52,7 @@ import { buildMapsEmbedUrl, buildMapsSearchUrl } from "@/lib/maps";
 import { placeFullAddress, type PlaceSuggestion } from "@/lib/place-search";
 import { MapEmbedPreview } from "@/components/forms/map-embed-preview";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
-import { buildEventSlugSuggestion, isValidSlug } from "@/lib/slug";
+import { buildEventSlugSuggestion, isReservedSlug, isValidSlug, RESERVED_SLUG_MESSAGE } from "@/lib/slug";
 import { zonedInputValueToUtcIso, utcIsoToZonedInputValue, listSupportedTimezones } from "@/lib/timezone";
 import { parseLiveStreamUrl } from "@/lib/live-stream";
 import { EVENT_SLUG } from "@/lib/constants";
@@ -74,6 +74,11 @@ interface EventSettingsFormProps {
   storageUsedBytes: number;
   /** Only the platform owner can change an event's storage quota — it's what limits uploads. */
   canEditStorageQuota?: boolean;
+  /**
+   * A wedding-design event (features/weddings/admin-settings.tsx): its page doesn't look like the generic
+   * Live Preview, and its sections are shown/hidden in the wedding card, so both are left out here.
+   */
+  wedding?: boolean;
 }
 
 // Event start/end datetime-local fields are pinned to IST (see
@@ -89,6 +94,7 @@ export function EventSettingsForm({
   aiCssQuota,
   storageUsedBytes,
   canEditStorageQuota = false,
+  wedding = false,
 }: EventSettingsFormProps) {
   const [form, setForm] = useState({
     slug: event.slug,
@@ -461,6 +467,10 @@ export function EventSettingsForm({
     setCustomCssError(null);
 
     const normalizedSlug = form.slug.trim().toLowerCase();
+    if (isReservedSlug(normalizedSlug)) {
+      setSlugError(RESERVED_SLUG_MESSAGE);
+      return;
+    }
     if (!isValidSlug(normalizedSlug)) {
       setSlugError(
         "URL slug must be 3-80 characters: lowercase letters, numbers, and hyphens only (no leading, trailing, or double hyphens).",
@@ -543,17 +553,18 @@ export function EventSettingsForm({
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-      <form onSubmit={onSubmit} className="grid max-w-3xl gap-8">
-        <details className="sticky top-2 z-20 rounded-xl border border-gold-500/25 bg-ivory-50/95 p-4 shadow-md backdrop-blur lg:hidden">
-
-          <summary className="cursor-pointer font-display text-sm font-medium text-navy-950">
-            Live Preview
-          </summary>
-          <div className="mt-4 max-h-[60vh] max-w-sm overflow-y-auto">
-            <EventSettingsPreview data={previewData} />
-          </div>
-        </details>
+    <div className={wedding ? "grid gap-8" : "grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start"}>
+      <form onSubmit={onSubmit} className={wedding ? "grid max-w-5xl gap-8" : "grid max-w-3xl gap-8"}>
+        {wedding ? null : (
+          <details className="sticky top-2 z-20 rounded-xl border border-gold-500/25 bg-ivory-50/95 p-4 shadow-md backdrop-blur lg:hidden">
+            <summary className="cursor-pointer font-display text-sm font-medium text-navy-950">
+              Live Preview
+            </summary>
+            <div className="mt-4 max-h-[60vh] max-w-sm overflow-y-auto">
+              <EventSettingsPreview data={previewData} />
+            </div>
+          </details>
+        )}
 
       <section className="grid gap-4 rounded-xl border border-navy-950/10 bg-white p-5">
         <h2 className="font-display text-lg text-navy-950">Who &amp; What</h2>
@@ -1085,7 +1096,7 @@ export function EventSettingsForm({
           hide Timeline until you&rsquo;ve added milestones, or move Gallery
           higher. Changes apply immediately to the live site once saved.
         </p>
-        <SectionOrderManager eventId={event.id} initialConfig={event.sectionConfig} onChange={setSectionConfig} />
+        <SectionOrderManager eventId={event.id} initialConfig={event.sectionConfig} onChange={setSectionConfig} wedding={wedding} />
       </section>
 
       <section className="grid gap-4 rounded-xl border border-navy-950/10 bg-white p-5">
@@ -2005,9 +2016,11 @@ export function EventSettingsForm({
       </div>
       </form>
 
-      <aside className="hidden lg:sticky lg:top-6 lg:block">
-        <EventSettingsPreview data={previewData} />
-      </aside>
+      {wedding ? null : (
+        <aside className="hidden lg:sticky lg:top-6 lg:block">
+          <EventSettingsPreview data={previewData} />
+        </aside>
+      )}
     </div>
   );
 }

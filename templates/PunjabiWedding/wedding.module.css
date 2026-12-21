@@ -197,3 +197,7 @@
   border-radius: .4rem;
   background: #f3e6da;
 }
+
+/* The title takes focus after the opening intro (so screen readers start there); it is not a control,
+   so no focus box round it. */
+.title:focus { outline: none; }
