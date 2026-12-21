@@ -390,6 +390,36 @@ Story panels via `LifeStoryActionsProvider`; the event page uses the
 reader (`features/life-story/book-reader.tsx`) paginates like a printed
 bestseller. Film optional. Details: `docs/life-story.md`.
 
+### Invitation studio (moved from krushna-53-invitations, 2026-12-21)
+
+The EveryMoment Wedding studio from the separate `krushna53/krushna-53-invitations`
+site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
+
+- **Pages** (`app/(invite-studio)/`): card builder `/create`, `/create-my-invitation`,
+  card catalogue `/cards` (was `/templates` there; ours stays) and its plans
+  `/cards/pricing`, video reels `/reels`, `/reels/create`, AI reels `/reels/ai`,
+  love-story reels `/create/story`, `/reels/stories[/<id>]`, demos
+  `/wedding-websites`, `/wedding-websites/demo`, `/demo-card`,
+  `/wedding-journey-demo`, guest view `/preview`, `/faq`.
+- **Styles**: the route group's layout wraps everything in `.invite-studio`, and
+  `features/invite-studio/studio.css` (the old site's global CSS) only applies
+  inside it, through `:where(.invite-studio)` so specificities are unchanged. It
+  also undoes Tailwind's preflight inside the wrapper. Its keyframes are
+  prefixed `studio-`. Fonts are `@fontsource` packages imported by that layout.
+- **Code**: `features/invite-studio/{components,lib}`. The demos reuse the
+  section components in `features/sacred-garden/components`.
+- **APIs** (were Netlify Functions there, Netlify Blobs here too, local
+  `.local-invite-studio/` off Netlify — `features/invite-studio/lib/stores.mjs`):
+  `/api/invitation` + `/i/<id>` (shared invitations), `/api/scene` (uploaded art),
+  `/api/ai-video/*` (Grok reels), `/api/translate` (Google Translate, also used by
+  Sacred Garden's language switch).
+- **Env**: `XAI_API_KEY` + `AI_VIDEO_ACCESS_CODE` (16+ characters; AI reels and the
+  Sacred Garden seal film both require it outside localhost), optional
+  `XAI_MANAGEMENT_API_KEY` + `XAI_TEAM_ID` (credit balance),
+  `GOOGLE_TRANSLATE_API_KEY`, optional `NEXT_PUBLIC_WHATSAPP_NUMBER`.
+- **Tests**: `npm run test:invite-studio`. After adding a couple picture to
+  `public/art/couples`, run `npm run sync-couple-art`.
+
 ### Invitation card reading cost
 
 Every AI read in the wizard's "Your Card" step records real OpenAI token
