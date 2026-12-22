@@ -395,12 +395,18 @@ bestseller. Film optional. Details: `docs/life-story.md`.
 The EveryMoment Wedding studio from the separate `krushna53/krushna-53-invitations`
 site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
 
-- **Pages** (`app/(invite-studio)/`): card builder `/create`, `/create-my-invitation`,
-  card catalogue `/cards` (was `/templates` there; ours stays) and its plans
-  `/cards/pricing`, video reels `/reels`, `/reels/create`, AI reels `/reels/ai`,
-  love-story reels `/create/story`, `/reels/stories[/<id>]`, demos
-  `/wedding-websites`, `/wedding-websites/demo`, `/demo-card`,
-  `/wedding-journey-demo`, guest view `/preview`, `/faq`.
+- **URLs**: every wedding page lives under `/wedding-invitations` (the `WI`
+  constant, `features/invite-studio/lib/routes.mjs`; links build on it). Home
+  `/wedding-invitations` (the old site's homepage, its own header), wedding designs
+  `/designs` + `/designs/<design>[/checkout]`, and in `app/(invite-studio)/wedding-invitations/`:
+  card builder `/create`, `/create-my-invitation`, card catalogue `/cards` (was
+  `/templates` there) and plans `/pricing`, reels `/reels`, `/reels/create`, AI reels
+  `/reels/ai`, love-story reels `/create/story`, `/reels/stories[/<id>]`, demos
+  `/websites`, `/websites/demo`, `/websites/demo-card`, `/websites/demo-garden`,
+  Sacred Garden maker `/websites/create`, `/journey-demo`, guest view `/preview`, `/faq`
+  (all with the `/wedding-invitations` prefix). The old URLs (`/designs/wedding/*`,
+  `/cards`, `/reels/create`, `/wedding-websites/*`…) 308-redirect there (next.config.ts).
+  Not moved: `/wedding/<slug>`, `/i/<id>`, `/reels/<shareToken>`, `/api/*`.
 - **Styles**: the route group's layout wraps everything in `.invite-studio`, and
   `features/invite-studio/studio.css` (the old site's global CSS) only applies
   inside it, through `:where(.invite-studio)` so specificities are unchanged. It

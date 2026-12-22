@@ -21,7 +21,7 @@ function localDateTime(iso: string, timeZone: string): string {
 /**
  * Sacred Garden (moved from krushna-53-invitations): its own full page, not the shared section stack.
  * The couple ("Kabir & Aditi"), date, venue and dress code come from the event; everything else from the design the
- * couple made on /wedding-websites/create (events.design_config), else the design's sample text.
+ * couple made on /wedding-invitations/websites/create (events.design_config), else the design's sample text.
  */
 export default function SacredGarden({ event, displayData, galleryPhotos, milestones }: BirthdayTemplateProps) {
   const rawName = event?.honoreeName ?? displayData.honoreeName;

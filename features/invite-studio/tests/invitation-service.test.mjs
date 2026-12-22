@@ -1,3 +1,4 @@
+import { WI } from "../lib/routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { serveInvitation } from "../lib/invitation-service.mjs";
@@ -22,7 +23,7 @@ test("social crawlers receive escaped server-rendered image metadata", async () 
     const html = await response.text();
     assert.equal(response.status, 200);
     assert.ok(html.includes('property="og:image" content="' + saved.image + '"'));
-    assert.ok(html.includes(`/preview?id=${saved.id}`));
+    assert.ok(html.includes(`${WI}/preview?id=${saved.id}`));
     assert.ok(!html.includes('<script>alert'));
     assert.ok(html.includes("&lt;script&gt;"));
 });

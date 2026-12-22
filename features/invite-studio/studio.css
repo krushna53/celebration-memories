@@ -1432,3 +1432,52 @@
 :where(.invite-studio) main.ai-reel-page button.share-platform.instagram-share:hover:not(:disabled) { filter: brightness(.94); }
 :where(.invite-studio) main.ai-reel-page button.share-platform.facebook-share { background: #1877f2; }
 :where(.invite-studio) main.ai-reel-page button.share-platform.facebook-share:hover:not(:disabled) { background: #0d65d0; box-shadow: none; }
+
+/* Reel maker: "Take the Tour" button in the hero (the tour itself is AdminTourController, rendered outside .invite-studio). */
+:where(.invite-studio) .tour-trigger { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 9px 16px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: #fdf6ec; font-size: 14px; font-weight: 600; }
+:where(.invite-studio) .tour-trigger:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* Reel maker · AI video and story modes: even spacing, nothing cut off. */
+/* "Upload your own video" sits in a card like the form below it. */
+:where(.invite-studio) .ai-upload-video { margin: 0 0 20px; padding: 20px 24px; background: #fff; border: 1px solid #ead8d3; border-radius: 20px; }
+:where(.invite-studio) .ai-upload-video h3 { margin: 0 0 6px; }
+/* A label that follows a hint or a group gets room above it, instead of touching the text. */
+:where(.invite-studio) .ai-video-setup .hint + label, :where(.invite-studio) .ai-video-setup .hint + fieldset { margin-top: 14px; }
+:where(.invite-studio) .ai-video-setup form > fieldset + label, :where(.invite-studio) .ai-video-setup form > fieldset + .ai-shared-photo { margin-top: 22px; }
+:where(.invite-studio) .ai-video-setup form > label + .hint { margin-top: 8px; }
+/* The form card starts with its first fields, not an extra gap. */
+:where(.invite-studio) .ai-video-setup form > .ai-settings:first-child > .ai-video-fields { margin-top: 0; }
+/* Wedding style and ceremony names are long: one per row so the choice is never cut off. */
+:where(.invite-studio) .ai-video-setup .ai-style-settings .ai-video-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* "Recover last combined reel": the button and its note side by side, the note wrapping under itself. */
+:where(.invite-studio) .ai-video-setup .ai-recover-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 18px; }
+:where(.invite-studio) .ai-video-setup .ai-recover-row .hint { flex: 1 1 260px; margin: 0; }
+/* Reel finishing in the narrow preview column: one setting per row so long options are not cut off. */
+:where(.invite-studio) .ai-export-settings .fields.two { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* The note above the form card keeps its distance from the card. */
+:where(.invite-studio) .ai-video-setup > .hint { margin-bottom: 18px; }
+/* On phones the AI modes start with the form (upload a photo first); the preview follows. */
+:where(.invite-studio) .ai-reel-page .studio-preview { order: 0; }
+/* Phones: smaller dropdown text in the AI form so long choices fit, and "Add a ceremony" stacks under its choice. */
+@media (max-width: 540px) {
+  :where(.invite-studio) .ai-video-setup select { font-size: 14px; padding-inline: 10px; text-overflow: ellipsis; }
+  :where(.invite-studio) .ai-video-setup .ai-add-ceremony { grid-template-columns: minmax(0, 1fr); }
+  :where(.invite-studio) .ai-video-setup button.ai-add-ceremony-button:not(.ai-remove-photo) { justify-self: start; }
+}
+/* Reel maker buttons: room above each button row, even gaps, labels that never break mid-phrase. */
+:where(.invite-studio) .ai-video-setup .ai-story-event-actions { gap: 10px; margin-top: 14px; }
+:where(.invite-studio) .ai-video-setup .ai-story-assistance h3 { margin: 0 0 10px; }
+:where(.invite-studio) .ai-video-setup .ai-story-assistance > button { margin-top: 10px; text-wrap: balance; }
+:where(.invite-studio) .ai-video-setup .ai-story-suggestion-actions { margin-top: 12px; }
+:where(.invite-studio) .ai-video-setup form > button.primary { margin-top: 18px; }
+:where(.invite-studio) .preview-actions button { white-space: nowrap; }
+@media (max-width: 540px) {
+  /* Full-width action buttons on phones: a long label sits on one or two balanced lines. */
+  :where(.invite-studio) .ai-video-setup .ai-story-assistance > button,
+  :where(.invite-studio) .ai-video-setup form > button.primary { width: 100%; }
+  :where(.invite-studio) .ai-video-setup .ai-story-event-actions > button { flex: 1 1 auto; }
+  :where(.invite-studio) .ai-video-setup .ai-recover-row > button { width: 100%; }
+}
+/* Reel maker: "Pay ₹… & Download" with its plan line under it. */
+:where(.invite-studio) .download-box .pay-download { width: 100%; }
+:where(.invite-studio) .download-box .pay-download-note { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--muted, #6b6680); }

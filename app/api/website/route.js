@@ -1,4 +1,4 @@
-// Publish a Sacred Garden website from /wedding-websites/create; it is then shown at /wedding/<slug>.
+// Publish a Sacred Garden website from /wedding-invitations/websites/create; it is then shown at /wedding/<slug>.
 import { serveWebsite } from "@/features/sacred-garden/lib/website-service.mjs";
 import { websiteStore } from "@/features/sacred-garden/lib/stores.mjs";
 

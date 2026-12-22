@@ -7,7 +7,7 @@ import { shouldRedirectOrganizerAway, shouldRedirectSessionOrganizerAway } from 
 import { NoEventState } from "@/features/admin/components/no-event-state";
 import { designFormFor } from "@/features/sacred-garden/lib/design";
 import { RsvpTeaserSection } from "@/features/rsvp/rsvp-teaser-section";
-import CreateInvitation from "@/app/wedding-websites/create/CreateInvitation";
+import CreateInvitation from "@/app/wedding-invitations/websites/create/CreateInvitation";
 
 export const dynamic = "force-dynamic";
 

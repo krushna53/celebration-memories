@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useRef, useState } from "react";
 import { SiteFooter, SiteHeader } from "@/features/invite-studio/components/ui";
 import { CREATE_STORY_PATH, STORY_VIDEOS, storyPath } from "@/features/invite-studio/lib/story-videos";
@@ -99,7 +100,7 @@ export default function StoryLibrary({ initialId }) {
     return () => { alive = false; };
   }, []);
 
-  // A shared link (/reels/stories/story-2, or the older ?v=story-2) opens that story in the player.
+  // A shared link (/wedding-invitations/reels/stories/story-2, or the older ?v=story-2) opens that story in the player.
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get("v") || initialId;
     if (v && STORY_VIDEOS.some((s) => s.id === v)) {
@@ -116,7 +117,7 @@ export default function StoryLibrary({ initialId }) {
   }
 
   return <main className="studio">
-    <SiteHeader active="/reels" />
+    <SiteHeader active={`${WI}/reels`} />
     <section className={styles.banner} aria-labelledby="story-banner-title">
       <div className={styles.bannerText}>
         <p className="eyebrow">LOVE STORY REELS</p>
@@ -124,7 +125,7 @@ export default function StoryLibrary({ initialId }) {
         <p>Your first meeting, festivals, trips and the big yes, told as one animated video. Watch a few, then customise any of them with your own names, places and dates.</p>
         <div className={styles.heroActions}>
           <a className="primary" href={CREATE_STORY_PATH}>Create your story</a>
-          <a className={styles.ghost} href="/reels">Browse reel templates</a>
+          <a className={styles.ghost} href={`${WI}/reels`}>Browse reel templates</a>
         </div>
       </div>
       <div className={styles.bannerArt} aria-hidden="true">

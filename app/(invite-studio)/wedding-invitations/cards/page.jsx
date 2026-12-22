@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Thumb, { cardThumbJob, photoFingerprint } from "@/features/invite-studio/components/Thumb";
@@ -65,16 +66,16 @@ export default function TemplatesPage() {
         return { ...details, ...(t.savedWording ?? wordingFor(templateDesign(t))) };
     };
     const photoKey = photoFingerprint(details.couplePhoto);
-    const useHref = (t) => `/create?template=${t.id}&cw=${cwOf(t)}${tier ? `&tier=${tier}&mode=${tier === "basic" ? "card" : "video"}` : ""}`;
+    const useHref = (t) => `${WI}/create?template=${t.id}&cw=${cwOf(t)}${tier ? `&tier=${tier}&mode=${tier === "basic" ? "card" : "video"}` : ""}`;
     const plan = PLANS.find((p) => p.id === tier);
     return (<main className="studio">
-      <SiteHeader active="/cards"/>
+      <SiteHeader active={`${WI}/cards`}/>
       <section className="hero compact">
         <p className="eyebrow">{plan ? `${plan.name.toUpperCase()} COLLECTION` : "CARD TEMPLATES"}</p>
         <h1>{plan ? <>{plan.name} <em>invitations.</em></> : <>Wedding cards with <em>a more considered finish.</em></>}</h1>
         <p>{plan?.description ?? "Choose an illustrated design, then make it yours with your names, date, venue and colours."}</p>
-        <a className="primary" href={tier === "basic" ? "/create?tier=basic&mode=card&artwork=upload#artwork" : "/create#save-template"}>{tier === "basic" ? "Add your own design →" : "Create and save your own template →"}</a>
-        {tier && tier !== "basic" && <a className="primary" href={`/reels?tier=${tier}`}>{tier === "pro" ? "Explore wedding journeys →" : "Explore video reels →"}</a>}
+        <a className="primary" href={tier === "basic" ? `${WI}/create?tier=basic&mode=card&artwork=upload#artwork` : `${WI}/create#save-template`}>{tier === "basic" ? "Add your own design →" : "Create and save your own template →"}</a>
+        {tier && tier !== "basic" && <a className="primary" href={`${WI}/reels?tier=${tier}`}>{tier === "pro" ? "Explore wedding journeys →" : "Explore video reels →"}</a>}
       </section>
       <PlanNav tier={tier} />
 
@@ -93,9 +94,9 @@ export default function TemplatesPage() {
 
         {list.length === 0 ? (<div className="tpl-empty">
           <p>No templates match these filters.</p>
-          <a className="primary" href="/create#save-template">Create a template →</a>
+          <a className="primary" href={`${WI}/create#save-template`}>Create a template →</a>
         </div>) : (<div className="tpl-grid">
-          {tier === "basic" && <article className="tpl-card add-own-card"><a className="add-own-template" href="/create?tier=basic&mode=card&artwork=upload#artwork"><span aria-hidden="true">＋</span><b>Add your own</b><p>Upload your artwork and personalise your simple invitation.</p></a><div className="tpl-meta"><b>Your own design</b>{/* <TemplatePrice template={{ userSaved: true }} /> */}<small>Basic digital invitation</small><p className="hint small">Start from your own artwork</p></div><div className="cw-placeholder" aria-hidden="true"/><div className="tpl-actions"><button type="button" onClick={() => window.location.assign("/create?tier=basic&mode=card&artwork=upload#artwork")}>Preview</button><a className="primary" href="/create?tier=basic&mode=card&artwork=upload#artwork">Upload design</a></div></article>}
+          {tier === "basic" && <article className="tpl-card add-own-card"><a className="add-own-template" href={`${WI}/create?tier=basic&mode=card&artwork=upload#artwork`}><span aria-hidden="true">＋</span><b>Add your own</b><p>Upload your artwork and personalise your simple invitation.</p></a><div className="tpl-meta"><b>Your own design</b>{/* <TemplatePrice template={{ userSaved: true }} /> */}<small>Basic digital invitation</small><p className="hint small">Start from your own artwork</p></div><div className="cw-placeholder" aria-hidden="true"/><div className="tpl-actions"><button type="button" onClick={() => window.location.assign(`${WI}/create?tier=basic&mode=card&artwork=upload#artwork`)}>Preview</button><a className="primary" href={`${WI}/create?tier=basic&mode=card&artwork=upload#artwork`}>Upload design</a></div></article>}
           {list.map((t) => (<article key={t.id} className="tpl-card">
               <button type="button" className="tpl-thumb" onClick={() => setPreview(t)} aria-label={`Preview ${t.name}`}>
                 <Thumb cacheKey={`card:${t.id}:${cwOf(t)}:${photoKey}:${details.brideName}:${details.groomName}:${details.date}`} make={cardThumbJob(templateDesign(t, cwOf(t)), details)} alt={`${t.name}, ${t.def.colorways[cwOf(t)].name}`}/>

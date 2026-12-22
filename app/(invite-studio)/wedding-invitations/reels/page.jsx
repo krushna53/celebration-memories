@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Thumb, { reelThumbJob } from "@/features/invite-studio/components/Thumb";
@@ -39,10 +40,10 @@ export default function ReelsPage() {
         return { ...details, ...wordingFor(reelDesign(r)), couplePhoto: undefined };
     };
     const seconds = (r) => Math.round(reelDuration(r.kind, r.journey?.length ?? 1, 3));
-    const href = (r) => `/reels/create?reel=${r.id}&cw=${cwOf(r)}`;
+    const href = (r) => `${WI}/reels/create?reel=${r.id}&cw=${cwOf(r)}`;
     const kindsInTab = Object.keys(REEL_KINDS).filter((k) => (tab === "multi" ? k === "journey" : k !== "journey" || tab === "all"));
     return (<main className="studio">
-      <SiteHeader active="/reels"/>
+      <SiteHeader active={`${WI}/reels`}/>
       <section className="hero compact">
         <p className="eyebrow">VIDEO REELS</p>
         <h1>{tier === "pro" ? <>Your complete <em>wedding journey.</em></> : <>A different reel for <em>every ceremony.</em></>}</h1>
@@ -51,7 +52,7 @@ export default function ReelsPage() {
       <PlanNav tier={tier} reels />
 
       <section className="choice-grid two-up reels-start" aria-label="How do you want to make your reel?">
-        <a className="choice-card" href="/reels/create">
+        <a className="choice-card" href={`${WI}/reels/create`}>
           <span className="choice-icon">✎</span>
           <b>Create a reel myself</b>
           <p>Start blank: choose the ceremony, design, colours, animation, music and photos yourself.</p>

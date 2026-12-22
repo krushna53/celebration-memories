@@ -37,16 +37,19 @@ export function gardenTheme(c) {
 /**
  * rsvp: true = the design's own RSVP; false = none; or a node shown in its place (the site's live RSVP form).
  * autoScroll: glide through the page now (see useAutoScroll); onScrollTakeover: the guest scrolled the page themselves.
+ * framed: on desktop, show the page as a framed card over a full-screen flower backdrop (default). Pass false
+ * when the invitation sits inside another layout, such as an editor preview pane: the backdrop is position
+ * fixed and would cover the whole screen.
  */
-export default function SacredGardenInvitation({ c, rsvp = true, autoScroll = false, onScrollTakeover }) {
+export default function SacredGardenInvitation({ c, rsvp = true, autoScroll = false, onScrollTakeover, framed = true }) {
   const root = useRef(null);
   useArtboardMotion(root, true, c);
   useAutoScroll(autoScroll, root, onScrollTakeover);
   const theme = gardenTheme(c);
   // computers: the invitation as a framed card on a soft garden (desktop.module.css; phones see the page as is)
-  return <div className={`${g.vars} ${d.card}`} style={{ ...theme, "--desk-art": `url("${c.hero.photo || SG_ART.couple}")` }}>
-    <div className={d.backdrop} aria-hidden="true"><img src={SG_ART.bouquetHeroLeft} alt="" /><img src={SG_ART.bouquetHeroRight} alt="" /></div>
-  <div ref={root} className={`${g.page} ${d.sheet}`}>
+  return <div className={framed ? `${g.vars} ${d.card}` : g.vars} style={{ ...theme, "--desk-art": `url("${c.hero.photo || SG_ART.couple}")` }}>
+    {framed && <div className={d.backdrop} aria-hidden="true"><img src={SG_ART.bouquetHeroLeft} alt="" /><img src={SG_ART.bouquetHeroRight} alt="" /></div>}
+  <div ref={root} className={framed ? `${g.page} ${d.sheet}` : g.page}>
     <SgHero first={c.couple.first} second={c.couple.second} firstParents={c.couple.firstParents} secondParents={c.couple.secondParents} date={c.hero.date} weddingDay={c.hero.weddingDay} scrollLabel={c.hero.scrollLabel}
       video={c.hero.video} art={c.hero.poster} photo={c.hero.photo} blessing={c.welcome.blessing} blessingImage={c.welcome.blessingImage} title={c.welcome.title} message={c.welcome.message} nextId="sg-countdown" hashtag={c.hashtag} />
     <SgCountdown title={c.countdown.title} date={c.countdown.date} labels={c.countdown.labels} />

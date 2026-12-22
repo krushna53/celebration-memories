@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useCallback, useState } from "react";
 import {
   InviteShell, IntroCover, HeroSection, WelcomeSection, SaveTheDateSection, CountdownSection,
@@ -36,7 +37,7 @@ function DemoContent({ d, opened, music, onOpen }) {
     <GuestInfoSection items={d.guestInfo} />
     <RsvpSection events={d.rsvp.events} deadline={d.rsvp.deadline} coupleNames={couple} subtitle="We'd love to know if you can make it" />
     <ClosingSection message={d.closing.message} names={couple.toUpperCase()} hashtag={d.closing.hashtag} image={d.closing.image} contacts={d.closing.contacts}
-      brand={{ name: "EveryMoment", logo: "/everymoment-icon.svg", href: "/", ctaLabel: "Get a website like this", ctaHref: "/wedding-websites" }} />
+      brand={{ name: "EveryMoment", logo: "/everymoment-icon.svg", href: "/", ctaLabel: "Get a website like this", ctaHref: `${WI}/websites` }} />
 
     <CreateButton />
     {opened && <MusicToggle playing={music.playing} onToggle={music.toggle} />}

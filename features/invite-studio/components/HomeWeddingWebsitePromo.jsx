@@ -1,3 +1,4 @@
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { WhatsAppLink } from "@/features/invite-studio/components/ui";
 
 const steps = [
@@ -27,7 +28,7 @@ export default function HomeWeddingWebsitePromo() {
     </div>
     <div className="home-wedding-actions">
       <WhatsAppLink>Connect over WhatsApp</WhatsAppLink>
-      <a className="home-wedding-readmore" href="/wedding-websites">Read More <span aria-hidden="true">↗</span></a>
+      <a className="home-wedding-readmore" href={`${WI}/websites`}>Read More <span aria-hidden="true">↗</span></a>
     </div>
   </section>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { SiteFooter, SiteHeader, readSavedDetails } from "@/features/invite-studio/components/ui";
@@ -18,7 +19,7 @@ export default function CreateMyInvitationPage() {
   }, []);
 
   return <main className="studio">
-    <SiteHeader active="/create-my-invitation" />
+    <SiteHeader active={`${WI}/create-my-invitation`} />
     <section className="hero home-hero">
       <h1>Create My <em>Invitation.</em></h1>
       <p className="hero-question">How would you like to invite your guests?</p>

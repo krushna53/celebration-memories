@@ -1,4 +1,4 @@
-/* Love story reel library (/reels/stories). Uses the site palette: navy, coral, cream, indigo. */
+/* Love story reel library (/wedding-invitations/reels/stories). Uses the site palette: navy, coral, cream, indigo. */
 
 /* ───────── banner ───────── */
 .banner { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 24px; max-width: 1240px; margin: 0 auto; padding: clamp(22px, 3.2vw, 40px) clamp(16px, 4vw, 48px) clamp(26px, 3.4vw, 44px); color: #fdf6ec; }

@@ -1,4 +1,5 @@
-// Love story reels shown on /reels/stories.
+// Love story reels shown on /wedding-invitations/reels/stories.
+import { WI } from "./routes.mjs";
 // To add a video: put the MP4 in public/videos/stories/ (e.g. story-3.mp4) and update its entry below.
 // A poster image (same name, .jpg) is optional — without it the first frames of the video are used.
 // Entries whose video file is missing are hidden from the page automatically.
@@ -139,7 +140,7 @@ export const STORY_VIDEOS = [
   },
 ];
 
-export const STORY_PAGE_PATH = "/reels/stories";
-// Shareable page for one story, e.g. /reels/stories/story-6 (has its own link preview).
+export const STORY_PAGE_PATH = `${WI}/reels/stories`;
+// Shareable page for one story, e.g. /wedding-invitations/reels/stories/story-6 (has its own link preview).
 export const storyPath = (id) => `${STORY_PAGE_PATH}/${id}`;
-export const CREATE_STORY_PATH = "/create/story";
+export const CREATE_STORY_PATH = `${WI}/create/story`;

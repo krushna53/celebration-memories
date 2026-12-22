@@ -17,7 +17,8 @@ async function filmSealCloseUp() {
 }
 
 /**
- * The couple's letters go on our envelope film by itself, about two seconds after they change: Grok re-letters a
+ * The couple's letters go on our envelope film when the host presses the button (each film is a paid Grok call,
+ * so never on its own while they type): Grok re-letters a
  * close-up of the seal, then this browser changes only the letters inside the seal in every frame of our film and
  * saves the film on the server. The server reuses it for the same letters, so each set is paid for once.
  * letters: what the seal should show ("K & M"). filmLetters: what the current film shows.
@@ -29,9 +30,8 @@ export default function useGrokFilm(letters, filmLetters, onFilm) {
   const [askCode, setAskCode] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0); // re-render once a run ends
   const running = useRef(false);
-  const failed = useRef(new Set());
   const latest = useRef(letters);
   latest.current = letters;
 
@@ -67,20 +67,16 @@ export default function useGrokFilm(letters, filmLetters, onFilm) {
         try { if (code) localStorage.setItem(SAVED_CODE, code); } catch { /* not kept */ }
         setAskCode(false);
         if (latest.current === want) onFilm(job.film, want);
-      } else { failed.current.add(want); setError(job.error || "Grok did not finish the envelope film. Check xAI usage before trying again."); }
-    } catch (e) { failed.current.add(want); setError(e.message); } finally { running.current = false; setStatus(""); setTick((t) => t + 1); }
+      } else { setError(job.error || "Grok did not finish the envelope film. Check xAI usage before trying again."); }
+    } catch (e) { setError(e.message); } finally { running.current = false; setStatus(""); setTick((t) => t + 1); }
   };
 
-  useEffect(() => {
-    if (!config?.ready || filmLetters === letters || running.current || failed.current.has(letters)) return undefined;
-    if (config.accessRequired && code.length < 16) { setAskCode(true); return undefined; }
-    const timer = setTimeout(() => run(letters), 2000);
-    return () => clearTimeout(timer);
-  }, [letters, filmLetters, config, code, tick]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // a new code gets a fresh try at letters that failed with the old one
-  useEffect(() => { failed.current.clear(); setError(""); setTick((t) => t + 1); }, [code]);
-
-  const retry = () => { failed.current.delete(letters); setError(""); setTick((t) => t + 1); };
-  return { status, error, askCode, code, setCode, retry };
+  // needed: the film does not show these letters yet and Grok can make it; the host starts it with the button
+  const needed = Boolean(config?.ready && filmLetters !== letters);
+  const start = () => {
+    if (!config?.ready || running.current || filmLetters === letters) return;
+    if (config.accessRequired && code.length < 16) { setAskCode(true); setError(""); return; }
+    setError(""); void run(letters);
+  };
+  return { status, error, askCode, code, setCode, needed, start, retry: start, estimatedCents: config?.estimatedCents ?? 8, dailyLimit: config?.dailyLimit ?? 0 };
 }

@@ -1,9 +1,12 @@
 import type { WeddingThemeId } from "@/lib/wedding-themes";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { regionalInviteCatalog } from "@/lib/wedding-regional-themes";
 
 /** Generic "Designs" gallery URLs: wedding designs and every other occasion (birthdays, reunions…). */
-export const weddingDesignsHref = "/designs/wedding";
+export const weddingDesignsHref = `${WI}/designs`;
 export const otherDesignsHref = "/designs/others";
+/** The EveryMoment Wedding home page (cards, reels and wedding websites); the studio header's "Home". */
+export const weddingInvitationsHref = WI;
 /** The design editor for the Punjabi demo wedding (every "Edit design" link opens it). */
 export const WEDDING_EDITOR_PATH = "/events/wedding/edit";
 

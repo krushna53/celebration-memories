@@ -1,3 +1,4 @@
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
 
@@ -17,7 +18,7 @@ export async function EditDesignButton({ eventId }: { eventId: string }) {
   if (!(await isDemoEvent(eventId))) return null;
   return (
     <Link
-      href="/wedding-websites/create"
+      href={`${WI}/websites/create`}
       className="fixed bottom-24 left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#7a1f1f] px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-[#5e1717]"
     >
       <Pencil size={15} aria-hidden="true" /> Edit this design

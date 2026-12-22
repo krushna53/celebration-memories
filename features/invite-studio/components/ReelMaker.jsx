@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ReelCanvas, { useReelInput } from "@/features/invite-studio/components/ReelCanvas";
@@ -11,6 +12,8 @@ import { REEL_KINDS, defaultJourney, findReelTemplate, reelDesign, reelDuration 
 import { fileToDataUrl } from "@/features/invite-studio/lib/share";
 import SocialShareActions from "@/features/invite-studio/components/SocialShareActions";
 import AiVideoSetup from "@/features/invite-studio/components/AiVideoSetup";
+import { reelDownloadPrice } from "@/features/invite-studio/lib/plans";
+import { AdminTourController } from "@/features/admin/tour/admin-tour-controller";
 const COLOR_FIELDS = [
     { key: "deep", label: "Background" }, { key: "sky", label: "Highlight" }, { key: "accent", label: "Gold & title" }, { key: "flower", label: "Flowers" }, { key: "text", label: "Text" },
 ];
@@ -23,11 +26,60 @@ const PARTICLES = [
 ];
 const INTROS = [{ id: "bloom", label: "Light bloom" }, { id: "curtain", label: "Curtain opening" }, { id: "petal-burst", label: "Petal burst" }];
 const MAX_PHOTOS = 6;
+// The reel maker's walkthrough (same spotlight tour as the wedding editor), one per way of making a reel.
+// Each is shown once per browser and can be replayed from "Take the Tour".
+const TOUR_SEEN_KEYS = { templates: "em-reel-maker-tour-seen", ai: "em-reel-maker-ai-tour-seen", story: "em-reel-maker-story-tour-seen" };
+const SOURCE_STEP = { href: "source", title: "Choose how to make your reel", description: "Start from a ready reel template, upload your own couple photo for an AI video, or turn your love story into a reel." };
+const SHARED_END = [
+    { href: "details", title: "Your details", description: "Add the bride's and groom's names, the title, date, time, venue and a note for guests. They appear on the reel and you can change them any time." },
+    { href: "music", title: "Music", description: "Pick built-in music, upload your own song and choose where it starts, or go without music." },
+];
+function reelTour(source, needs) {
+    if (source === "ai" || source === "story") {
+        const story = source === "story";
+        return [
+            SOURCE_STEP,
+            { href: "ai-upload", title: story ? "Already have a story video?" : "Already have a video?", description: "Optional: upload a video you already have to edit its text, add music or combine it with other clips. No credits are used." },
+            ...(story
+                ? [{ href: "ai-story", title: "Write your story", description: "Tell how you met and the moments that mattered, or start from the example. Each scene becomes part of one story video." }]
+                : [{ href: "ai-style", title: "Wedding style and ceremony", description: "Choose your wedding style and the ceremony to film. Outfits, rituals and places below change to match." }]),
+            { href: "ai-photo", title: "Your couple photo", description: "Upload a clear photo of the two of you (JPG, PNG or WebP, under 3 MB). Uploading does not start a paid generation." },
+            ...(story ? [] : [{ href: "ai-scenes", title: "Your ceremony scenes", description: "Each ceremony gets its own action, setting and outfits. Edit, reorder or add scenes. These build the prompt; no credits are used yet." }]),
+            { href: "ai-settings", title: "Video settings", description: "Pick the video model, resolution and length (up to 15 seconds). They decide the credits shown before you generate." },
+            { href: "ai-review", title: "Review credits, then generate", description: "You always see the estimated credits first. The video is generated only after you confirm." },
+            ...SHARED_END,
+            { href: "preview", title: "Live preview", description: "Your generated video plays here on a phone, with your names, dates and music on top." },
+            { href: "download", title: "Save and download", description: "Download your finished reel as a 9:16 MP4 for WhatsApp and Instagram, or save it to your gallery. Lettering, text and quality options are just above." },
+        ];
+    }
+    return [
+        SOURCE_STEP,
+        { href: "style", title: "Pick a reel style", description: "Each style tells your story differently: a classic invite, a photo story or your whole wedding journey. The preview restarts with it." },
+        { href: "design", title: "Design and colours", description: "Choose the ceremony and a design, then a colour option. Fine-tune the colours, layout, lettering, floating details and the opening." },
+        SHARED_END[0],
+        ...(needs === "photos" ? [{ href: "photos", title: "Your photos", description: "Add up to 6 photos. Each one gets about 3 seconds with a slow zoom and a caption. Portrait photos look best." }] : []),
+        ...(needs === "events" ? [{ href: "functions", title: "Your functions", description: "Tick the functions to include and set each one's date, time and venue. Each gets its own scene in the reel." }] : []),
+        SHARED_END[1],
+        { href: "preview", title: "Live preview", description: "Exactly how your reel plays on a phone. Replay it, pause it or turn the sound on." },
+        { href: "download", title: "Download and share", description: "When it looks right, download the reel as a 9:16 MP4 for WhatsApp, Instagram Reels and Stories, then share it from here." },
+    ];
+}
+function readTourSeen(source) {
+    if (typeof window === "undefined") return true;
+    try { return localStorage.getItem(TOUR_SEEN_KEYS[source]) === "1"; }
+    catch { return true; }
+}
+function markTourSeen(source) {
+    try { localStorage.setItem(TOUR_SEEN_KEYS[source], "1"); }
+    catch { /* storage blocked */ }
+}
 // Each source has its own address, so a story link opens straight into "Create your own story".
-const SOURCE_PATHS = { templates: "/reels/create", ai: "/reels/create?source=ai", story: "/create/story" };
+const SOURCE_PATHS = { templates: `${WI}/reels/create`, ai: `${WI}/reels/create?source=ai`, story: `${WI}/create/story` };
 export default function ReelMaker({ initialSource = "templates" }) {
     const [aiPreviewHost, setAiPreviewHost] = useState(null);
     const [reelSource, setReelSource] = useState(initialSource);
+    // The tour waits until ?source= has been read, so the right mode's tour starts (not a flash of another).
+    const [modeReady, setModeReady] = useState(false);
     const isAiSource = reelSource !== "templates";
     const [tpl, setTpl] = useState(null);
     const [kind, setKind] = useState("classic");
@@ -51,6 +103,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
     useEffect(() => {
         const source = new URLSearchParams(window.location.search).get("source");
         if (["ai", "story"].includes(source)) setReelSource(source);
+        setModeReady(true);
         const saved = readSavedDetails();
         // carry over only the couple's names, date and venue — wording comes from the chosen design
         const base = saved?.brideName
@@ -207,16 +260,22 @@ export default function ReelMaker({ initialSource = "templates" }) {
         }
     }
     const needs = REEL_KINDS[kind].needs;
+    const reelPrice = reelDownloadPrice(kind, currentDef.id);
+    const tourSteps = useMemo(() => reelTour(reelSource, needs), [reelSource, needs]);
+    // Read when the mode changes (the controller remounts per mode), so each mode's tour plays once.
+    const tourUnseen = useMemo(() => !readTourSeen(reelSource), [reelSource]);
     return (<main className={isAiSource ? "studio ai-reel-page" : "studio"}>
-      <SiteHeader active="/reels"/>
+      <SiteHeader active={`${WI}/reels`}/>
       <section className="hero compact">
         <p className="eyebrow">{reelSource === "story" ? "YOUR JOURNEY STORY" : tpl ? "REEL TEMPLATE" : "REEL MAKER"}</p>
         <h1>{reelSource === "story" ? <>Turn your love story into <em>a video.</em></> : tpl ? <>{tpl.name}, <em>with your story.</em></> : <>Make your own <em>video reel.</em></>}</h1>
         <p>{reelSource === "story" ? "Tell us how you met, the moments that mattered and where they happened. We turn them into a 9:16 story reel for WhatsApp, Instagram Reels and Stories." : "Fill in your details and the reel is generated automatically. Download it as a 9:16 MP4 for WhatsApp, Instagram Reels and Stories."}</p>
-        {tpl && <p className="template-banner">Started from the <b>{tpl.name}</b> reel template · <a href="/reels#reel-templates">Change template</a></p>}
+        {modeReady && <div className="reel-tour-trigger"><AdminTourController key={reelSource} steps={tourSteps} autoStart={tourUnseen} onSeen={() => markTourSeen(reelSource)} scrollBlock="center"
+          triggerClassName="tour-trigger" /></div>}
+        {tpl && <p className="template-banner">Started from the <b>{tpl.name}</b> reel template · <a href={`${WI}/reels#reel-templates`}>Change template</a></p>}
       </section>
 
-      <section className="reel-source-picker" aria-label="Choose how to create your reel">
+      <section className="reel-source-picker" data-tour-id="source" aria-label="Choose how to create your reel">
         <Segmented label="Reel source" value={reelSource} onChange={changeSource} options={[{ id: "templates", label: "Reel templates" }, { id: "ai", label: "Upload my own · AI video" }, { id: "story", label: "Create your own story" }]} />
         <p className="hint">{isAiSource ? "Upload your couple photo, choose the animation settings and review the credits before generation." : "Choose a ready design, or upload your own couple photo for an AI video."}</p>
       </section>
@@ -225,7 +284,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
           {isAiSource && <AiVideoSetup mode={reelSource === "story" ? "story" : "wedding"} onModeChange={mode => changeSource(mode === "story" ? "story" : "ai")} onRestoreReel={saved=>{if(saved?.details)setDetails(saved.details);if(saved?.sharedEvents)setEvents(saved.sharedEvents);if(saved?.musicSettings){setMusicChoice(saved.musicSettings.choice || "none");setSongOffset(saved.musicSettings.offset || 0);setSongEnd(saved.musicSettings.end || 0);setSongFile(saved.musicSettings.file || null);}}} editorProps={{ details, events, music,musicSettings:{choice:musicChoice,offset:songOffset,end:songEnd,file:songFile} }} renderEditor={editor => aiPreviewHost ? createPortal(editor, aiPreviewHost) : null} />}
           {!isAiSource && <>
           <section className="step">
-            <header><span className="num">01</span><div><small>THE STORYLINE</small><h2>Reel style</h2></div></header>
+            <header data-tour-id="style"><span className="num">01</span><div><small>THE STORYLINE</small><h2>Reel style</h2></div></header>
             <div className="kind-grid">
               {Object.keys(REEL_KINDS).map((k) => (<button type="button" key={k} className={kind === k ? "on" : ""} onClick={() => chooseKind(k)} aria-pressed={kind === k}>
                   <b>{REEL_KINDS[k].label}</b><small>{REEL_KINDS[k].blurb}</small>
@@ -234,7 +293,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
           </section>
 
           <section className="step">
-            <header><span className="num">02</span><div><small>DESIGN WITH COLOUR OPTIONS</small><h2>Ceremony, design & colours</h2></div></header>
+            <header data-tour-id="design"><span className="num">02</span><div><small>DESIGN WITH COLOUR OPTIONS</small><h2>Ceremony, design & colours</h2></div></header>
             <Segmented label="Ceremony" value={design.event} onChange={chooseEvent} options={EVENT_ORDER.map((k) => ({ id: k, label: EVENT_PRESETS[k].label }))}/>
             <div className="sub-label">{preset.label.toUpperCase()} DESIGNS</div>
             <div className="design-grid">
@@ -266,7 +325,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
 
           </>}
           <section className="step">
-            <header><span className="num">03</span><div><small>THE PEOPLE & THE PLAN</small><h2>Tell your story</h2></div></header>
+            <header data-tour-id="details"><span className="num">03</span><div><small>THE PEOPLE & THE PLAN</small><h2>Tell your story</h2></div></header>
             <div className="fields two">
               <label className="field">BRIDE<input maxLength={40} value={details.brideName} onChange={(e) => updateDetails("brideName", e.target.value)}/></label>
               <label className="field">GROOM<input maxLength={40} value={details.groomName} onChange={(e) => updateDetails("groomName", e.target.value)}/></label>
@@ -289,7 +348,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
           </section>
 
           {needs === "photos" && (<section className="step">
-              <header><span className="num">04</span><div><small>PHOTO STORY</small><h2>Your photos</h2></div></header>
+              <header data-tour-id="photos"><span className="num">04</span><div><small>PHOTO STORY</small><h2>Your photos</h2></div></header>
               <p className="hint">Add up to {MAX_PHOTOS} photos. Each one gets about 3 seconds with a slow cinematic zoom and a caption. Portrait photos look best.</p>
               <input type="file" accept="image/*" multiple disabled={photos.length >= MAX_PHOTOS} onChange={(e) => { void addPhotos(e.target.files); e.currentTarget.value = ""; }}/>
               {photos.length > 0 && (<div className="photo-grid">
@@ -305,7 +364,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
             </section>)}
 
           {!isAiSource && needs === "events" && (<section className="step">
-              <header><span className="num">04</span><div><small>WEDDING JOURNEY</small><h2>Your functions</h2></div></header>
+              <header data-tour-id="functions"><span className="num">04</span><div><small>WEDDING JOURNEY</small><h2>Your functions</h2></div></header>
               <p className="hint">Tick the functions to include. Each gets its own scene with date, time and venue.</p>
               <div className="events-list">
                 {EVENT_ORDER.map((k) => {
@@ -323,7 +382,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
             </section>)}
 
           <section className="step">
-            <header><span className="num">{needs === "photos" || (needs === "events" && !isAiSource) ? "05" : "04"}</span><div><small>SOUNDTRACK</small><h2>Music</h2></div></header>
+            <header data-tour-id="music"><span className="num">{needs === "photos" || (needs === "events" && !isAiSource) ? "05" : "04"}</span><div><small>SOUNDTRACK</small><h2>Music</h2></div></header>
             <Segmented label="Music" value={musicChoice} onChange={setMusicChoice} options={[{ id: "auto", label: "Auto" }, { id: "calm", label: "Soft santoor" }, { id: "festive", label: "Festive dhol" }, { id: "upload", label: "My song" }, { id: "none", label: "No music" }]}/>
             {musicChoice === "upload" && (<div className="fields two">
                 <label className="field">SONG FILE (MP3/M4A)<input type="file" accept="audio/*" onChange={(e) => setSongFile(e.target.files?.[0] ?? null)}/></label>
@@ -340,7 +399,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
             <div ref={setAiPreviewHost} style={{display: isAiSource ? "block" : "none"}} />
             {!isAiSource && <>
             <p className="preview-label">LIVE PREVIEW · {REEL_KINDS[kind].label.toUpperCase()} · {Math.round(duration)}s</p>
-            <div className="phone">
+            <div className="phone" data-tour-id="preview">
               <ReelCanvas kind={kind} design={design} details={details} events={events} photoSrcs={photoSrcs} playing={playing} restartKey={restartKey} music={music} muted={muted} className="invite-canvas"/>
             </div>
             <div className="preview-actions">
@@ -348,8 +407,8 @@ export default function ReelMaker({ initialSource = "templates" }) {
               <button type="button" onClick={() => setPlaying((p) => !p)}>{playing ? "❚❚ Pause" : "▶ Play"}</button>
               <button type="button" onClick={() => { setMuted((m) => !m); setRestartKey((k) => k + 1); }}>{muted ? "🔇 Sound off" : "🔊 Sound on"}</button>
             </div>
-            <div className="download-box">
-              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your reel… {Math.round(exporting * 100)}%</span>{exporting < 1 && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : (<button type="button" className="primary" onClick={downloadVideo}>↓ Download reel (MP4, 9:16 HD)</button>)}
+            <div className="download-box" data-tour-id="download">
+              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your reel… {Math.round(exporting * 100)}%</span>{exporting < 1 && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : (<><button type="button" className="primary pay-download" onClick={downloadVideo}>Pay ₹{reelPrice.amount.toLocaleString("en-IN")} &amp; Download</button><p className="pay-download-note">{reelPrice.name} plan · MP4 · 9:16 HD</p></>)}
               {exportError && <p className="error">{exportError}</p>}
               {downloadedFile && exporting === null && <SocialShareActions key={`${downloadedFile.name}:${downloadedFile.lastModified}`} file={downloadedFile} type="invitation reel" />}
             </div>

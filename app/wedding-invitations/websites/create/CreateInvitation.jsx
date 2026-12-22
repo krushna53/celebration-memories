@@ -238,6 +238,7 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
         {publish.saved && <p className={s.hint} role="status">Saved — your website shows the new design.</p>}
         {publish.error && <p className={s.error}>{publish.error}</p>}
         {grok.status && <p className={s.hint} role="status">{grok.status}</p>}
+        {grok.needed && !grok.status && <p className={s.hint}>The envelope seal still shows other initials. <button type="button" className={s.linkBtn} onClick={grok.start}>Put {c.monogram} on the envelope seal</button> (one Grok image, about ₹7; the same initials are free next time).</p>}
         {grok.askCode && <input className={s.input} type="password" autoComplete="off" placeholder="Owner code for Grok (asked once)" value={grok.code} onChange={(e) => grok.setCode(e.target.value)} />}
         {grok.error && <p className={s.error}>{grok.error} <button type="button" className={s.linkBtn} onClick={grok.retry}>Try again</button></p>}
       </header>
@@ -268,7 +269,7 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
       </form>
     </aside>
     <main className={s.previewPane}>
-      <div className={s.previewGarden}><SacredGardenInvitation c={c} rsvp={rsvp} /></div>
+      <div className={s.previewGarden}><SacredGardenInvitation c={c} rsvp={rsvp} framed={false} /></div>
     </main>
     {envelope && <SgEnvelope video={c.envelope.video} desktopVideo={c.envelope.desktopVideo} music={c.music || undefined} monogram={c.monogram} sealTrack={c.envelope.sealTrack} sealImage={c.envelope.sealImage} tapLabel={c.envelope.tapLabel} onDone={() => setEnvelope(false)} />}
   </InviteShell>;

@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useT } from "./i18n";
 import InviteCard from "./InviteCard";
 import HeroSection from "./HeroSection";
@@ -33,8 +34,8 @@ export default function CardInvitation({ d, active = true, classicLink = false }
   const guestInfo = d.guestInfo.map((item) => (GUEST_TITLE[item.icon] ? { ...item, title: t(GUEST_TITLE[item.icon]) } : item));
   const contacts = d.closing.contacts.map((c, i) => ({ ...c, label: CONTACT_KEY[i] ? t(CONTACT_KEY[i]) : c.label }));
   const palette = d.dressCode.palette.map((c) => ({ ...c, name: COLOR_KEY[c.name] ? t(COLOR_KEY[c.name]) : c.name }));
-  const brand = { name: "EveryMoment", logo: "/everymoment-icon.svg", href: "/", ctaLabel: t("ctaWebsite"), ctaHref: "/wedding-websites" };
-  const caption = classicLink ? <>{t("classicLink")} <a href="/wedding-websites/demo">{t("classicLinkCta")}</a></> : undefined;
+  const brand = { name: "EveryMoment", logo: "/everymoment-icon.svg", href: "/", ctaLabel: t("ctaWebsite"), ctaHref: `${WI}/websites` };
+  const caption = classicLink ? <>{t("classicLink")} <a href={`${WI}/websites/demo`}>{t("classicLinkCta")}</a></> : undefined;
 
   return <InviteCard
     hero={<HeroSection groom={d.groom} bride={d.bride} blessing={d.blessing} message={message} dateLabel={d.dateLabel} place={d.place} image={d.heroImage} imageAlt={`${couple} at sunset`} active={active} nextId="welcome" />}

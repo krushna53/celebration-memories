@@ -1,3 +1,4 @@
+import { WI } from "./routes.mjs";
 import { randomBytes } from "node:crypto";
 
 const json = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -30,7 +31,7 @@ export async function serveInvitation(request, store) {
     const { details } = record.payload;
     const title = escape(`${details.title || "You're invited"} · ${details.brideName || ""} & ${details.groomName || ""}`);
     const description = escape([details.date, details.venue, details.city].filter(Boolean).join(" · "));
-    const guest = `/preview?id=${id}`;
+    const guest = `${WI}/preview?id=${id}`;
     const image = escape(`${url.origin}/api/invitation/${id}/image`);
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:url" content="${escape(url.href)}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="600"><meta property="og:image:height" content="1067"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="${image}"><meta http-equiv="refresh" content="0;url=${guest}"></head><body><a href="${guest}">Open invitation</a></body></html>`;
     return new Response(request.method === "HEAD" ? null : html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff" } });

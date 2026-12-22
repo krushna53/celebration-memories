@@ -1,4 +1,4 @@
-// Sample content for the wedding website demo (/wedding-websites/demo).
+// Sample content for the wedding website demo (/wedding-invitations/websites/demo).
 // Every section reads its props from here, so a real invitation only needs a new object like this.
 
 const venueQuery = "The Leela Palace Udaipur";

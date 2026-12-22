@@ -5,7 +5,7 @@ import { resolveWizardSteps, wizardStepHref } from "@/features/start/wizard-step
 import { designFormFor } from "@/features/sacred-garden/lib/design";
 import { getDraftEventByToken } from "@/services/event-drafts";
 import { RsvpTeaserSection } from "@/features/rsvp/rsvp-teaser-section";
-import CreateInvitation from "@/app/wedding-websites/create/CreateInvitation";
+import CreateInvitation from "@/app/wedding-invitations/websites/create/CreateInvitation";
 
 export const dynamic = "force-dynamic";
 

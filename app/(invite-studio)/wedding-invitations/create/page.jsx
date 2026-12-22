@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useRef, useState } from "react";
 import InviteCanvas, { useInviteImages } from "@/features/invite-studio/components/InviteCanvas";
 import Thumb, { cardThumbJob, photoFingerprint } from "@/features/invite-studio/components/Thumb";
@@ -12,6 +13,7 @@ import { fileToDataUrl, uploadImage } from "@/features/invite-studio/lib/share";
 import { findTemplate, templateDesign } from "@/features/invite-studio/lib/templates";
 import { saveUserTemplateRecord } from "@/features/invite-studio/lib/user-templates";
 import SocialShareActions from "@/features/invite-studio/components/SocialShareActions";
+import { cardDownloadPrice } from "@/features/invite-studio/lib/plans";
 const FRAMES = [
     { id: "toran", label: "Marigold toran" }, { id: "mandap", label: "Mandap" }, { id: "floral-corners", label: "Floral corners" },
     { id: "double-border", label: "Royal border" }, { id: "arch", label: "Mughal arch" }, { id: "jharokha", label: "Jharokha" }, { id: "none", label: "No frame" },
@@ -154,6 +156,7 @@ export default function CreatePage() {
         setRestartKey((k) => k + 1);
         invalidateShare();
     }
+    const cardPrice = cardDownloadPrice(template, design?.scene);
     const invalidateShare = () => { setDownloadedFile(null); };
     const updateDetails = (k, v) => {
         setDetails((d) => ({ ...d, [k]: v }));
@@ -358,14 +361,14 @@ export default function CreatePage() {
     }
     const eventArts = arts.filter((a) => a.event === design.event);
     return (<main className="studio">
-      <SiteHeader active="/create"/>
+      <SiteHeader active={`${WI}/create`}/>
 
       <section className="hero compact" id="top">
         <p className="eyebrow">{template ? "EDITING A TEMPLATE" : "CREATE MY OWN"}</p>
         <h1>{template ? <>{template.name}, <em>your way.</em></> : <>Design your invitation, <em>step by step.</em></>}</h1>
         <p>Choose the design and colours, decide between an animated video invite or a simple card, then tell your story.</p>
-        {template && <p className="template-banner">Started from the <b>{template.name}</b> template · <a href="/cards">Change template</a></p>}
-        <a className="create-back" href="/cards">← Back to templates</a>
+        {template && <p className="template-banner">Started from the <b>{template.name}</b> template · <a href={`${WI}/cards`}>Change template</a></p>}
+        <a className="create-back" href={`${WI}/cards`}>← Back to templates</a>
       </section>
 
       <div className="studio-grid">
@@ -478,8 +481,9 @@ export default function CreatePage() {
                 <button type="button" onClick={() => { setMuted((m) => !m); setRestartKey((k) => k + 1); }}>{muted ? "🔇 Sound off" : "🔊 Sound on"}</button>
               </div>) : null}
             <div className="download-box">
-              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your {mode === "video" ? "video" : "card"}… {Math.round(exporting * 100)}%</span>{exporting < 1 && mode === "video" && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : mode === "video" ? (<button type="button" className="primary" onClick={downloadVideo}>↓ Download video (MP4, 9:16 HD)</button>) : (<>
-                  <div className="two-buttons"><button type="button" className="primary" onClick={downloadPng}>↓ Download PNG</button><button type="button" className="primary" onClick={downloadPdf}>↓ Download PDF</button></div>
+              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your {mode === "video" ? "video" : "card"}… {Math.round(exporting * 100)}%</span>{exporting < 1 && mode === "video" && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : mode === "video" ? (<><button type="button" className="primary pay-download" onClick={downloadVideo}>Pay ₹{cardPrice.amount.toLocaleString("en-IN")} &amp; Download</button><p className="pay-download-note">{cardPrice.name} plan · MP4 · 9:16 HD</p></>) : (<>
+                  <div className="two-buttons"><button type="button" className="primary" onClick={downloadPng}>Pay ₹{cardPrice.amount.toLocaleString("en-IN")} &amp; Download PNG</button><button type="button" className="primary" onClick={downloadPdf}>Pay ₹{cardPrice.amount.toLocaleString("en-IN")} &amp; Download PDF</button></div>
+                  <p className="pay-download-note">{cardPrice.name} plan · one price for PNG and PDF</p>
                   <button type="button" className="secondary" onClick={printCard}>Print card</button>
                 </>)}
               {exportError && <p className="error">{exportError}</p>}

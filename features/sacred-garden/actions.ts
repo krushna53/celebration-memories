@@ -19,7 +19,7 @@ import { assertTemplateAllowed } from "@/services/template-access";
 import { createSignedDesignMediaUpload, UploadValidationError } from "@/services/uploads";
 
 /**
- * The Sacred Garden create page (/wedding-websites/create) publishes into
+ * The Sacred Garden create page (/wedding-invitations/websites/create) publishes into
  * an ordinary wizard draft event: the couple's whole form is kept in
  * events.design_config, the names/date/venue go into the event's own
  * columns. It is the wizard's Design step for weddings (app/start/[token]/design),

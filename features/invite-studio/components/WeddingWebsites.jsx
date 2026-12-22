@@ -1,4 +1,5 @@
 "use client";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useState } from "react";
 import { SiteHeader, WhatsAppLink } from "@/features/invite-studio/components/ui";
 
@@ -85,7 +86,7 @@ function WeddingDemoPlayer({ design, onClose }) {
 export default function WeddingWebsitesPage() {
   const [activeDemo, setActiveDemo] = useState(null);
   return <main className="studio wedding-sites-page">
-    <SiteHeader active="/wedding-websites" />
+    <SiteHeader active={`${WI}/websites`} />
     <section className="wedding-hero">
       <div className="wedding-hero-copy">
         <p className="eyebrow">A LITTLE HOME FOR YOUR BIG DAY</p>
@@ -93,8 +94,8 @@ export default function WeddingWebsitesPage() {
         <p>Bring every detail of your celebration together in one thoughtful, personal place. Designed around the two of you and made easy to share with everyone you love.</p>
         <div className="wedding-hero-links">
           <a className="wedding-hero-link" href="#designs">Explore design ideas <span>↓</span></a>
-          <a className="wedding-hero-link" href="/wedding-websites/demo">See a live demo <span>↗</span></a>
-          <a className="wedding-hero-link" href="/wedding-websites/demo-card">Card-style demo <span>↗</span></a>
+          <a className="wedding-hero-link" href={`${WI}/websites/demo`}>See a live demo <span>↗</span></a>
+          <a className="wedding-hero-link" href={`${WI}/websites/demo-card`}>Card-style demo <span>↗</span></a>
           <a className="wedding-hero-link" href="https://everymoment.in/events/demo-wedding-kabir-aditi" target="_blank" rel="noopener noreferrer">Envelope demo <span>↗</span></a>
         </div>
       </div>

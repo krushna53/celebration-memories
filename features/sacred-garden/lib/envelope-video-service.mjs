@@ -58,8 +58,9 @@ function closeUp(data) {
 /**
  * store: { get, set, claim } for JSON jobs — claim must be atomic (writes only if the key is new).
  * films: { get(id) → bytes | null, set(id, bytes) } for the finished films.
+ * dailyLimit: most paid seals per day (UTC) for everyone together; 0 = no cap.
  */
-export async function serveEnvelopeVideo(request, { store, films, apiKey = "", accessCode = "", allowLocalAccess = false, openAccess = false, fetcher = fetch, now = Date.now() }) {
+export async function serveEnvelopeVideo(request, { store, films, apiKey = "", accessCode = "", allowLocalAccess = false, openAccess = false, dailyLimit = 20, fetcher = fetch, now = Date.now() }) {
   const url = new URL(request.url);
   const parts = url.pathname.replace(/\/$/, "").split("/");
   const action = parts.at(-1);
@@ -84,7 +85,7 @@ export async function serveEnvelopeVideo(request, { store, films, apiKey = "", a
   const localAccess = openAccess || (allowLocalAccess && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
   const ready = Boolean(apiKey && (localAccess || accessCode.length >= 16));
   if (request.method === "GET" && action === "config") {
-    return reply(200, { ready, accessRequired: !localAccess, estimatedCents: estimateEnvelopeCents(), message: ready ? "Grok can put your letters on the envelope film." : !apiKey ? "The xAI API key is missing on the server." : "Add a private generation access code of at least 16 characters on the server." });
+    return reply(200, { ready, accessRequired: !localAccess, estimatedCents: estimateEnvelopeCents(), dailyLimit, message: ready ? "Grok can put your letters on the envelope film." : !apiKey ? "The xAI API key is missing on the server." : "Add a private generation access code of at least 16 characters on the server." });
   }
   if (request.method !== "POST" || !["quote", "seal", "film"].includes(action)) return reply(405, { error: "Unsupported request." });
   if (!ready) return reply(503, { error: "Grok is not configured on this server yet." });
@@ -130,8 +131,13 @@ export async function serveEnvelopeVideo(request, { store, films, apiKey = "", a
     if (existing) return reply(200, existing);
     if (now > q.expires) return reply(409, { error: "This request expired. Try again." });
     const image = closeUp(body.image);
+    // a cap on paid films per day (UTC), whoever asks: a leaked owner code can cost at most this much a day
+    const dayKey = `films-on-${new Date(now).toISOString().slice(0, 10)}`;
+    const usedToday = dailyLimit > 0 ? (await store.get(dayKey))?.count || 0 : 0;
+    if (dailyLimit > 0 && usedToday >= dailyLimit) return reply(429, { error: `Today's limit of ${dailyLimit} new envelope films is used up. Try again tomorrow.` });
     let job = { state: "starting", letters: q.letters, estimatedCents: q.totalCents, created: now };
     if (!await store.claim(key, job)) return reply(202, await store.get(key) || job);
+    if (dailyLimit > 0) await store.set(dayKey, { count: usedToday + 1 });
     // Never retry this POST automatically: an interrupted response may still be billed.
     try {
       const upstream = await fetcher("https://api.x.ai/v1/images/edits", {

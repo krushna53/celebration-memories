@@ -1,3 +1,4 @@
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import ReelMaker from "@/features/invite-studio/components/ReelMaker";
 
 export const metadata = {
@@ -8,7 +9,7 @@ export const metadata = {
     description: "Turn how you met and your favourite moments together into an animated story reel.",
     images: [{ url: "/videos/stories/story-3.jpg", width: 480, height: 853, alt: "Animated love story reel" }],
     type: "website",
-    url: "/create/story",
+    url: `${WI}/create/story`,
   },
   twitter: { card: "summary_large_image", images: ["/videos/stories/story-3.jpg"] },
 };
