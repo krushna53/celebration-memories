@@ -1,5 +1,5 @@
 // The invitation studio's fonts and its stylesheet (studio.css applies only inside .invite-studio).
-// Imported by app/(invite-studio)/layout.jsx and by /wedding-invitations (app/wedding-invitations/page.tsx), so both load the same set.
+// Imported by app/(invite-studio)/layout.jsx and by /weddings (app/weddings/page.tsx), so both load the same set.
 import "@fontsource/great-vibes/400.css";
 import "@fontsource/pinyon-script/400.css";
 import "@fontsource/parisienne/400.css";

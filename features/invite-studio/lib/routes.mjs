@@ -3,4 +3,4 @@
 // Links build on it (`${WI}/cards`); change it here and every link follows. Old URLs (/cards, /reels/create,
 // /designs/wedding/…, /wedding-websites/…) redirect here (next.config.ts).
 // Plain .mjs so the server code and its node tests can import it too.
-export const WI = "/wedding-invitations";
+export const WI = "/weddings";

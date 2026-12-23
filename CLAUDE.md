@@ -395,18 +395,25 @@ bestseller. Film optional. Details: `docs/life-story.md`.
 The EveryMoment Wedding studio from the separate `krushna53/krushna-53-invitations`
 site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
 
-- **URLs**: every wedding page lives under `/wedding-invitations` (the `WI`
+- **URLs**: every wedding page lives under `/weddings` (the `WI`
   constant, `features/invite-studio/lib/routes.mjs`; links build on it). Home
-  `/wedding-invitations` (the old site's homepage, its own header), wedding designs
-  `/designs` + `/designs/<design>[/checkout]`, and in `app/(invite-studio)/wedding-invitations/`:
+  `/weddings` (the old site's homepage), wedding designs
+  `/designs` + `/designs/<design>[/checkout]`, and in `app/(invite-studio)/weddings/`:
   card builder `/create`, `/create-my-invitation`, card catalogue `/cards` (was
   `/templates` there) and plans `/pricing`, reels `/reels`, `/reels/create`, AI reels
   `/reels/ai`, love-story reels `/create/story`, `/reels/stories[/<id>]`, demos
   `/websites`, `/websites/demo`, `/websites/demo-card`, `/websites/demo-garden`,
   Sacred Garden maker `/websites/create`, `/journey-demo`, guest view `/preview`, `/faq`
-  (all with the `/wedding-invitations` prefix). The old URLs (`/designs/wedding/*`,
+  (all with the `/weddings` prefix). The old URLs (`/wedding-invitations/*`, `/designs/wedding/*`,
   `/cards`, `/reels/create`, `/wedding-websites/*`…) 308-redirect there (next.config.ts).
   Not moved: `/wedding/<slug>`, `/i/<id>`, `/reels/<shareToken>`, `/api/*`.
+- **Header and footer**: every page under `/weddings` has the wedding ones (`SiteHeader`, `SiteFooter` in
+  `components/ui.jsx`), except demos, design previews and the guest view, which have none. Pages built with Tailwind
+  (`/designs`, its checkout, `/websites/create`) get them from `components/WeddingShell.jsx`, not `SiteShell`.
+  The header's Login is the site's `/login`, and "My wedding" (`/account/weddings/resume`) once signed in.
+- **One login page**: `/login` serves admin, vendor, forms and wedding accounts (Google, password or an emailed link).
+  A couple's Pay / Save draft comes there with `?next=/account/weddings/resume…` (`weddingLoginNext()` allows nothing else);
+  without a dashboard of their own, a couple lands on their wedding.
 - **Styles**: the route group's layout wraps everything in `.invite-studio`, and
   `features/invite-studio/studio.css` (the old site's global CSS) only applies
   inside it, through `:where(.invite-studio)` so specificities are unchanged. It
@@ -419,6 +426,16 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   `/api/invitation` + `/i/<id>` (shared invitations), `/api/scene` (uploaded art),
   `/api/ai-video/*` (Grok reels), `/api/translate` (Google Translate, also used by
   Sacred Garden's language switch).
+- **Pay to download** (card + reel makers): previews are half-size and watermarked
+  (`lib/preview-paint.js`, `protect` on InviteCanvas/ReelCanvas); PNG, PDF, print and MP4
+  open only after a Cashfree payment (`components/StudioPurchase.jsx` → `/api/studio-orders`,
+  `lib/studio-orders.mjs`; orders in Blobs `studio-orders`, price from `lib/plans.js`, unlocked
+  30 days per browser). Files are drawn in the browser, so this is not tamper-proof.
+- **Website maker** (`/websites/create`, Sacred Garden): Pay ₹499 / Save draft, like the wedding editor. A guided
+  wedding with `template_slug = sacred-garden`, held by its own cookie (`em_guided_garden`) until sign-in
+  (`features/sacred-garden/guided-{store,actions,editor}`), then the same `/account/weddings/<id>` pages for payment,
+  address, publishing and editing. The price includes 3 wax seals (`INCLUDED_SEALS`, counted per website in the
+  envelope store, no owner code; `+1 seal` at `/admin/editing`). The wizard and `/admin/wedding-design` still use `features/sacred-garden/actions.ts`.
 - **Env**: `XAI_API_KEY` + `AI_VIDEO_ACCESS_CODE` (16+ characters; AI reels and the
   Sacred Garden seal film both require it outside localhost), optional
   `XAI_MANAGEMENT_API_KEY` + `XAI_TEAM_ID` (credit balance),

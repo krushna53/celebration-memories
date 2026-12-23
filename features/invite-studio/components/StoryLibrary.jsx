@@ -100,7 +100,7 @@ export default function StoryLibrary({ initialId }) {
     return () => { alive = false; };
   }, []);
 
-  // A shared link (/wedding-invitations/reels/stories/story-2, or the older ?v=story-2) opens that story in the player.
+  // A shared link (/weddings/reels/stories/story-2, or the older ?v=story-2) opens that story in the player.
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get("v") || initialId;
     if (v && STORY_VIDEOS.some((s) => s.id === v)) {

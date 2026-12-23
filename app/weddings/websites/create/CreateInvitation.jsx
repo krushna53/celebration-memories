@@ -8,8 +8,12 @@ import { readImage } from "@/features/sacred-garden/lib/image-upload";
 import useGrokFilm from "./useGrokFilm";
 import { dmSans } from "@/lib/fonts";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { requestEventDesignUploadAction, requestWeddingMediaUploadAction, saveEventDesignAction, saveWeddingDesignAction, startWeddingDraftAction } from "@/features/sacred-garden/actions";
+import { requestEventDesignUploadAction, requestWeddingMediaUploadAction, saveEventDesignAction, saveWeddingDesignAction } from "@/features/sacred-garden/actions";
+import { requestGardenUploadAction, saveGardenAction, startGardenDraftAction } from "@/features/sacred-garden/guided-actions";
+import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 import s from "./create.module.css";
+
+const PRICE = weddingPublicationPriceLabelFor("sacred-garden");
 
 // the form's own clean text font (the invitation on the right keeps its design fonts)
 const formFont = dmSans;
@@ -135,22 +139,24 @@ async function uploadDataUrl(requestUpload, dataUrl) {
 
 /**
  * Left: the form. Right: the Sacred Garden invitation, updated as you type or upload.
- * Publish saves it into a wizard draft event (features/sacred-garden/actions.ts) and goes on to the next wizard step.
+ * On its own page: Pay and Save draft keep it as the visitor's own draft (features/sacred-garden/guided-actions.ts), then
+ * /account/weddings takes sign-in, payment and publishing. `own`: that saved website, opened from the account page.
  * `inWizard`: shown as the wizard's Design step (app/start/[token]/design), so the button reads Save & Continue.
  * `rsvp`: the site's live RSVP section, shown in the preview where the design's own RSVP was (as on the published event).
  * `eventId`: the dashboard's Wedding Design page (app/admin/(dashboard)/wedding-design) — Save keeps the design on that
  * event and stays here.
- * @param {{ draftToken?: string | null, initialForm?: Record<string, string>, inWizard?: boolean, rsvp?: import("react").ReactNode, eventId?: string | null }} props
+ * @param {{ draftToken?: string | null, initialForm?: Record<string, string>, inWizard?: boolean, rsvp?: import("react").ReactNode, eventId?: string | null, own?: { weddingId: string, live: boolean, paid: boolean, accountHref: string } | null }} props
  */
-export default function CreateInvitation({ draftToken = null, initialForm = sampleDefaults, inWizard = false, rsvp = null, eventId = null }) {
+export default function CreateInvitation({ draftToken = null, initialForm = sampleDefaults, inWizard = false, rsvp = null, eventId = null, own = null }) {
   const router = useRouter();
   const [form, setForm] = useState(initialForm);
   const [envelope, setEnvelope] = useState(false);
   const [publish, setPublish] = useState({ busy: false, error: "", saved: false });
   // files already uploaded (data: URL → "media:" ref), so saving again doesn't upload them twice
   const uploads = useRef(new Map());
-  // the draft this design is saved into: the wizard's, or the one the first Publish starts
-  const [token, setToken] = useState(draftToken);
+  const guided = !eventId && !inWizard; // paid for on its own
+  const unpaid = guided && !own?.live && !own?.paid;
+  const paidWebsite = own?.paid ? own.weddingId : null; // its price includes the seal
   const c = useMemo(() => buildInvitation(form), [form]);
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
   const fontSample = (key) => (key === "fontBodyStyle"
@@ -159,9 +165,41 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
 
   const slug = slugFor(form);
   // Grok re-letters our envelope film whenever the couple's initials change (not needed while their own opening video is used)
-  const grok = useGrokFilm(c.monogram, form.introVideo ? c.monogram : form.envelopeLetters, (film, letters) => setForm((f) => ({ ...f, envelopeFilm: film, envelopeLetters: letters })));
+  const grok = useGrokFilm(c.monogram, form.introVideo ? c.monogram : form.envelopeLetters, (film, letters) => {
+    setForm((f) => ({ ...f, envelopeFilm: film, envelopeLetters: letters }));
+    if (paidWebsite) setPublish({ busy: false, error: "", saved: `Your ${letters} seal is ready. Press ${own.live ? "Publish changes" : "Save changes"} to keep it.` });
+  }, paidWebsite);
 
-  // Publish: upload the couple's files, save the design on the draft event, then on to the next wizard step
+  // On its own page: save the website (a draft until it is paid for), then sign-in and payment, or keep editing
+  const saveGuided = async (mode) => {
+    if (publish.busy) return;
+    if (!form.groom.trim() || !form.bride.trim()) { setPublish({ busy: false, error: "Add both names first.", saved: "" }); return; }
+    if (!form.date) { setPublish({ busy: false, error: "Pick the wedding date and time.", saved: "" }); return; }
+    setPublish({ busy: mode, error: "", saved: "" });
+    const id = own?.weddingId ?? null;
+    try {
+      if (!id) {
+        const started = await startGardenDraftAction();
+        if (!started.success) throw new Error(started.error);
+      }
+      const saved = { ...form }; // a link they didn't type stays empty, so it keeps following the names
+      for (const [key, value] of Object.entries(saved)) {
+        if (typeof value !== "string" || !value.startsWith("data:")) continue;
+        if (!uploads.current.has(value)) uploads.current.set(value, await uploadDataUrl((...a) => requestGardenUploadAction(id, ...a), value));
+        saved[key] = uploads.current.get(value);
+      }
+      const result = await saveGardenAction(id, saved);
+      if (!result.success) throw new Error(result.error);
+      // the server deletes files this save no longer uses, so picking one of them again must upload it again
+      const kept = new Set(Object.values(saved));
+      for (const [value, ref] of uploads.current) if (!kept.has(ref)) uploads.current.delete(value);
+      if (unpaid && mode === "pay") { window.location.assign(own?.accountHref ?? "/account/weddings/resume?for=website"); return; }
+      if (!result.data.signedIn) { window.location.assign("/account/weddings/resume?for=website&then=edit"); return; }
+      setPublish({ busy: false, error: "", saved: unpaid ? "Draft saved to your account." : own.live ? "Saved. Your changes are live." : "Saved." });
+    } catch (e) { setPublish({ busy: false, error: e.message || "Your website could not be saved.", saved: "" }); }
+  };
+
+  // Wizard and dashboard: upload the couple's files, save the design on the event, then on to the next wizard step
   const publishSite = async () => {
     if (publish.busy) return;
     if (!c.envelope.ready) { setPublish({ busy: false, error: `Wait until Grok has put ${c.monogram} on the envelope film, then save.`, saved: false }); return; }
@@ -182,18 +220,11 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
         router.refresh();
         return;
       }
-      let draft = token;
-      if (!draft) {
-        const started = await startWeddingDraftAction(null);
-        if (!started.success) throw new Error(started.error);
-        draft = started.data.token;
-        setToken(draft);
-      }
       const saved = { ...form, slug };
       for (const [key, value] of Object.entries(saved)) {
-        if (typeof value === "string" && value.startsWith("data:")) saved[key] = await upload((...a) => requestWeddingMediaUploadAction(draft, ...a), value);
+        if (typeof value === "string" && value.startsWith("data:")) saved[key] = await upload((...a) => requestWeddingMediaUploadAction(draftToken, ...a), value);
       }
-      const result = await saveWeddingDesignAction(draft, saved);
+      const result = await saveWeddingDesignAction(draftToken, saved);
       if (!result.success) throw new Error(result.error);
       router.push(result.data.href);
     } catch (e) { setPublish({ busy: false, error: e.message || "Your website could not be saved.", saved: false }); }
@@ -225,25 +256,39 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
   return <InviteShell className={s.page}>
     <aside className={`${s.formPane} ${formFont.className}`}>
       <header className={s.head}>
-        <h1>{eventId ? "Wedding design" : "Create your invitation"}</h1>
+        <h1>{eventId ? "Wedding design" : own ? "Edit your website" : "Create your invitation"}</h1>
         <p>Type or upload on the left, and your invitation updates on the right.</p>
         <div className={s.actions}>
-          {eventId
+          {eventId || own
             ? <button type="button" className={s.reset} onClick={() => setForm(initialForm)} title="Undo changes since the last save">Undo</button>
             : <button type="button" className={s.reset} onClick={() => setForm(sampleDefaults)} title="Reset to sample">Reset</button>}
           <button type="button" className={s.envelopeBtn} disabled={!c.envelope.ready} onClick={() => setEnvelope(true)}
             title={c.envelope.ready ? "Preview the envelope" : "The envelope film is being made"}>Preview</button>
-          <button type="button" className={s.envelopeBtn} disabled={publish.busy || !c.envelope.ready} onClick={publishSite}>{publish.busy ? "Saving…" : eventId ? "Save design" : inWizard ? "Save & Continue" : "Publish"}</button>
+          {!guided && <button type="button" className={s.envelopeBtn} disabled={publish.busy || !c.envelope.ready} onClick={publishSite}>{publish.busy ? "Saving…" : eventId ? "Save design" : "Save & Continue"}</button>}
         </div>
-        {publish.saved && <p className={s.hint} role="status">Saved — your website shows the new design.</p>}
+        {guided && <>
+          <div className={s.payRow}>
+            <button type="button" className={s.payBtn} disabled={Boolean(publish.busy)} onClick={() => saveGuided("pay")}>
+              {publish.busy === "pay" ? "Saving…" : unpaid ? `Pay ${PRICE}` : own.live ? "Publish changes" : "Save changes"}</button>
+            {unpaid && <button type="button" className={s.draftBtn} disabled={Boolean(publish.busy)} onClick={() => saveGuided("draft")}>{publish.busy === "draft" ? "Saving draft…" : "Save draft"}</button>}
+          </div>
+          <p className={s.hint}>{unpaid ? "Save a draft any time. Pay when you're ready to choose your web address and publish."
+            : own.live ? "Changes go live on your website straight away." : "Your changes are saved to your account."}</p>
+          {unpaid && <p className={s.hint}>{PRICE} includes the wax seal with your initials: you make it after paying.</p>}
+          {!c.envelope.ready && <p className={s.hint}>Until the seal shows {c.monogram}, your website opens without the envelope. You can also add your own opening video.</p>}
+          {paidWebsite && grok.needed && !grok.status && (grok.sealsLeft > 0
+            ? <button type="button" className={s.draftBtn} disabled={Boolean(publish.busy)} onClick={grok.start}>Make your {c.monogram} seal ({grok.sealsLeft} left)</button>
+            : <p className={s.hint}>You have used all the seals included with your website. <a href="/contact" className={s.linkBtn}>Contact us</a> for one more.</p>)}
+        </>}
+        {publish.saved && <p className={s.hint} role="status">{guided ? publish.saved : "Saved — your website shows the new design."}</p>}
         {publish.error && <p className={s.error}>{publish.error}</p>}
         {grok.status && <p className={s.hint} role="status">{grok.status}</p>}
-        {grok.needed && !grok.status && <p className={s.hint}>The envelope seal still shows other initials. <button type="button" className={s.linkBtn} onClick={grok.start}>Put {c.monogram} on the envelope seal</button> (one Grok image, about ₹7; the same initials are free next time).</p>}
+        {!guided && grok.needed && !grok.status && <p className={s.hint}>The envelope seal still shows other initials. <button type="button" className={s.linkBtn} onClick={grok.start}>Put {c.monogram} on the envelope seal</button> (one Grok image, about ₹7; the same initials are free next time).</p>}
         {grok.askCode && <input className={s.input} type="password" autoComplete="off" placeholder="Owner code for Grok (asked once)" value={grok.code} onChange={(e) => grok.setCode(e.target.value)} />}
-        {grok.error && <p className={s.error}>{grok.error} <button type="button" className={s.linkBtn} onClick={grok.retry}>Try again</button></p>}
+        {grok.error && <p className={s.error}>{grok.error} {!paidWebsite && <button type="button" className={s.linkBtn} onClick={grok.retry}>Try again</button>}</p>}
       </header>
       <form onSubmit={(e) => e.preventDefault()}>
-        {FORM_GROUPS.map((group) => <fieldset key={group.title} className={s.group}>
+        {FORM_GROUPS.filter((group) => !(own?.live && group.fields?.[0]?.[0] === "slug")).map((group) => <fieldset key={group.title} className={s.group}>
           <legend>{group.title}</legend>
           {group.hint && <p className={s.hint}>{group.hint}</p>}
           {group.presets && <div className={s.presets}>

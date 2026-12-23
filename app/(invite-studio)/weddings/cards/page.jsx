@@ -121,7 +121,7 @@ export default function TemplatesPage() {
       {preview && (<div className="modal" role="dialog" aria-modal="true" aria-label={`${preview.name} preview`} onClick={() => setPreview(null)}>
           <div className="modal-body" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setPreview(null)} aria-label="Close">×</button>
-            <div className="modal-canvas"><InviteCanvas design={templateDesign(preview, cwOf(preview))} details={detailsFor(preview)} mode={tier === "basic" ? "card" : "video"} playing={tier !== "basic"} restartKey={cwOf(preview)} muted className="invite-canvas"/></div>
+            <div className="modal-canvas"><InviteCanvas design={templateDesign(preview, cwOf(preview))} details={detailsFor(preview)} mode={tier === "basic" ? "card" : "video"} playing={tier !== "basic"} restartKey={cwOf(preview)} muted protect className="invite-canvas"/></div>
             <div className="modal-side">
               <small>{preview.regional ? `${preview.regionLabel} · ` : ""}{EVENT_PRESETS[preview.event].label} · {preview.def.colorways[cwOf(preview)].name}</small>
               <h2>{preview.name}</h2>

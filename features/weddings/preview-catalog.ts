@@ -48,6 +48,12 @@ export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
   return `${WEDDING_EDITOR_PATH}?${selection}`;
 }
 
+/** What a saved wedding is sold as: the Sacred Garden website, or its invitation design. */
+export function guidedDesignSlug(event: { templateSlug: string; designConfig?: Record<string, string> | null }): string {
+  return event.templateSlug === "sacred-garden" ? "sacred-garden"
+    : weddingDesignSlugFor(event.designConfig?.weddingTheme, event.designConfig?.openingStyle);
+}
+
 /** The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor. */
 export function weddingDesignSlugFor(theme: string | undefined, opening: string | undefined): string {
   return weddingPreviewCatalog.find((design) => design.theme === theme && design.opening === opening)?.slug ?? "custom";

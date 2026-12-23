@@ -1,7 +1,7 @@
 import { STORY_PAGE_PATH } from "@/features/invite-studio/lib/story-videos";
 import styles from "./StoryReelsPromo.module.css";
 
-// Link from /wedding-invitations/reels to the love story library.
+// Link from /weddings/reels to the love story library.
 export default function StoryReelsPromo() {
   return <section className={styles.promo} aria-label="Love story reels">
     <img src="/videos/stories/story-1.jpg" alt="" className={styles.thumb} />

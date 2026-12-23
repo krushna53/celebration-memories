@@ -110,6 +110,12 @@ textarea.input { min-height: 86px; resize: vertical; font-size: 13.5px; line-hei
 .actions { display: flex; flex-wrap: nowrap; gap: 8px; }
 .actions .envelopeBtn { margin-left: 0; }
 .actions button { white-space: nowrap; }
+/* the page's own Pay and Save draft */
+.payRow { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.payBtn, .draftBtn { flex: 1 1 auto; min-height: 44px; padding: 8px 18px; border: 1px solid #70252b; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.payBtn { background: #70252b; color: #fff; }
+.draftBtn { background: #fff; color: #70252b; }
+.payBtn:disabled, .draftBtn:disabled { opacity: 0.55; cursor: default; }
 /* the garden design draws its own full-width bands; the pane shows it edge to edge */
 .previewGarden { margin: -24px calc(-1 * clamp(12px, 2.4vw, 32px)) -60px; background: #f9f0e0; }
 /* music player and a line of text in the picked font */

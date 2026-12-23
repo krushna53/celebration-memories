@@ -1,7 +1,7 @@
 "use client";
 import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useState } from "react";
-import { SiteHeader, WhatsAppLink } from "@/features/invite-studio/components/ui";
+import { SiteFooter, SiteHeader, WhatsAppLink } from "@/features/invite-studio/components/ui";
 
 const designs = [
   { name: "The Garden Vows", style: "Romantic garden", theme: "garden", initials: "A & R", date: "14 · 02 · 2027", note: "A love in full bloom" },
@@ -120,6 +120,7 @@ export default function WeddingWebsitesPage() {
 
     <section className="wedding-faq" aria-labelledby="wedding-faq-title"><div className="wedding-faq-intro"><p className="eyebrow">WEDDING WEBSITE FAQs</p><h2 id="wedding-faq-title">A few things you might be wondering.</h2><p>Every detail is discussed before we begin, so you know what to expect at every step.</p></div><div className="wedding-faq-list">{faqs.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">＋</span></summary><p>{answer}</p></details>)}</div></section>
     <section className="wedding-contact"><p className="eyebrow">LET’S MAKE SOMETHING MEANINGFUL</p><h2>Your story deserves a place <em>of its own.</em></h2><p>Tell us a little about your celebration and let’s talk about your wedding website.</p><WhatsAppLink>Discuss Your Wedding Website on WhatsApp</WhatsAppLink></section>
+    <SiteFooter contactBand={false} />
     {activeDemo && <WeddingDemoPlayer key={activeDemo.name} design={activeDemo} onClose={() => setActiveDemo(null)} />}
   </main>;
 }

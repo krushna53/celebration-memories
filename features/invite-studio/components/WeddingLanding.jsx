@@ -3,13 +3,12 @@ import HomeWeddingWebsitePromo from "@/features/invite-studio/components/HomeWed
 import HomeFAQ from "@/features/invite-studio/components/HomeFAQ";
 import PlanCards from "@/features/invite-studio/components/PlanCards";
 import PricingCustomise from "@/features/invite-studio/components/PricingCustomise";
-import { SiteHeader } from "@/features/invite-studio/components/ui";
+import { SiteFooter, SiteHeader } from "@/features/invite-studio/components/ui";
 import { weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 
 /*
- * The old EveryMoment Wedding homepage (krushna-53-invitations app/page.jsx), shown on /wedding-invitations
- * with its own header (SiteHeader). Same sections and copy; its SiteFooter is left out (the site's footer
- * follows), its links point at this site's pages (/templates → /wedding-invitations/cards, /pricing → /wedding-invitations/pricing), and the hero has a
+ * The old EveryMoment Wedding homepage (krushna-53-invitations app/page.jsx), shown on /weddings
+ * with its own header and footer (SiteHeader, SiteFooter). Same sections and copy; its links point at this site's pages (/templates → /weddings/cards, /pricing → /weddings/pricing), and the hero has a
  * third button to the wedding designs list. Render it inside .invite-studio (studio.css).
  */
 
@@ -125,5 +124,6 @@ export default function WeddingLanding() {
         <a className="home-final-cta-secondary" href={`${WI}/websites`}>Create website <span aria-hidden="true">↗</span></a>
       </div>
     </section>
+    <SiteFooter />
   </div>;
 }

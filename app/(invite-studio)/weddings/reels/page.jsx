@@ -102,7 +102,7 @@ export default function ReelsPage() {
           <div className="modal-body" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setPreview(null)} aria-label="Close">×</button>
             <div className="modal-canvas">
-              <ReelCanvas key={`${preview.id}-${cwOf(preview)}`} kind={preview.kind} design={reelDesign(preview, cwOf(preview))} details={detailsFor(preview)} events={defaultJourney(preview.journey ?? [preview.event], details.date, details.venue)} photoSrcs={[]} playing muted className="invite-canvas"/>
+              <ReelCanvas key={`${preview.id}-${cwOf(preview)}`} kind={preview.kind} design={reelDesign(preview, cwOf(preview))} details={detailsFor(preview)} events={defaultJourney(preview.journey ?? [preview.event], details.date, details.venue)} photoSrcs={[]} playing muted protect className="invite-canvas"/>
             </div>
             <div className="modal-side">
               <small>{REEL_KINDS[preview.kind].label} · about {seconds(preview)} seconds</small>

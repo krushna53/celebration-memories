@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import StoryLibrary from "@/features/invite-studio/components/StoryLibrary";
 import { STORY_VIDEOS, storyPath } from "@/features/invite-studio/lib/story-videos";
 
-// One static page per story (/wedding-invitations/reels/stories/story-1 … story-6), each with its own link preview.
+// One static page per story (/weddings/reels/stories/story-1 … story-6), each with its own link preview.
 // A new story added to lib/story-videos.js gets its page on the next build.
 export const dynamicParams = false;
 

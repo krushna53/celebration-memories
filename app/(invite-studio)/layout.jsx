@@ -1,5 +1,5 @@
-// The invitation studio: cards (/wedding-invitations/create, /wedding-invitations/cards), video reels (/reels…), love-story reels (/wedding-invitations/create/story,
-// /wedding-invitations/reels/stories), wedding demos and the FAQ. Moved from krushna-53-invitations; its code lives in
+// The invitation studio: cards (/weddings/create, /weddings/cards), video reels (/reels…), love-story reels (/weddings/create/story,
+// /weddings/reels/stories), wedding demos and the FAQ. Moved from krushna-53-invitations; its code lives in
 // features/invite-studio. Everything here renders inside .invite-studio, the only place studio.css applies.
 import "@/features/invite-studio/styles";
 import SupportChat from "@/features/invite-studio/components/SupportChat";

@@ -9,7 +9,7 @@ function load(file, mocks) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
-  vm.runInNewContext(code, { exports, require: (name) => {
+  vm.runInNewContext(code, { exports, URL, require: (name) => {
     if (name === 'server-only') return {};
     if (!(name in mocks)) throw new Error(`Unexpected import: ${name}`);
     return mocks[name];
@@ -212,7 +212,7 @@ test('unrelated auth errors do not trigger account reuse', async () => {
   assert.equal(calls.pages.length, 0);
 });
 
-function login(destination, user) {
+function login(destination, user, couple = null) {
   return load('app/login/page.tsx', {
     'react': require('react'),
     'react/jsx-runtime': require('react/jsx-runtime'),
@@ -223,13 +223,26 @@ function login(destination, user) {
       getCurrentSupabaseUser: async () => user,
     },
     '@/features/auth/unified-login-form': { UnifiedLoginForm: 'login-form' },
+    '@/features/client-access/server': { getClientUser: async () => couple },
+    '@/lib/auth-redirect': load('lib/auth-redirect.ts', {}),
   });
 }
+const visit = (page, next) => page.default({ searchParams: Promise.resolve({ next }) });
+test('a couple coming from Pay signs in on the same page and goes back to their wedding', async () => {
+  const next = '/account/weddings/resume?for=website';
+  await assert.rejects(visit(login({ kind: 'none' }, null, { id: 'couple' }), next), { message: 'redirect:' + next });
+  // signed in without a confirmed email: the form, not a redirect loop between the two pages
+  assert.equal((await visit(login({ kind: 'account', path: '/account/billing' }, { id: 'couple' }), next)).props.next, next);
+});
+test('/login?next= opens nothing but the saved wedding', async () => {
+  for (const next of ['https://evil.example', '//evil.example', '/admin', '/account/weddings/resume/../../admin', '/account/weddings/resumed', ['/account/weddings/resume']])
+    await assert.rejects(visit(login({ kind: 'admin', path: '/admin?from=login' }, { id: 'owner' }, { id: 'owner' }), next), /redirect:\/admin\?from=login/);
+});
 test('signed-in admin is redirected before rendering the sign-in form', async () => {
-  await assert.rejects(login({ kind: 'admin', path: '/admin?from=login' }, { id: 'owner' }).default(), /redirect:\/admin/);
+  await assert.rejects(login({ kind: 'admin', path: '/admin?from=login' }, { id: 'owner' }).default({ searchParams: Promise.resolve({}) }), /redirect:\/admin/);
 });
 test('signed-in account without a dashboard does not see sign-in controls', async () => {
-  const page = await login({ kind: 'none' }, { id: 'existing', email: 'person@example.com' }).default();
+  const page = await login({ kind: 'none' }, { id: 'existing', email: 'person@example.com' }).default({ searchParams: Promise.resolve({}) });
   assert.match(JSON.stringify(page), /You’re signed in/);
   assert.doesNotMatch(JSON.stringify(page), /login-form/);
 });

@@ -2,7 +2,8 @@
 import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useState } from "react";
 import { WHATSAPP_URL } from "@/features/invite-studio/lib/contact";
-import { weddingInvitationsHref } from "@/features/weddings/preview-catalog";
+import { weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
+import { WEDDING_ACCOUNT_PATH } from "@/lib/auth-redirect";
 export function WhatsAppLink({ className = "", children = "Let’s connect on WhatsApp" }) {
     return <a className={`contact-whatsapp ${className}`} href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a9.8 9.8 0 0 0-8.4 14.9L2.5 21.5l4.8-1.1A9.8 9.8 0 1 0 12 2Zm0 17.8a8 8 0 0 1-4.1-1.2l-.3-.2-2.8.7.8-2.7-.2-.3A8 8 0 1 1 12 19.8Zm4.4-5.9c-.2-.1-1.3-.6-1.5-.7s-.4-.1-.5.1-.6.7-.7.8-.3.2-.5.1a6.4 6.4 0 0 1-1.9-1.2 7.2 7.2 0 0 1-1.3-1.7c-.1-.2 0-.3.1-.5l.3-.3c.1-.1.2-.2.2-.4s0-.3-.1-.4l-.7-1.6c-.2-.4-.4-.3-.5-.3h-.4c-.2 0-.4.1-.6.3s-.8.8-.8 2 .8 2.2 1 2.5a9.1 9.1 0 0 0 3.5 3.2c.5.2.9.4 1.2.5.5.2 1 .2 1.4.1.4-.1 1.3-.5 1.5-1s.2-.9.1-1-.2-.2-.4-.3Z" /></svg>
@@ -11,8 +12,8 @@ export function WhatsAppLink({ className = "", children = "Let’s connect on Wh
 }
 export function ContactBand() {
     return <section className="contact-band" aria-labelledby="contact-band-title">
-      <h2 id="contact-band-title">Want an invitation like this for your event?</h2>
-      <p>Build it yourself in minutes, free to try — or message Krushna Web Works on WhatsApp and we’ll set it up for you.</p>
+      <h2 id="contact-band-title">Want a Wedding Invitation Like This?</h2>
+      <p>Build it yourself in minutes, free to try — or message EveryMoment on WhatsApp and we’ll set it up for you.</p>
       <div className="contact-band-actions"><a className="primary" href={`${WI}/create`}>Build It Free Yourself</a><WhatsAppLink>Or Let Us Set It Up on WhatsApp</WhatsAppLink></div>
     </section>;
 }
@@ -33,6 +34,7 @@ export function download(blob, name) {
 }
 const NAV = [
     { href: weddingInvitationsHref, label: "Home" },
+    { href: weddingDesignsHref, label: "Designs" },
     { href: `${WI}/cards`, label: "Card templates" },
     { href: `${WI}/reels`, label: "Reels" },
     { href: `${WI}/websites`, label: "Wedding websites" },
@@ -46,7 +48,15 @@ export function BrandLogo({ size = 28 }) {
       <span className="brand-wordmark">EveryMoment</span>
     </span>);
 }
+/** Login, or the couple's saved wedding once someone is signed in. */
+function useAccountLink() {
+    const [link, setLink] = useState({ href: "/login", label: "Login" });
+    // A hint only (is Supabase's sign-in cookie there?); the page it opens does the real check.
+    useEffect(() => { if (/(?:^|;\s*)sb-[^=]+-auth-token(?:\.\d+)?=/.test(document.cookie)) setLink({ href: WEDDING_ACCOUNT_PATH, label: "My wedding" }); }, []);
+    return link;
+}
 export function SiteHeader({ active }) {
+    const account = useAccountLink();
     const [open, setOpen] = useState(false);
     useEffect(() => {
         if (!open)
@@ -58,11 +68,13 @@ export function SiteHeader({ active }) {
     return (<header className={`studio-top${open ? " menu-open" : ""}`}>
       <a className="brand" href={weddingInvitationsHref} aria-label="EveryMoment Wedding home"><BrandLogo /><small>Wedding</small></a>
       <WhatsAppLink className="header-whatsapp">WhatsApp</WhatsAppLink>
+      <a className="header-login" href={account.href}>{account.label}</a>
       <button type="button" className="menu-toggle" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="site-nav" onClick={() => setOpen((o) => !o)}>
         <span /><span /><span />
       </button>
       <nav id="site-nav" className="site-nav" aria-label="Main">
         {NAV.map((n) => (<a key={n.href} href={n.href} className={active === n.href ? "on" : ""} onClick={() => setOpen(false)}>{n.label}</a>))}
+        <a className="nav-login" href={account.href} onClick={() => setOpen(false)}>{account.label}</a>
       </nav>
     </header>);
 }
@@ -72,8 +84,8 @@ const FOOTER_COLUMNS = [
     { title: "Help & policies", links: [{ href: `${WI}/faq`, label: "FAQ" }, { href: "/privacy", label: "Privacy policy" }, { href: "/terms", label: "Terms of use" }] },
     { title: "Contact", links: [{ href: "https://everymoment.in/contact", label: "Contact us" }] },
 ];
-export function SiteFooter() {
-    return (<><ContactBand /><footer className="site-footer">
+export function SiteFooter({ contactBand = true }) {
+    return (<>{contactBand && <ContactBand />}<footer className="site-footer">
       <div className="site-footer-inner">
         <div className="site-footer-brand">
           <a href={weddingInvitationsHref} aria-label="EveryMoment Wedding home"><BrandLogo size={30}/></a>

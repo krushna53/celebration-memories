@@ -3,7 +3,7 @@ import Link from "next/link";
 import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { cn } from "@/lib/utils";
 
-/** The "Designs" menu entry's two pages: wedding designs and every other sample event. */
+/** The two design galleries: wedding designs and every other sample event. */
 const DESIGN_TABS = [
   { id: "wedding", label: "Wedding", href: weddingDesignsHref },
   { id: "others", label: "Others", href: otherDesignsHref },

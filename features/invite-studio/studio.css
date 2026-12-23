@@ -100,7 +100,7 @@
 :where(.invite-studio) .color-row label { display: grid; gap: 4px; justify-items: center; font-size: 11.5px; color: var(--muted); text-align: center; }
 :where(.invite-studio) .color-row input[type="color"] { width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 3px; background: #fff; }
 
-:where(.invite-studio) .field { display: grid; gap: 6px; font-size: 10.5px; letter-spacing: 0.2em; font-weight: 600; color: var(--muted); }
+:where(.invite-studio) .field { display: grid; align-content: start; gap: 6px; font-size: 10.5px; letter-spacing: 0.2em; font-weight: 600; color: var(--muted); }
 :where(.invite-studio) .field input:not([type="file"]):not([type="range"]), :where(.invite-studio) .field textarea, :where(.invite-studio) .field select { letter-spacing: normal; font-weight: 400; font-size: 15px; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fffdf9; width: 100%; }
 :where(.invite-studio) .field textarea { resize: vertical; }
 :where(.invite-studio) .field input[type="file"] { letter-spacing: normal; font-weight: 400; font-size: 13px; }
@@ -386,7 +386,7 @@
 :where(.invite-studio) .site-nav a { padding: 12px 14px; font-size: 15px; border-radius: 12px; }
 @media (max-width: 820px) {
   :where(.invite-studio) .studio-top { position: sticky; flex-wrap: nowrap; }
-  :where(.invite-studio) .site-nav { position: fixed; top: 56px; left: 0; right: 0; width: 100%; max-height: calc(100dvh - 56px); overflow-y: auto; padding: 10px 16px 18px; border: 0; border-bottom: 1px solid rgba(255, 107, 87, 0.25); border-radius: 0 0 16px 16px; }
+  :where(.invite-studio) .site-nav { top: 100%; left: 0; right: 0; width: 100%; max-height: calc(100dvh - 72px); overflow-y: auto; padding: 10px 16px 18px; border: 0; border-bottom: 1px solid rgba(255, 107, 87, 0.25); border-radius: 0 0 16px 16px; }
   :where(.invite-studio) .site-nav a { display: block; width: 100%; padding: 12px 14px; font-size: 16px; text-align: left; }
 }
 
@@ -687,13 +687,26 @@
 :where(.invite-studio) .contact-whatsapp:hover { background: rgba(255,107,87,.12); border-color: var(--em-coral); }
 :where(.invite-studio) .contact-whatsapp:focus-visible, :where(.invite-studio) .contact-band .primary:focus-visible { outline: 2px solid var(--em-coral); outline-offset: 4px; }
 :where(.invite-studio) .header-whatsapp { margin-left: auto; padding: 8px 14px; }
-:where(.invite-studio) .header-whatsapp + .menu-toggle { margin-left: 0; }
+:where(.invite-studio) .header-login { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 999px; color: var(--em-cream); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+:where(.invite-studio) .header-login:hover { background: rgba(253,246,236,.1); }
+:where(.invite-studio) .header-login:focus-visible { outline: 2px solid var(--em-coral); outline-offset: 2px; }
+:where(.invite-studio) .header-login + .menu-toggle { margin-left: 0; }
+/* Login sits in the bar, or on phones at the end of the menu */
+:where(.invite-studio) .site-nav a.nav-login { display: none; }
+@media (max-width: 600px) {
+  :where(.invite-studio) .header-login { display: none; }
+  :where(.invite-studio) .site-nav a.nav-login { display: block; margin-top: 4px; border: 1px solid rgba(255,107,87,.45); text-align: center; }
+}
+/* WeddingShell: just the header and the footer, around a page with the site's own styles */
+.invite-studio.studio-bar, .invite-studio.studio-foot { min-height: 0; }
+.invite-studio.studio-bar { position: sticky; top: 0; z-index: 50; }
 :where(.invite-studio) .contact-band { padding: 44px 20px 48px; background: var(--em-navy); color: var(--em-cream); text-align: center; }
 :where(.invite-studio) .contact-band h2 { margin: 0 auto 16px; max-width: 850px; font-family: var(--display); font-size: clamp(27px, 3vw, 38px); font-weight: 500; line-height: 1.25; }
 :where(.invite-studio) .contact-band p { max-width: 640px; margin: 0 auto; color: #d6d2e8; font-size: 16px; line-height: 1.6; }
 :where(.invite-studio) .contact-band-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
 :where(.invite-studio) .contact-band-actions .primary { display: inline-flex; align-items: center; justify-content: center; background: var(--em-coral); color: var(--em-navy); padding: 14px 26px; }
-:where(.invite-studio) .contact-band + .site-footer { margin-top: 0; border-top: 1px solid rgba(253,246,236,.1); }
+:where(.invite-studio) .contact-band + .site-footer, :where(.invite-studio) .wedding-contact + .site-footer { margin-top: 0; border-top: 1px solid rgba(253,246,236,.1); }
+.studio-foot > .site-footer:first-child { margin-top: 0; }
 :where(.invite-studio) .guest-contact { padding: 12px; text-align: right; background: var(--em-navy); }
 :where(.invite-studio) .guest > .contact-band { width: 100%; }
 /* Bring full-height template artwork into view without cropping it. */
@@ -1266,9 +1279,23 @@
 :where(.invite-studio) .ai-cost-actions button { flex: 1; min-height: 46px; }
 :where(.invite-studio) .ai-video-setup button:disabled, :where(.invite-studio) .ai-cost-dialog button:disabled { opacity: .55; cursor: not-allowed; }
 @media(max-width: 540px) { :where(.invite-studio) .ai-video-fields { grid-template-columns: 1fr; }:where(.invite-studio) .ai-video-setup form { padding: 18px; }:where(.invite-studio) .ai-cost-dialog { padding: 20px; }:where(.invite-studio) .ai-cost-actions { flex-direction: column; } }
-:where(.invite-studio) .reel-source-picker { width: min(1160px,100%); margin: 24px auto; padding: 0 20px; }
-:where(.invite-studio) .reel-source-picker .segmented { flex-wrap: wrap; }
-@media(max-width:540px) { :where(.invite-studio) .reel-source-picker .segmented { display:grid; grid-template-columns:1fr; }:where(.invite-studio) .reel-source-picker .segmented button { width:100%; min-height:46px; white-space:normal; } }
+/* same left and right edges as .studio-grid below it */
+:where(.invite-studio) .reel-source-picker { max-width: 1240px; margin: 20px auto 8px; padding: 0 clamp(16px, 4vw, 48px); }
+:where(.invite-studio) .reel-source-picker .hint { margin-top: 10px; padding-inline: 4px; }
+:where(.invite-studio) .source-tabs { display: inline-flex; gap: 4px; max-width: 100%; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 4px 14px rgb(30 27 75 / 0.06); }
+/* the id is needed so the AI pages' own button colours don't apply to these tabs */
+.invite-studio #reel-source-tabs .source-tab { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 500; line-height: 1.25; white-space: nowrap; box-shadow: none; transition: background 0.2s, color 0.2s; }
+.invite-studio #reel-source-tabs .source-tab svg { flex: none; color: #c93f2c; }
+.invite-studio #reel-source-tabs .source-tab:hover { background: #fdf1ee; }
+.invite-studio #reel-source-tabs .source-tab.on { background: #ff6b57; font-weight: 600; }
+.invite-studio #reel-source-tabs .source-tab.on svg { color: var(--ink); }
+.invite-studio #reel-source-tabs .source-tab:focus-visible { outline: 3px solid #4f46e5; outline-offset: 2px; }
+/* phones: three in one row, icon above the label */
+@media (max-width: 600px) {
+  :where(.invite-studio) .reel-source-picker { padding-inline: 10px; }
+  :where(.invite-studio) .source-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 16px; }
+  .invite-studio #reel-source-tabs .source-tab { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 58px; padding: 8px 4px; border-radius: 12px; font-size: 12px; text-align: center; white-space: normal; }
+}
 :where(.invite-studio) .ai-settings { border:0; padding:0; margin:0; min-width:0; }
 :where(.invite-studio) .ai-job-result { margin-top:24px; padding:20px; background:white; border:1px solid #ead8d3; border-radius:18px; }
 :where(.invite-studio) .ai-generated-video { display:block; width:100%; max-height:560px; margin:16px auto; background:#171325; border-radius:14px; }
@@ -1292,7 +1319,6 @@
 :where(.invite-studio) .ai-preview .phone + video + .preview-actions { margin-top: 18px; }
 @media (max-width:540px) { :where(.invite-studio) .ai-preview .phone { max-width: min(100%, 300px); } }
 
-:where(.invite-studio) .reel-source-picker { margin-bottom: 8px; }
 :where(.invite-studio) .reel-source-picker + .studio-grid { padding-top: 0; }
 
 
@@ -1481,3 +1507,9 @@
 /* Reel maker: "Pay ₹… & Download" with its plan line under it. */
 :where(.invite-studio) .download-box .pay-download { width: 100%; }
 :where(.invite-studio) .download-box .pay-download-note { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--muted, #6b6680); }
+/* Previews before payment: no long-press "Save image" menu on phones. */
+:where(.invite-studio) .invite-canvas, :where(.invite-studio) .thumb img { -webkit-touch-callout: none; user-select: none; }
+/* Mobile number and Pay, before Cashfree's own window opens. */
+:where(.invite-studio) .pay-dialog { width: min(420px, calc(100% - 32px)); }
+:where(.invite-studio) .pay-dialog h2 { margin: 4px 0 8px; }
+:where(.invite-studio) .pay-dialog .field { display: grid; margin-top: 14px; }

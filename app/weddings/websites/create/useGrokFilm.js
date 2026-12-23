@@ -23,8 +23,9 @@ async function filmSealCloseUp() {
  * saves the film on the server. The server reuses it for the same letters, so each set is paid for once.
  * letters: what the seal should show ("K & M"). filmLetters: what the current film shows.
  * onFilm(film, letters) receives the finished film's path. On a public site the owner's code is asked once.
+ * weddingId: a website the couple have paid for: no owner's code, and sealsLeft says how many seals it may still make.
  */
-export default function useGrokFilm(letters, filmLetters, onFilm) {
+export default function useGrokFilm(letters, filmLetters, onFilm, weddingId = null) {
   const [config, setConfig] = useState(null);
   const [code, setCode] = useState("");
   const [askCode, setAskCode] = useState(false);
@@ -35,16 +36,19 @@ export default function useGrokFilm(letters, filmLetters, onFilm) {
   const latest = useRef(letters);
   latest.current = letters;
 
+  const headers = weddingId ? { "x-wedding-id": weddingId } : {};
+  const loadConfig = () => fetch("/api/envelope-video/config", { headers }).then((r) => r.json());
   useEffect(() => {
     let alive = true;
-    fetch("/api/envelope-video/config").then((r) => r.json()).then((v) => alive && setConfig(v)).catch(() => alive && setConfig({ ready: false }));
+    loadConfig().then((v) => alive && setConfig(v)).catch(() => alive && setConfig({ ready: false }));
     try { setCode(localStorage.getItem(SAVED_CODE) || ""); } catch { /* not kept */ }
     return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const api = async (action, body, query = "") => {
     const binary = body instanceof Uint8Array;
-    const r = await fetch(`/api/envelope-video/${action}${query}`, { method: "POST", headers: { "content-type": binary ? "video/mp4" : "application/json", "x-ai-access-code": code }, body: binary ? body : JSON.stringify(body) });
+    const r = await fetch(`/api/envelope-video/${action}${query}`, { method: "POST", headers: { ...headers, "content-type": binary ? "video/mp4" : "application/json", "x-ai-access-code": code }, body: binary ? body : JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
     if (r.status === 403 && config?.accessRequired) { setAskCode(true); throw new Error("Enter the owner code so Grok can update the envelope film."); }
     if (!r.ok && r.status !== 202) throw new Error(data.error || "Grok could not update the envelope film.");
@@ -68,7 +72,9 @@ export default function useGrokFilm(letters, filmLetters, onFilm) {
         setAskCode(false);
         if (latest.current === want) onFilm(job.film, want);
       } else { setError(job.error || "Grok did not finish the envelope film. Check xAI usage before trying again."); }
-    } catch (e) { setError(e.message); } finally { running.current = false; setStatus(""); setTick((t) => t + 1); }
+    } catch (e) { setError(e.message); } finally {
+      if (weddingId) await loadConfig().then(setConfig).catch(() => {});
+      running.current = false; setStatus(""); setTick((t) => t + 1); }
   };
 
   // needed: the film does not show these letters yet and Grok can make it; the host starts it with the button
@@ -78,5 +84,5 @@ export default function useGrokFilm(letters, filmLetters, onFilm) {
     if (config.accessRequired && code.length < 16) { setAskCode(true); setError(""); return; }
     setError(""); void run(letters);
   };
-  return { status, error, askCode, code, setCode, needed, start, retry: start, estimatedCents: config?.estimatedCents ?? 8, dailyLimit: config?.dailyLimit ?? 0 };
+  return { status, error, askCode, code, setCode, needed, sealsLeft: config?.sealsLeft ?? null, start, retry: start, estimatedCents: config?.estimatedCents ?? 8, dailyLimit: config?.dailyLimit ?? 0 };
 }

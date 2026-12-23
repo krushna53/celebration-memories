@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
-import { SiteShell } from "@/components/layout/site-shell";
-import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
+import WeddingShell from "@/features/invite-studio/components/WeddingShell";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
+import { SupportChatWidget } from "@/features/support/support-chat-widget";
 import UnderNav from "@/features/sacred-garden/under-nav";
 import { wizardStepHref } from "@/features/start/wizard-steps";
+import { savedGardenForm } from "@/features/sacred-garden/guided-store";
 import { getDraftEventByToken } from "@/services/event-drafts";
 import { RsvpTeaserSection } from "@/features/rsvp/rsvp-teaser-section";
 import CreateInvitation from "./CreateInvitation";
@@ -15,17 +17,20 @@ export const metadata = {
 };
 
 /**
- * The Sacred Garden create page, under the site's own header. Publish starts a wedding
- * draft and carries on in the wizard; a wizard link (`?draft=<token>`) opens its Design step instead.
+ * The Sacred Garden create page, under the wedding header. Pay and Save draft keep the website as the
+ * visitor's own draft (features/sacred-garden/guided-actions.ts), then sign-in, payment and publishing
+ * happen at /account/weddings, as for the wedding editor; a wizard link (`?draft=<token>`) opens its Design step instead.
  */
 export default async function CreateWeddingWebsitePage({ searchParams }) {
   const { draft } = await searchParams;
   if (typeof draft === "string" && draft && (await getDraftEventByToken(draft))) redirect(wizardStepHref(draft, "design"));
+  const saved = await savedGardenForm();
   return (
-    <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
+    <WeddingShell active={`${WI}/websites`} contactBand={false}>
       <UnderNav>
-        <CreateInvitation rsvp={<RsvpTeaserSection category="wedding" />} />
+        <CreateInvitation initialForm={saved ?? undefined} rsvp={<RsvpTeaserSection category="wedding" />} />
       </UnderNav>
-    </SiteShell>
+      <SupportChatWidget />
+    </WeddingShell>
   );
 }

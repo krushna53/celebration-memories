@@ -1,4 +1,4 @@
-// AI wedding / love-story reels by Grok (xAI) for /wedding-invitations/reels/ai and /wedding-invitations/create/story. Moved from
+// AI wedding / love-story reels by Grok (xAI) for /weddings/reels/ai and /weddings/create/story. Moved from
 // krushna-53-invitations' netlify/functions/ai-video.mjs. Needs XAI_API_KEY and AI_VIDEO_ACCESS_CODE
 // (16+ characters); XAI_MANAGEMENT_API_KEY + XAI_TEAM_ID show the remaining credits.
 import { serveAiVideo } from "@/features/invite-studio/lib/ai-video-service.mjs";

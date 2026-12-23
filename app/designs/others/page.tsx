@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function SamplesPage() {
   return (
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
-      {/* same frame as the Wedding tab (app/wedding-invitations/designs) so switching tabs keeps everything in place */}
+      {/* same frame as the Wedding tab (app/weddings/designs) so switching tabs keeps everything in place */}
       <div className="bg-ivory-50 px-4 pb-24 pt-24 sm:px-8 sm:pt-28">
         <div className="mx-auto max-w-6xl">
           <div>

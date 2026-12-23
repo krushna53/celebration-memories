@@ -13,6 +13,7 @@ import { fileToDataUrl, uploadImage } from "@/features/invite-studio/lib/share";
 import { findTemplate, templateDesign } from "@/features/invite-studio/lib/templates";
 import { saveUserTemplateRecord } from "@/features/invite-studio/lib/user-templates";
 import SocialShareActions from "@/features/invite-studio/components/SocialShareActions";
+import useStudioPurchase, { PurchaseNote } from "@/features/invite-studio/components/StudioPurchase";
 import { cardDownloadPrice } from "@/features/invite-studio/lib/plans";
 const FRAMES = [
     { id: "toran", label: "Marigold toran" }, { id: "mandap", label: "Mandap" }, { id: "floral-corners", label: "Floral corners" },
@@ -156,7 +157,13 @@ export default function CreatePage() {
         setRestartKey((k) => k + 1);
         invalidateShare();
     }
-    const cardPrice = cardDownloadPrice(template, design?.scene);
+    // priced by the design on screen: a card opened without a template has no scene id of its own
+    const soldDesign = designOf(design).id;
+    const cardPrice = cardDownloadPrice(soldDesign);
+    // Back from Cashfree's own page: the draft is restored from this browser, show what was bought.
+    const purchase = useStudioPurchase({ maker: "card", format: mode === "video" ? "video" : "card", design: soldDesign, kind: "" }, cardPrice.amount, (bought) => setMode(bought.format));
+    const buy = (run) => { if (validateRequiredDetails()) purchase.buy(run); };
+    const payLabel = (what) => purchase.paid ? `↓ Download ${what}` : `Pay ₹${cardPrice.amount.toLocaleString("en-IN")} & Download${what === "video" ? "" : ` ${what}`}`;
     const invalidateShare = () => { setDownloadedFile(null); };
     const updateDetails = (k, v) => {
         setDetails((d) => ({ ...d, [k]: v }));
@@ -473,7 +480,7 @@ export default function CreatePage() {
     } }} options={[{ id: "video", label: "▶ Animated" }, { id: "card", label: "▤ Simple card" }]}/>
             </div>
             <div className="phone">
-              <InviteCanvas design={design} details={details} mode={mode} playing={playing} restartKey={restartKey} music={music} muted={muted} className="invite-canvas"/>
+              <InviteCanvas design={design} details={details} mode={mode} playing={playing} restartKey={restartKey} music={music} muted={muted} protect marked={!purchase.paid} className="invite-canvas"/>
             </div>
             {mode === "video" ? (<div className="preview-actions">
                 <button type="button" onClick={() => { setPlaying(true); setRestartKey((k) => k + 1); }}>↻ Replay</button>
@@ -481,11 +488,12 @@ export default function CreatePage() {
                 <button type="button" onClick={() => { setMuted((m) => !m); setRestartKey((k) => k + 1); }}>{muted ? "🔇 Sound off" : "🔊 Sound on"}</button>
               </div>) : null}
             <div className="download-box">
-              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your {mode === "video" ? "video" : "card"}… {Math.round(exporting * 100)}%</span>{exporting < 1 && mode === "video" && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : mode === "video" ? (<><button type="button" className="primary pay-download" onClick={downloadVideo}>Pay ₹{cardPrice.amount.toLocaleString("en-IN")} &amp; Download</button><p className="pay-download-note">{cardPrice.name} plan · MP4 · 9:16 HD</p></>) : (<>
-                  <div className="two-buttons"><button type="button" className="primary" onClick={downloadPng}>Pay ₹{cardPrice.amount.toLocaleString("en-IN")} &amp; Download PNG</button><button type="button" className="primary" onClick={downloadPdf}>Pay ₹{cardPrice.amount.toLocaleString("en-IN")} &amp; Download PDF</button></div>
-                  <p className="pay-download-note">{cardPrice.name} plan · one price for PNG and PDF</p>
-                  <button type="button" className="secondary" onClick={printCard}>Print card</button>
+              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your {mode === "video" ? "video" : "card"}… {Math.round(exporting * 100)}%</span>{exporting < 1 && mode === "video" && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : mode === "video" ? (<><button type="button" className="primary pay-download" disabled={!!purchase.busy} onClick={() => buy(downloadVideo)}>{payLabel("video")}</button><PurchaseNote purchase={purchase}>{cardPrice.name} plan · MP4 · 9:16 HD</PurchaseNote></>) : (<>
+                  <div className="two-buttons"><button type="button" className="primary" disabled={!!purchase.busy} onClick={() => buy(downloadPng)}>{payLabel("PNG")}</button><button type="button" className="primary" disabled={!!purchase.busy} onClick={() => buy(downloadPdf)}>{payLabel("PDF")}</button></div>
+                  <PurchaseNote purchase={purchase}>{cardPrice.name} plan · one price for PNG, PDF and print</PurchaseNote>
+                  <button type="button" className="secondary" disabled={!!purchase.busy} onClick={() => buy(printCard)}>Print card</button>
                 </>)}
+              {purchase.dialog}
               {exportError && <p className="error">{exportError}</p>}
               {downloadedFile && exporting === null && <SocialShareActions key={`${downloadedFile.name}:${downloadedFile.lastModified}`} file={downloadedFile} type={mode === "video" ? "invitation video" : "invitation card"} />}
             </div>
