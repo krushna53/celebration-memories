@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -32,16 +33,8 @@ export async function CategoryDirectory({
   const category = await getCategoryBySlug(activeCategorySlug);
 
   if (!category) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-32 text-center sm:px-6">
-        <p className="font-display text-2xl text-navy-950">Category not found</p>
-        <p className="mt-2 text-sm text-navy-700/70">
-          <Link href="/discover" className="text-gold-600 underline underline-offset-2">
-            Browse everything on Discover
-          </Link>
-        </p>
-      </div>
-    );
+    // These routes catch every address no other page has, so this is usually a mistyped link: the site's 404 page.
+    notFound();
   }
 
   const [allCategories, allCities] = await Promise.all([listAllCategories(), listAllCities()]);
