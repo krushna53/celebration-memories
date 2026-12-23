@@ -426,7 +426,7 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   `/api/invitation` + `/i/<id>` (shared invitations), `/api/scene` (uploaded art),
   `/api/ai-video/*` (Grok reels), `/api/translate` (Google Translate, also used by
   Sacred Garden's language switch).
-- **Pay to download** (card + reel makers): previews are half-size and watermarked
+- **Pay to download** (card + reel makers): previews are half-size, no watermark
   (`lib/preview-paint.js`, `protect` on InviteCanvas/ReelCanvas); PNG, PDF, print and MP4
   open only after a Cashfree payment (`components/StudioPurchase.jsx` → `/api/studio-orders`,
   `lib/studio-orders.mjs`; orders in Blobs `studio-orders`, price from `lib/plans.js`, unlocked

@@ -20,23 +20,21 @@ export function useReelInput(p) {
     return { kind: p.kind, design: p.design, details: p.details, events: p.events, photos, art: images.art, photo: images.photo };
 }
 export default function ReelCanvas(props) {
-    const { playing, restartKey = 0, music, muted, loop = true, onEnded, className, protect = false, marked = true } = props;
+    const { playing, restartKey = 0, music, muted, loop = true, onEnded, className, protect = false } = props;
     const canvasRef = useRef(null);
     const rendererRef = useRef(null);
-    const markedRef = useRef(marked);
-    markedRef.current = marked;
     const input = useReelInput(props);
     const [fontsReady, setFontsReady] = useState(false);
     const audioRef = useRef(null);
     useEffect(() => {
         if (!canvasRef.current)
             return;
-        // protect: draw full size off the page and show a small copy, watermarked until paid
+        // protect: draw full size off the page and show a small copy
         const source = protect ? document.createElement("canvas") : canvasRef.current;
         const renderer = new ReelRenderer(source);
         if (protect) {
             const draw = renderer.draw.bind(renderer);
-            renderer.draw = (...args) => { draw(...args); paintPreview(canvasRef.current, source, markedRef.current); };
+            renderer.draw = (...args) => { draw(...args); paintPreview(canvasRef.current, source); };
         }
         rendererRef.current = renderer;
         // handy for debugging / automated previews
@@ -56,7 +54,7 @@ export default function ReelCanvas(props) {
             return;
         r.setInput(input);
         r.draw(r.posterTime);
-    }, [input, playing, fontsReady, marked]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [input, playing, fontsReady]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         const r = rendererRef.current;
         if (!playing || !r)

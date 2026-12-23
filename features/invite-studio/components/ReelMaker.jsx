@@ -417,7 +417,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
             {!isAiSource && <>
             <p className="preview-label">LIVE PREVIEW · {REEL_KINDS[kind].label.toUpperCase()} · {Math.round(duration)}s</p>
             <div className="phone" data-tour-id="preview">
-              <ReelCanvas kind={kind} design={design} details={details} events={events} photoSrcs={photoSrcs} playing={playing} restartKey={restartKey} music={music} muted={muted} protect marked={!purchase.paid} className="invite-canvas"/>
+              <ReelCanvas kind={kind} design={design} details={details} events={events} photoSrcs={photoSrcs} playing={playing} restartKey={restartKey} music={music} muted={muted} protect className="invite-canvas"/>
             </div>
             <div className="preview-actions">
               <button type="button" onClick={restart}>↻ Replay</button>

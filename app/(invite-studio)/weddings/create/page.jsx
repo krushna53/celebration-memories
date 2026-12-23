@@ -480,7 +480,7 @@ export default function CreatePage() {
     } }} options={[{ id: "video", label: "▶ Animated" }, { id: "card", label: "▤ Simple card" }]}/>
             </div>
             <div className="phone">
-              <InviteCanvas design={design} details={details} mode={mode} playing={playing} restartKey={restartKey} music={music} muted={muted} protect marked={!purchase.paid} className="invite-canvas"/>
+              <InviteCanvas design={design} details={details} mode={mode} playing={playing} restartKey={restartKey} music={music} muted={muted} protect className="invite-canvas"/>
             </div>
             {mode === "video" ? (<div className="preview-actions">
                 <button type="button" onClick={() => { setPlaying(true); setRestartKey((k) => k + 1); }}>↻ Replay</button>

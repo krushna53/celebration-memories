@@ -165,7 +165,7 @@ export default function useStudioPurchase(product, amount, onReturn) {
       <form onSubmit={pay}>
         <p className="eyebrow">PAY AND DOWNLOAD</p>
         <h2 id="pay-title">₹{amount.toLocaleString("en-IN")}</h2>
-        <p>One payment for this design. You can edit it and download it again on this device for 30 days, without the watermark.</p>
+        <p>One payment for this design. You can edit it and download it again on this device for 30 days.</p>
         <label className="field">MOBILE NUMBER<input type="tel" required autoComplete="tel" inputMode="tel" maxLength={20} placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)}/></label>
         <p className="hint small">Cashfree, our payment partner, needs it for the payment.</p>
         {message && <p role="alert" className="error">{message}</p>}

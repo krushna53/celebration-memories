@@ -24,23 +24,21 @@ export function useInviteImages(design, details) {
     }, [artSrc, photoSrc]);
     return images;
 }
-export default function InviteCanvas({ design, details, mode, playing, restartKey = 0, music, muted, loop = true, onEnded, className, protect = false, marked = true }) {
+export default function InviteCanvas({ design, details, mode, playing, restartKey = 0, music, muted, loop = true, onEnded, className, protect = false }) {
     const canvasRef = useRef(null);
     const rendererRef = useRef(null);
-    const markedRef = useRef(marked);
-    markedRef.current = marked;
     const images = useInviteImages(design, details);
     const [fontsReady, setFontsReady] = useState(false);
     const audioRef = useRef(null);
     useEffect(() => {
         if (!canvasRef.current)
             return;
-        // protect: draw full size off the page and show a small copy, watermarked until paid
+        // protect: draw full size off the page and show a small copy
         const source = protect ? document.createElement("canvas") : canvasRef.current;
         const renderer = new InviteRenderer(source);
         if (protect) {
             const draw = renderer.draw.bind(renderer);
-            renderer.draw = (...args) => { draw(...args); paintPreview(canvasRef.current, source, markedRef.current); };
+            renderer.draw = (...args) => { draw(...args); paintPreview(canvasRef.current, source); };
         }
         rendererRef.current = renderer;
         // handy for debugging / automated previews
@@ -66,7 +64,7 @@ export default function InviteCanvas({ design, details, mode, playing, restartKe
             rr.draw(VIDEO_SECONDS, { still: true });
         else
             rr.draw(VIDEO_SECONDS - 1.2);
-    }, [design, details, images, mode, playing, fontsReady, marked]);
+    }, [design, details, images, mode, playing, fontsReady]);
     // animation loop
     useEffect(() => {
         if (mode !== "video" || !playing)

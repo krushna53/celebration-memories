@@ -3,7 +3,7 @@
 //   GET  /api/studio-orders/<id> → { status: "paid" | "pending" | "closed", product, amount, paidUntil?, sessionId? }
 // The price always comes from lib/plans.js, never from the browser, and "paid" is only ever what Cashfree itself
 // answers for the order. The random order id is the buyer's proof of purchase (like the site's other tokens).
-// Cards and reels are drawn in the browser, so this guards the download buttons; the previews carry a watermark.
+// Cards and reels are drawn in the browser, so this guards the download buttons; the previews are half-size.
 import { randomUUID } from "node:crypto";
 import { cardDownloadPrice, reelDownloadPrice } from "./plans.js";
 
