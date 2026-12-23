@@ -6,6 +6,7 @@ import { getClientUser } from "@/features/client-access/server";
 import { draftDigest, guidedCookie } from "@/features/weddings/guided-store";
 import { readWeddingDraftForm, removeReplacedArtwork, weddingEventValues, weddingPhotoLimit } from "@/features/weddings/guided-values";
 import { SITE_URL } from "@/lib/constants";
+import { isOwnOrigin } from "@/lib/request-origin";
 import { slugify } from "@/lib/slug";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getEventBySlug } from "@/services/events";
@@ -14,8 +15,8 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
 
 /** Save the demo editor's work as the visitor's own private draft invitation (claimed when they sign in). */
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(SITE_URL).origin) return fail("Invalid request origin.", 403);
-  if (Number(request.headers.get("content-length")) > weddingPhotoLimit + 100_000) return fail("Choose an image under 3 MB.", 413);
+  if (!isOwnOrigin(request)) return fail("Invalid request origin.", 403);
+  if (Number(request.headers.get("content-length")) > weddingPhotoLimit + 1_100_000) return fail("Choose an image under 3 MB.", 413);
   try {
     const sample = await getEventBySlug(PUNJABI_DEMO_SLUG);
     if (!sample) return fail("The invitation template is unavailable.", 503);
@@ -40,8 +41,7 @@ export async function POST(request: Request) {
     }
 
     const id = existing?.id ?? crypto.randomUUID();
-    const previousArtwork = existing?.design_config?.heroStoragePath as string | undefined;
-    const { names, values, uploaded, artwork } = await weddingEventValues(id, input, previousArtwork);
+    const { names, values, uploaded, replaced } = await weddingEventValues(id, input, existing?.design_config as Record<string, string> | undefined);
     // Signed in: the draft is theirs straight away (what the resume page's claim would do), so "Save draft" keeps it in their account.
     const claim = user ? { owner_user_id: user.id } : {};
     const saved = existing
@@ -53,10 +53,10 @@ export async function POST(request: Request) {
         category: "wedding", template_slug: "punjabi-wedding", timezone: sample.timezone, visibility: "private", public_rsvp_enabled: true,
       }).select("id").single();
     if (saved.error || !saved.data) {
-      if (uploaded) await db.storage.from("gallery").remove([uploaded]);
+      if (uploaded.length) await db.storage.from("gallery").remove(uploaded);
       return fail("Your invitation could not be saved. Try again.", 409);
     }
-    await removeReplacedArtwork(id, previousArtwork, artwork);
+    for (const [before, now] of replaced) await removeReplacedArtwork(id, before, now);
     jar.set(guidedCookie, token, { httpOnly: true, sameSite: "lax", secure: new URL(SITE_URL).protocol === "https:", path: "/", maxAge: 604800 });
     // "Save draft" (?then=edit) comes back to the editor after sign-in instead of the payment page.
     const thenEdit = new URL(request.url).searchParams.get("then") === "edit";

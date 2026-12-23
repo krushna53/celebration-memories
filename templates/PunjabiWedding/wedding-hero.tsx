@@ -2,11 +2,12 @@ import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import { CopyHashtag, SectionPetals } from "./palace-v2-motion";
 import motionStyles from "./palace-v2.module.css";
 import Image from "next/image";
+import { BlessingLine } from "./wedding-extras";
 import { WeddingImage } from "./wedding-image";
 import styles from "./wedding.module.css";
 import layouts from "./wedding-layouts.module.css";
 
-export function WeddingHero({ themed, artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, motion, animated, petals, venue, venueAddress }: {
+export function WeddingHero({ themed, artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, motion, animated, petals, venue, venueAddress, blessing }: {
   themed: boolean;
   artwork?: string;
   customArtwork?: string;
@@ -23,11 +24,13 @@ export function WeddingHero({ themed, artwork, customArtwork, title, intro, date
   /** Lines rise in and petals fall (Royal Punjabi Palace, Phulkari). */
   animated?: boolean;
   petals?: "rose" | "phulkari";
+  /** God's name / blessing, above the invitation line. */
+  blessing?: string;
   /** Royal Punjabi Palace shows the venue under the date. */
   venue?: string;
   venueAddress?: string;
 }) {
-  if (motion) return <RoyalHero {...{ artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, venue, venueAddress }} />;
+  if (motion) return <RoyalHero {...{ artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, venue, venueAddress, blessing }} />;
   const rise = (step: number) => animated ? { "data-reveal": "", style: { transitionDelay: `${step * 160}ms` } } : {};
   const hero = themed ? layouts.hero : artwork ? `${styles.hero} ${styles.portraitHero}` : styles.hero;
   return (
@@ -43,6 +46,7 @@ export function WeddingHero({ themed, artwork, customArtwork, title, intro, date
         )}
       </div>}
       <div className={themed ? layouts.invitation : styles.invite}>
+        <BlessingLine text={blessing} />
         {intro && <p {...rise(0)} className={styles.hosts}>{intro}</p>}
         <h1 {...rise(1)} data-reveal-style={animated ? "title" : undefined} id="punjabi-wedding-title" tabIndex={-1} className={styles.title}>{title}</h1>
         {themed && <span className={layouts.flourish} aria-hidden="true">❧</span>}
@@ -75,9 +79,9 @@ function Rings() {
  * rings, invitation line, names, a diamond rule, date and venue, the hashtag and the call to action.
  * Whatever picture the couple chooses, the layout stays the same. The lines rise in one after another.
  */
-function RoyalHero({ artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, venue, venueAddress }: {
+function RoyalHero({ artwork, customArtwork, title, intro, date, startAt, hashtag, schedule, rsvp, exploreLabel, venue, venueAddress, blessing }: {
   artwork?: string; customArtwork?: string; title: string; intro: string; date: string | null; startAt?: string; hashtag?: string;
-  schedule: boolean; rsvp: boolean; exploreLabel?: string; venue?: string; venueAddress?: string;
+  schedule: boolean; rsvp: boolean; exploreLabel?: string; venue?: string; venueAddress?: string; blessing?: string;
 }) {
   const rise = (step: number) => ({ "data-reveal": "", style: { transitionDelay: `${step * 150}ms` } });
   const address = venueAddress && venue && venueAddress.startsWith(venue.trim()) ? undefined : venueAddress;
@@ -95,6 +99,7 @@ function RoyalHero({ artwork, customArtwork, title, intro, date, startAt, hashta
       </div>}
       <div className={motionStyles.royalInvite}>
         <span {...rise(0)} data-reveal-style="zoom" className={motionStyles.royalRule}><Rings /></span>
+        <BlessingLine text={blessing} />
         {intro && <p {...rise(1)} className={motionStyles.royalIntro}>{intro}</p>}
         <h1 {...rise(2)} data-reveal-style="title" id="punjabi-wedding-title" tabIndex={-1}>{title}</h1>
         <span {...rise(3)} className={`${motionStyles.royalRule} ${motionStyles.royalDiamond}`} aria-hidden="true"><i /></span>

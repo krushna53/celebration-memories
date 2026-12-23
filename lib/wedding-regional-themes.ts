@@ -23,7 +23,7 @@ export function regionalInviteTheme(weddingTheme: string | null | undefined): Re
     ? regionalInviteThemeIds[weddingTheme as keyof typeof regionalInviteThemeIds] : null;
 }
 
-/** The design's URL (/wedding-invitations/designs/<slug>) and name in the gallery. */
+/** The design's URL (/weddings/designs/<slug>) and name in the gallery. */
 const publicNames: Record<RegionalInviteThemeId, { slug: string; label: string }> = {
   "gujarati-bandhani": { slug: "gujarati-elegance", label: "Gujarati Elegance" },
   "bengali-topor": { slug: "bengali-heritage", label: "Bengali Heritage" },

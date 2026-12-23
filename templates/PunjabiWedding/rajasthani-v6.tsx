@@ -96,6 +96,7 @@ const GUEST_ICONS: Record<PalaceGuestCard["key"], ReactNode> = {
 
 export type RajasthaniV6Props = {
   title: string;
+  blessing?: string;
   bride?: string;
   groom?: string;
   intro: string;
@@ -115,7 +116,7 @@ export type RajasthaniV6Props = {
   children?: ReactNode;
 };
 
-export function RajasthaniV6({ title, bride, groom, intro, date, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: RajasthaniV6Props) {
+export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: RajasthaniV6Props) {
   const brideName = bride?.trim(), groomName = groom?.trim();
   const initial = (name?: string) => name?.match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase() ?? "";
   const [nameA, nameB] = brideName || groomName ? [brideName || "", groomName || ""] : title.split(/\s*&\s*/) as [string, string?];
@@ -123,7 +124,7 @@ export function RajasthaniV6({ title, bride, groom, intro, date, venueName, hash
   const place = venueName?.trim() ? venueName.trim().split(/\s*,\s*/).join(" · ").toUpperCase() : "";
   const days = new Set(schedule.map((c) => splitWhen(c.time).day).filter(Boolean)).size;
   const fontAndRoot = `${styles.root} ${rajasthaniFontVariables}`;
-  const invocation = "|| Shri Ganeshaya Namah ||";
+  const invocation = blessing || "|| Shri Ganeshaya Namah ||";
   const tag = hashtag ? <RajasthaniTag hashtag={hashtag} /> : null;
 
   return (

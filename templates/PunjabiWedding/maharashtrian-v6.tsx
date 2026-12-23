@@ -79,6 +79,9 @@ const restWords = (name: string) => name.trim().split(/\s+/).slice(1).join(" ");
 
 export type MaharashtrianV6Props = {
   title: string;
+  blessing?: string;
+  /** The date in the couple's own words, instead of the weekday and date. */
+  coverDate?: string;
   bride?: string;
   groom?: string;
   intro: string;
@@ -98,7 +101,7 @@ export type MaharashtrianV6Props = {
   children?: ReactNode;
 };
 
-export function MaharashtrianV6({ title, bride, groom, intro, startAt, timezone, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: MaharashtrianV6Props) {
+export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intro, startAt, timezone, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: MaharashtrianV6Props) {
   const [titleA = "", titleB = ""] = title.split(/\s*&\s*/);
   const nameA = bride?.trim() || titleA, nameB = groom?.trim() || titleB;
   const firstA = firstWord(nameA), firstB = firstWord(nameB);
@@ -120,7 +123,7 @@ export function MaharashtrianV6({ title, bride, groom, intro, startAt, timezone,
   const main = sameDay.find((e) => /lagna|lagn|vivah|wedding|shaadi|muhurt|pheras|saptapadi/i.test(`${e.ceremony.key} ${e.ceremony.name}`)) ?? sameDay[0];
   const tag = hashtag ? <RajasthaniTag hashtag={hashtag} /> : null;
   const rootClass = `${styles.root} ${maharashtrianFontVariables}`;
-  const invocation = "|| Shri Ganeshaya Namah ||";
+  const invocation = blessing || "|| Shri Ganeshaya Namah ||";
   const surnameA = restWords(nameA) || firstA, surnameB = restWords(nameB) || firstB;
 
   return (
@@ -143,7 +146,7 @@ export function MaharashtrianV6({ title, bride, groom, intro, startAt, timezone,
               </div>
               {mainDate && (
                 <div className="datebox">
-                  <div><small>{weekday}</small><b>{longDate}</b></div>
+                  <div>{coverDate ? <b>{coverDate}</b> : <><small>{weekday}</small><b>{longDate}</b></>}</div>
                   <div><small>Shubh Muhurta</small><b>{muhurta}</b></div>
                 </div>
               )}

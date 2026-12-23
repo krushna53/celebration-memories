@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { appearanceFields, eventPreviewFields, invitationPreviewFields, themes, type PreviewDraft } from "./model";
-import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingSectionText } from "@/features/client-access/wedding-fields";
+import { afterOpeningOptions, appearanceFields, closingLayoutOptions, dateFormatOptions, eventPreviewFields, invitationPreviewFields, openingStartOptions, themes, weddingDesignHas, type PreviewDraft } from "./model";
+import { readImage } from "@/features/sacred-garden/lib/image-upload";
+import { sealMonogramLimit, weddingEnvelopeFilms, weddingCurtainFilms, weddingCaricatureOptions, weddingFileSlots, weddingMediaSlots, weddingPhotoSlots, weddingSectionText, type WeddingFileSlot, type WeddingMediaSlot } from "@/features/client-access/wedding-fields";
 
 import { scheduleFields } from "@/lib/wedding-content";
 import { VenueAutocomplete } from "@/components/forms/venue-autocomplete";
@@ -14,6 +15,8 @@ import { EditCountdown } from "@/features/weddings/edit-countdown";
 import { saveGuidedWeddingEdits } from "@/features/weddings/guided-actions";
 import { readStoredWeddingDraft, saveWeddingDraft, saveWeddingDraftForLater, storeWeddingDraft, weddingDraftForm } from "./draft-storage";
 import { shareWeddingPreview } from "./actions";
+import { attachWeddingFile, requestWeddingFileUpload } from "@/features/weddings/media-actions";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 const control = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg border border-stone-300 px-3 py-2 text-sm";
@@ -67,6 +70,86 @@ function DraftField({ label, value, change, type, limit = 240, multiline, rows =
   );
 }
 
+function DraftSelect({ label, value, options, change }: { label: string; value: string; options: readonly (readonly [string, string])[]; change: (value: string) => void }) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      {label}
+      <select className={control} value={value} onChange={(event) => change(event.target.value)}>
+        {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+type PickedPhoto = { url: string; name: string; file: File; /** Already in Storage: saving again must not upload it twice. */ stored?: boolean };
+
+/** A video or music file: played from this browser in the preview, uploaded when the invitation is saved. */
+function FileField({ slot, label, on, picked, change }: { slot: WeddingFileSlot; label: string; on: boolean; picked?: PickedPhoto; change: (file: PickedPhoto | null) => void }) {
+  const [error, setError] = useState("");
+  const { kind, maxMb } = weddingFileSlots[slot];
+  function pick(file: File) {
+    if (!(kind === "video" ? file.type === "video/mp4" : /^audio\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav)$/.test(file.type))) {
+      setError(kind === "video" ? "Choose an MP4 video." : "Choose an MP3, M4A, AAC or WAV file.");
+      return;
+    }
+    if (!file.size || file.size > maxMb * 1024 * 1024) {
+      setError(`Choose a file under ${maxMb} MB.`);
+      return;
+    }
+    setError("");
+    change({ url: URL.createObjectURL(file), name: file.name, file });
+  }
+  return (
+    <div className="grid gap-1 text-sm">
+      <label className="grid gap-1 font-medium">
+        {label}
+        <input className={control} type="file" accept={kind === "video" ? "video/mp4" : "audio/*"} onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) pick(file);
+          event.currentTarget.value = "";
+        }} />
+      </label>
+      <p className="text-stone-600">{kind === "video" ? "MP4" : "MP3 or M4A"}, up to {maxMb} MB. Use only what you have the right to use.</p>
+      {error && <p role="alert" className="text-red-800">{error}</p>}
+      {(picked || on) && <div className="flex flex-wrap items-center gap-2">
+        <span className="break-all">{picked ? picked.name : kind === "video" ? "Video added" : "Music added"}</span>
+        <button type="button" className={button} onClick={() => change(null)}>{kind === "video" ? "Remove video" : "Remove music"}</button>
+      </div>}
+    </div>
+  );
+}
+
+/** A venue or closing photo: shrunk in the browser, shown in the preview at once, uploaded when the invitation is saved. */
+function PhotoField({ label, on, picked, change }: { label: string; on: boolean; picked?: PickedPhoto; change: (photo: PickedPhoto | null) => void }) {
+  const [error, setError] = useState("");
+  async function pick(file: File) {
+    setError("");
+    try {
+      const small = await (await fetch(await readImage(file, 1200))).blob();
+      change({ url: URL.createObjectURL(small), name: file.name, file: new File([small], "photo.jpg", { type: "image/jpeg" }) });
+    } catch {
+      setError("This photo could not be read. Try a JPG or PNG.");
+    }
+  }
+  return (
+    <div className="grid gap-1 text-sm">
+      <label className="grid gap-1 font-medium">
+        {label}
+        <input className={control} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) void pick(file);
+          event.currentTarget.value = "";
+        }} />
+      </label>
+      {error && <p role="alert" className="text-red-800">{error}</p>}
+      {(picked || on) && <div className="flex flex-wrap items-center gap-2">
+        <span className="break-all">{picked ? picked.name : "Photo added"}</span>
+        <button type="button" className={button} onClick={() => change(null)}>Remove photo</button>
+      </div>}
+    </div>
+  );
+}
+
 /** Editing the couple's own saved invitation (app/account/weddings/[id]/edit) instead of the demo. */
 interface OwnInvitation { eventId: string; live: boolean; paid: boolean; editableUntil: string | null; timezone: string; rsvpQuestions: string; accountHref: string }
 
@@ -92,6 +175,35 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     setArtworkError("");
     setArtwork({ url: URL.createObjectURL(file), name: file.name, file });
   }
+  const [photos, setPhotos] = useState<Partial<Record<WeddingMediaSlot, PickedPhoto>>>({});
+  /** After the invitation itself is saved: each new video or music file goes straight to Storage and onto the invitation. */
+  async function uploadFiles() {
+    for (const slot of Object.keys(weddingFileSlots) as WeddingFileSlot[]) {
+      const picked = photos[slot];
+      if (!picked || picked.stored) continue;
+      setUploading(`Uploading ${picked.name}…`);
+      const signed = await requestWeddingFileUpload(own?.eventId ?? null, slot, picked.file.type, picked.file.size);
+      if (!signed.success) throw new Error(`Your details are saved, but ${picked.name} was not added: ${signed.error}`);
+      const { bucket, path, token, contentType } = signed.data;
+      const { error } = await supabaseBrowser().storage.from(bucket).uploadToSignedUrl(path, token, new Blob([picked.file], { type: contentType }));
+      if (error) throw new Error(`Your details are saved, but ${picked.name} did not finish uploading. Save again to retry.`);
+      const attached = await attachWeddingFile(own?.eventId ?? null, slot, path);
+      if (!attached.success) throw new Error(`Your details are saved, but ${picked.name} was not added: ${attached.error}`);
+      setPhotos((current) => current[slot] === picked ? { ...current, [slot]: { ...picked, stored: true } } : current);
+    }
+    setUploading("");
+  }
+  const [uploading, setUploading] = useState("");
+  function changePhoto(slot: WeddingMediaSlot, photo: PickedPhoto | null) {
+    const before = photos[slot];
+    if (before) URL.revokeObjectURL(before.url);
+    setPhotos((current) => ({ ...current, [slot]: photo ?? undefined }));
+    const snapshot = { ...draft, fields: { ...draft.fields, [slot]: photo ? "on" : "" } };
+    setDraft(snapshot);
+    // A new opening video plays in the preview straight away, like choosing another opening.
+    if (photo && slot.startsWith("openingVideo")) playOpening(snapshot);
+  }
+  const has = weddingDesignHas(draft.fields.weddingTheme);
   const [saving, setSaving] = useState<"" | "primary" | "draft">("");
   /** Which button row (top or bottom) the last save came from, so its message shows beside it. */
   const [savedFrom, setSavedFrom] = useState<"top" | "bottom">("top");
@@ -107,7 +219,9 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     if (!own) {
       const stored = readStoredWeddingDraft();
       if (stored) {
-        first = { ...stored.draft, fields: { ...stored.draft.fields, ...requested } };
+        // Files picked before a reload are gone from this browser, so they have to be picked again.
+        const files = Object.fromEntries(weddingMediaSlots.map((slot) => [slot, original.fields[slot] ?? ""]));
+        first = { ...stored.draft, fields: { ...stored.draft.fields, ...files, ...requested } };
         setDraft(first);
         setRsvpQuestions(stored.rsvpQuestions);
       }
@@ -129,11 +243,13 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     setSavedFrom(from);
     setSaveError("");
     setSaved("");
-    const input = { draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none" };
+    const input = { draft, rsvpQuestions, artwork: artwork?.file, keepArtwork: draft.fields.coupleCaricature !== "none",
+      photos: Object.fromEntries(weddingPhotoSlots.flatMap((slot) => photos[slot] ? [[slot, photos[slot].file]] : [])) };
     try {
       if (own) {
         const result = await saveGuidedWeddingEdits(own.eventId, weddingDraftForm(input));
         if (!result.success) throw new Error(result.error);
+        await uploadFiles();
         // Pay on their unpaid draft: everything is saved, continue to the account page's checkout.
         if (checkout && mode === "primary") {
           window.location.assign(own.accountHref);
@@ -145,6 +261,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
       }
       if (mode === "draft") {
         const result = await saveWeddingDraftForLater(input);
+        await uploadFiles();
         if (result.signedIn) {
           setSaved("Draft saved to your account.");
           setSaving("");
@@ -153,9 +270,12 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
         window.location.assign(result.next);
         return;
       }
-      window.location.assign(await saveWeddingDraft(input));
+      const next = await saveWeddingDraft(input);
+      await uploadFiles();
+      window.location.assign(next);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not save the invitation.");
+      setUploading("");
       setSaving("");
     }
   }
@@ -177,8 +297,9 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     </>;
   }
   function saveMessages(from: "top" | "bottom") {
-    if (savedFrom !== from || (!saveError && !saved)) return null;
+    if (savedFrom !== from || (!saveError && !saved && !uploading)) return null;
     return <div className={from === "top" ? "mt-2" : undefined}>
+      {uploading && <p role="status" className="text-sm text-stone-700">{uploading} Keep this page open.</p>}
       {saveError && <p role="alert" className="text-sm text-red-800">{saveError}</p>}
       {saved && <p role="status" className="text-sm text-green-800">{saved}</p>}
     </div>;
@@ -204,7 +325,11 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     return changes;
   }
 
-  const localArtwork: Record<string, string> = artwork ? { artwork: artwork.url } : {};
+  const localArtwork: Record<string, string> = {
+    ...(artwork ? { artwork: artwork.url } : {}),
+    ...Object.fromEntries(weddingMediaSlots.flatMap((slot) => photos[slot] ? [[`${slot}Local`, photos[slot].url]] : [])),
+  };
+  const localPhotos = Boolean(artwork) || weddingMediaSlots.some((slot) => photos[slot]);
   const fullUrl = `${path}?${new URLSearchParams({ ...draftChanges(draft), ...localArtwork, view: "invitation" })}`;
   const previewUrl = `${path}?${new URLSearchParams({
     ...draftChanges(activeOpening ? draft : settled),
@@ -301,6 +426,16 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
           </label>
           {draft.fields.openingStyle === "envelope" && <DraftField label="Wax seal initials" value={draft.fields.sealMonogram ?? ""} limit={sealMonogramLimit}
             change={(value) => update("sealMonogram", value)} />}
+          {has.openingControls && draft.fields.openingStyle !== "none" && <>
+            <FileField slot="openingVideo" label="Your own opening video, upright for phones (optional, plays instead of the opening above)" on={draft.fields.openingVideo === "on"} picked={photos.openingVideo} change={(file) => changePhoto("openingVideo", file)} />
+            <FileField slot="openingVideoWide" label="Wide opening video for computers (optional)" on={draft.fields.openingVideoWide === "on"} picked={photos.openingVideoWide} change={(file) => changePhoto("openingVideoWide", file)} />
+            <DraftSelect label="How it opens" value={draft.fields.openingStart ?? ""} options={openingStartOptions} change={(value) => update("openingStart", value)} />
+            <DraftSelect label="After it opens" value={draft.fields.afterOpening ?? ""} options={afterOpeningOptions} change={(value) => update("afterOpening", value)} />
+          </>}
+          {has.music && (draft.fields.openingStyle !== "none" || !has.openingControls) && <DraftSelect label="Background music" value={draft.fields.invitationAudio ?? ""} change={(value) => update("invitationAudio", value)}
+            options={[["", "The design’s music"], ["off", "No music"], ...(original.fields.invitationAudio && original.fields.invitationAudio !== "off" ? [[original.fields.invitationAudio, "Your music"] as const] : [])]} />}
+          {has.openingControls && draft.fields.openingStyle !== "none" && draft.fields.invitationAudio !== "off"
+            && <FileField slot="ownMusic" label="Your own music (optional)" on={draft.fields.ownMusic === "on"} picked={photos.ownMusic} change={(file) => changePhoto("ownMusic", file)} />}
           <label data-tour-id="artwork" className="grid gap-1 text-sm font-medium">
             Couple artwork
             <select className={control} value={artwork ? "custom" : draft.fields.coupleCaricature} onChange={(event) => {
@@ -356,7 +491,15 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
               </div>
               {eventPreviewFields.map(([key, label]) => <DraftField key={key} label={label} value={draft.fields[key] ?? ""}
                 change={(value) => update(key, value)} limit={2000} multiline={key === "wishMessage" || key === "dressCode"} rows={key === "wishMessage" ? 7 : 3} />)}
+              <DraftField label="Map search or Google Maps link (optional, if the address opens the wrong place)" value={draft.fields.venueMap ?? ""} limit={500} change={(value) => update("venueMap", value)} />
+              <PhotoField label="Venue photo (optional)" on={draft.fields.venuePhoto === "on"} picked={photos.venuePhoto} change={(photo) => changePhoto("venuePhoto", photo)} />
+              {has.closingPhoto && <PhotoField label="Closing photo at the end of the page (optional)" on={draft.fields.closingPhoto === "on"} picked={photos.closingPhoto} change={(photo) => changePhoto("closingPhoto", photo)} />}
+              {has.closingPhoto && <FileField slot="closingVideo" label="Closing video at the end of the page (optional)" on={draft.fields.closingVideo === "on"} picked={photos.closingVideo} change={(file) => changePhoto("closingVideo", file)} />}
+              {has.closingPhoto && (draft.fields.closingPhoto === "on" || draft.fields.closingVideo === "on")
+                && <DraftSelect label="Closing photo and video style" value={draft.fields.closingLayout ?? ""} options={closingLayoutOptions} change={(value) => update("closingLayout", value)} />}
               <DraftField label="Wedding date and time" type="datetime-local" value={draft.fields.startAt ?? ""} change={(value) => update("startAt", value)} />
+              {has.coverDate && <DraftSelect label="Date format" value={draft.fields.dateFormat ?? ""} options={dateFormatOptions} change={(value) => update("dateFormat", value)} />}
+              {has.coverDate && <DraftField label="Date on the cover in your own words (optional, e.g. 23rd–24th Nov 2026)" value={draft.fields.coverDate ?? ""} limit={120} change={(value) => update("coverDate", value)} />}
             </div>
           </details>
           <details className="rounded-lg border border-stone-200 p-3">
@@ -387,7 +530,7 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
               ...current, schedule: [...current.schedule, { key: crypto.randomUUID(), name: "", time: "", venue: "", details: "" }],
             }))}>Add ceremony</button>
           </details>
-          <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setDraft(original); }}>Reset to published settings</button>
+          <button className={button} type="button" onClick={() => { setArtwork(undefined); setArtworkError(""); setPhotos({}); setDraft(original); }}>Reset to published settings</button>
           <div className="grid gap-2 border-t border-stone-200 pt-4">
             <div className="flex flex-wrap gap-2">{saveButtons("bottom")}</div>
             <p className="text-sm text-stone-600">{saveHelp}</p>
@@ -403,11 +546,11 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
               <button className={button} type="button" onClick={() => playOpening(draft)}>Replay opening</button>
             )}
             <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Open full preview</a>
-            {!own && <button className={button} type="button" disabled={sharing || Boolean(artwork)} onClick={createShareLink}>
+            {!own && <button className={button} type="button" disabled={sharing || localPhotos} onClick={createShareLink}>
               {sharing ? "Creating link…" : "Create share link"}
             </button>}
           </div>
-          {!artwork && share?.url && <div className="mb-3 grid gap-2 text-sm">
+          {!localPhotos && share?.url && <div className="mb-3 grid gap-2 text-sm">
             <label className="grid gap-1">Read-only link · expires in 7 days
               <input className={control} value={share.url} readOnly onFocus={(event) => event.target.select()} />
             </label>

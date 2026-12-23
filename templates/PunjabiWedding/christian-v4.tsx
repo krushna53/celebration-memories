@@ -78,6 +78,9 @@ function Calendar({ year, month, day, events }: { year: number; month: number; d
 
 export type ChristianV4Props = {
   title: string;
+  blessing?: string;
+  /** The date in the couple's own words, instead of the weekday and date. */
+  coverDate?: string;
   bride?: string;
   groom?: string;
   intro: string;
@@ -97,7 +100,7 @@ export type ChristianV4Props = {
   children?: ReactNode;
 };
 
-export function ChristianV4({ title, bride, groom, intro, startAt, timezone, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: ChristianV4Props) {
+export function ChristianV4({ title, blessing, coverDate, bride, groom, intro, startAt, timezone, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: ChristianV4Props) {
   const [titleA = "", titleB = ""] = title.split(/\s*&\s*/);
   const nameA = bride?.trim() || titleA, nameB = groom?.trim() || titleB;
   const firstA = firstWord(nameA), firstB = firstWord(nameB);
@@ -161,14 +164,14 @@ export function ChristianV4({ title, bride, groom, intro, startAt, timezone, ven
             <svg className="sprig tl" viewBox="0 0 210 120" data-euc="" aria-hidden="true" />
             <svg className="sprig br" viewBox="0 0 210 120" data-euc="" aria-hidden="true" />
             <div className="deckle-wrap"><div className="inv paper" data-deckle="">
-              <p className="cap press">With joyful hearts</p>
+              <p className="cap press">{blessing || "With joyful hearts"}</p>
               {intro && <p className="lead">{intro}</p>}
               <h1 className="names press">
                 <span className="fn">{firstA}</span>{restWords(nameA) && <span className="sn">{restWords(nameA).toUpperCase()}</span>}
                 {nameB && <><span className="amp">&amp;</span><span className="fn">{firstB}</span>{restWords(nameB) && <span className="sn">{restWords(nameB).toUpperCase()}</span>}</>}
               </h1>
               <div className="rule" />
-              {hasDate && <p className="when press">{weekday}<em>{longDate}</em></p>}
+              {coverDate ? <p className="when press"><em>{coverDate}</em></p> : hasDate && <p className="when press">{weekday}<em>{longDate}</em></p>}
               {places.length > 0 && <p className="where cap">{places.join(" · ")}</p>}
               {tag}{tag && <br />}
               {explore && <a href={explore.href} className="btn">{explore.label}</a>}

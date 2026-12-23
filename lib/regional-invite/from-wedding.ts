@@ -62,6 +62,9 @@ export interface RegionalWeddingData {
   /** RSVP replies go to this WhatsApp number */
   whatsapp?: string | null;
   couplePhoto?: string;
+  venuePhoto?: string;
+  /** Instead of the design's own invocation line. */
+  blessing?: string;
   story?: { src: string; caption?: string }[];
   music?: boolean;
 }
@@ -104,12 +107,13 @@ export function weddingToInviteConfig(data: RegionalWeddingData): InviteConfig {
     muhurat,
     muhurat_label: theme.muhurat_label,
     ...ENGLISH_TEXT[theme.id],
+    ...(data.blessing ? { invocation: data.blessing } : {}),
     venue: { name: venueName, address: data.venueAddress?.trim() || "", ...(data.mapsUrl && /^https?:\/\//i.test(data.mapsUrl) ? { maps: data.mapsUrl } : {}) },
     events,
     theme: theme.id,
     music: data.music ?? true,
     rsvp: { whatsapp: data.whatsapp ?? "" },
-    photos: { ...(data.couplePhoto ? { couple: data.couplePhoto } : {}), ...(data.story?.length ? { story: data.story } : {}) },
+    photos: { ...(data.couplePhoto ? { couple: data.couplePhoto } : {}), ...(data.venuePhoto ? { venue: data.venuePhoto } : {}), ...(data.story?.length ? { story: data.story } : {}) },
     utc_offset: utcOffset(data.startAt, data.timezone),
   };
 }

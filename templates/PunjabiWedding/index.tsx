@@ -6,7 +6,7 @@ import { PageViewBeacon } from "@/features/analytics/page-view-beacon";
 import { GallerySectionServer } from "@/features/gallery/gallery-section-server";
 import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
 import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
-import { PUNJABI_DEMO_SLUG, isWeddingTheme, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { PUNJABI_DEMO_SLUG, type WeddingMediaSlot, isWeddingTheme, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import { buildMapsEmbedUrl, buildMapsSearchUrl, resolveVenueMapLinks } from "@/lib/maps";
 import { supabaseServer } from "@/lib/supabase/server";
 import { safeWeddingUrl, weddingSchedule } from "@/lib/wedding-content";
@@ -23,6 +23,8 @@ import { publicMediaUrl } from "@/services/uploads";
 import { weddingThemeRegistry } from "@/lib/wedding-themes";
 import { hiddenWeddingSections } from "@/lib/wedding-sections";
 import { WeddingHero } from "./wedding-hero";
+import { WeddingMedia } from "./wedding-extras";
+import { formatWeddingDate } from "@/features/wedding-preview/model";
 import { WeddingEventTimeline } from "./wedding-timeline";
 import { WeddingCountdown } from "./countdown";
 import { PalaceV2, type PalaceGuestCard } from "./palace-v2";
@@ -99,7 +101,19 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const title = [design.bride, design.groom].filter(Boolean).join(" & ") || event?.honoreeName || displayData.honoreeName;
   const path = event ? `/events/${encodeURIComponent(event.slug)}` : null;
   const heroIntro = design.heroIntro || (event?.hostedBy ? `${event.hostedBy} invite you to celebrate` : "");
-  const date = event && !event.datePollOpen ? formatEventDate(event.startAt, event.timezone) : null;
+  const coverDate = design.coverDate?.trim() || (event && !event.datePollOpen ? formatWeddingDate(event.startAt, event.timezone, design.dateFormat) : undefined);
+  const date = coverDate ?? (event && !event.datePollOpen ? formatEventDate(event.startAt, event.timezone) : null);
+  const blessing = design.blessing?.trim() || undefined;
+  /** A file the couple added in the editor; the one just picked shows in the preview before it is saved. */
+  const added = (slot: WeddingMediaSlot) => {
+    if (design[slot] !== "on") return undefined;
+    if (preview && design[`${slot}Local`]) return design[`${slot}Local`];
+    const ref = /^media:(gallery|audio)\/(.+)$/.exec(design[`${slot}Path`] ?? "");
+    return ref ? publicMediaUrl(ref[1]!, ref[2]!) : undefined;
+  };
+  const venuePhoto = added("venuePhoto"), closingPhoto = added("closingPhoto"), closingVideo = added("closingVideo");
+  const openingVideo = added("openingVideo"), openingVideoWide = added("openingVideoWide");
+  const wideClosing = design.closingLayout === "bleed";
   const publicRsvp = !preview && !hidden.has("rsvp") && (!demo || design.weddingRsvp === "true") && event?.publicRsvpEnabled && event.pageStatus === "published";
   const showGallery = (!demo || design.weddingGallery === "true") && design.gallery !== "false";
   const showWelcome = !hidden.has("invitation") && Boolean(event?.wishMessage || design.brideParents || design.groomParents);
@@ -108,7 +122,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
     ? `https://wa.me/?text=${encodeURIComponent(`${design.shareMessage || `You’re invited to ${event?.eventTitle || title}.`} ${new URL(path, SITE_URL).href}`)}`
     : null;
   const schedule = hidden.has("timeline") ? [] : weddingSchedule(design);
-  const mapQuery = event?.venueAddress?.trim() || event?.venueName?.trim();
+  const mapQuery = (/^https?:/i.test(design.venueMap ?? "") ? "" : design.venueMap?.trim()) || event?.venueAddress?.trim() || event?.venueName?.trim();
   const mapLinks = resolveVenueMapLinks(event?.mapsUrl ?? null, event?.mapsEmbedUrl ?? null);
   const directions = mapLinks.mapsUrl && /^https?:\/\//i.test(mapLinks.mapsUrl)
     ? mapLinks.mapsUrl : mapQuery ? buildMapsSearchUrl(mapQuery) : null;
@@ -128,6 +142,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   // RSVP, guest tools, story, film and gallery: after the guest details in every layout
   const extras = (
     <>
+      {venuePhoto && !hidden.has("eventDetails") && <WeddingMedia id="venue-photo" src={venuePhoto} alt={event?.venueName ? `${event.venueName}, the wedding venue` : "The wedding venue"} />}
       {event && publicRsvp && <WeddingRsvp event={event} title={design.rsvpTitle || "Will you join us?"} />}
       {path && event && showGuestTools && (
         <section className={styles.guestTools} id="share-celebration">
@@ -153,6 +168,8 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
           {!hidden.has("memoryWall") && <MemoryWallSection eventId={event.id} eventSlug={event.slug} publicMemoriesEnabled={event.publicMemoriesEnabled} category={event.category} />}
         </>
       )}
+      {closingVideo && <WeddingMedia id="closing-video" video wide={wideClosing} src={closingVideo} alt={title} />}
+      {closingPhoto && <WeddingMedia id="closing-photo" wide={wideClosing} src={closingPhoto} alt={title} />}
     </>
   );
   const venueAddress = event?.venueAddress?.trim();
@@ -191,7 +208,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
           bride: design.bride, groom: design.groom, honoreeName: event.honoreeName,
           brideParents: design.brideParents, groomParents: design.groomParents, families: event.hostedBy,
           venueName: event.venueName, venueAddress: event.venueAddress, mapsUrl: directions,
-          schedule, whatsapp, couplePhoto: customArtwork, music: design.invitationAudio !== "off",
+          schedule, whatsapp, couplePhoto: customArtwork, venuePhoto, blessing, music: design.invitationAudio !== "off",
           story: storyPhotos,
         }} />
       </>
@@ -203,10 +220,10 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
         <div className={`${styles.site} ${ownDesign ? "" : layout} ${layouts.custom} ${palace ? palaceStyles.page : ""}`}
           data-composition={composition ?? undefined} data-palette={ownDesign ? undefined : design.weddingPalette} data-typography={ownDesign ? undefined : design.weddingTypography} data-decoration={ownDesign ? undefined : design.weddingDecoration}>
-          {opening !== "none" && !ownDesign && <OpeningIntro mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
+          {opening !== "none" && !ownDesign && <OpeningIntro ownVideo={openingVideo || openingVideoWide ? { phone: openingVideo ?? openingVideoWide!, wide: openingVideoWide ?? openingVideo! } : undefined} mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} autoOpen={design.openingStart === "auto"} scrollAfter={design.afterOpening !== "off"} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : added("ownMusic") || design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           {maharashtrianV6 ? (
-            <MaharashtrianV6 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
+            <MaharashtrianV6 title={title} blessing={blessing} coverDate={coverDate} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
               venueName={event?.venueName} hashtag={design.hashtag?.trim() || undefined} showIntro={opening !== "none"}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               welcome={showWelcome ? {
@@ -222,7 +239,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               {extras}
             </MaharashtrianV6>
           ) : christianV4 ? (
-            <ChristianV4 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
+            <ChristianV4 title={title} blessing={blessing} coverDate={coverDate} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
               venueName={event?.venueName} hashtag={design.hashtag?.trim() || undefined} showIntro={opening !== "none"}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               welcome={showWelcome ? {
@@ -238,7 +255,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               {extras}
             </ChristianV4>
           ) : rajasthaniV6 ? (
-            <RajasthaniV6 title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
+            <RajasthaniV6 title={title} blessing={blessing} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
               venueName={event?.venueName} hashtag={design.hashtag?.trim() || undefined} showIntro={opening !== "none"}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               welcome={showWelcome ? {
@@ -254,7 +271,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               {extras}
             </RajasthaniV6>
           ) : phulkariV2 ? (
-            <PhulkariV2 hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
+            <PhulkariV2 blessing={blessing} hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
               artwork={showCaricature ? caricature : "/punjabi-wedding/phulkari-couple.webp"} customArtwork={customArtwork}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
@@ -272,7 +289,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               {extras}
             </PhulkariV2>
           ) : palace ? (
-            <PalaceV2 hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
+            <PalaceV2 blessing={blessing} hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
               venue={event?.venueName} artwork={showCaricature ? caricature : "/punjabi-wedding/royal-decor.webp"} customArtwork={customArtwork}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
@@ -288,7 +305,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
               {extras}
             </PalaceV2>
           ) : (<PalaceReveal contents>
-          <WeddingHero themed={Boolean(selectedTheme)} artwork={showCaricature ? caricature : undefined}
+          <WeddingHero blessing={blessing} themed={Boolean(selectedTheme)} artwork={showCaricature ? caricature : undefined}
             customArtwork={customArtwork} title={title} intro={heroIntro} date={date} startAt={event?.startAt}
             hashtag={design.hashtag} motion={royalMotion} animated={animated} petals={selectedTheme === "phulkari" ? "phulkari" : "rose"} venue={event?.venueName?.trim() || undefined} venueAddress={venueAddress || undefined} schedule={schedule.length > 0} rsvp={Boolean(publicRsvp)} exploreLabel={design.exploreLabel} />
           {countdownArtwork}

@@ -5,6 +5,7 @@ import { ArrowRight, BedDouble, CalendarDays, Gift, Info, MapPin, Plane } from "
 
 import { safeWeddingUrl, type PreviewCeremony } from "@/lib/wedding-content";
 import { PalaceCountdown } from "./palace-v2-countdown";
+import { BlessingLine } from "./wedding-extras";
 import { WeddingImage } from "./wedding-image";
 import styles from "./palace-v2.module.css";
 
@@ -91,9 +92,10 @@ const GUEST_ICONS: Record<PalaceGuestCard["key"], ReactNode> = {
 };
 
 export function PalaceV2({
-  hashtag, title, bride, groom, intro, date, startAt, venue, artwork, customArtwork, countdown,
+  blessing, hashtag, title, bride, groom, intro, date, startAt, venue, artwork, customArtwork, countdown,
   schedule, scheduleTitle, welcome, explore, rsvp, guestTitle, guestCards, closing, children,
 }: {
+  blessing?: string;
   /** Shown with a copy button so guests can tag their photos. */
   hashtag?: string;
   title: string;
@@ -139,6 +141,7 @@ export function PalaceV2({
           <span className={`${styles.flora} ${styles.floraBottomRight}`} aria-hidden="true" />
         </div>
         <div className={styles.invite}>
+          <BlessingLine text={blessing} />
           {intro && <p className={styles.intro}>{intro}</p>}
           <Flourish />
           <h1 data-reveal id="punjabi-wedding-title" tabIndex={-1}>

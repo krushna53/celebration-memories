@@ -7,6 +7,7 @@ import { CopyHashtag, PalaceReveal, SectionPetals } from "./palace-v2-motion";
 import type { PalaceGuestCard } from "./palace-v2";
 import { PhulkariCountdown } from "./phulkari-v2-countdown";
 import { Medallion, Ornament } from "./phulkari-v2-ornaments";
+import { BlessingLine } from "./wedding-extras";
 import { WeddingImage } from "./wedding-image";
 import styles from "./phulkari-v2.module.css";
 
@@ -81,9 +82,10 @@ function Title({ id, children }: { id?: string; children: ReactNode }) {
 }
 
 export function PhulkariV2({
-  hashtag, title, bride, groom, intro, date, startAt, artwork, customArtwork, countdown,
+  blessing, hashtag, title, bride, groom, intro, date, startAt, artwork, customArtwork, countdown,
   schedule, scheduleTitle, welcome, explore, rsvp, guestTitle, guestCards, map, closing, children,
 }: {
+  blessing?: string;
   hashtag?: string;
   title: string;
   bride?: string;
@@ -126,6 +128,7 @@ export function PhulkariV2({
           <span className={`${styles.flowerBed} ${styles.bedRight}`} aria-hidden="true" />
           <div className={styles.card}>
             <CardFrame />
+            <BlessingLine text={blessing} />
             {intro && <p {...rise(0)} className={styles.intro}>{intro}</p>}
             <h1 {...rise(1)} data-reveal-style="title" id="punjabi-wedding-title" tabIndex={-1}>
               {bride && groom ? <><span>{bride} &amp;</span> <span>{groom}</span></> : title}
