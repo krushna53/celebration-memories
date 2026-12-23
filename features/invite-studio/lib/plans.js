@@ -12,7 +12,7 @@ const SIMPLE = new Set(["wedding-bouquet", "noir-foil", "ruby-engraving", "ivory
 export const validPlan = (id) => PLANS.some((p) => p.id === id);
 export function cardPlan(template) {
     if (template.style === "Couple" || template.coupleArt) return "pro";
-    if (template.userSaved || SIMPLE.has(template.id)) return "basic";
+    if (SIMPLE.has(template.customDesign?.scene ?? template.id)) return "basic";
     return "premium";
 }
 export const reelPlan = (reel) => reel.kind === "journey" || reel.design.startsWith("couple-") ? "pro" : "premium";
@@ -26,10 +26,10 @@ export function reelDownloadPrice(kind, designId = "") {
     return { tier, name: PLANS.find((p) => p.id === tier).name, amount: STARTING_PRICES[tier] };
 }
 /** The plan and price of a card made in the card maker. Like reels, only Basic and Premium are sold:
- * the simple designs and the host's own saved templates cost the Basic price, everything else Premium. */
-export function cardDownloadPrice(template, sceneId = "") {
-    const simple = template ? template.userSaved || SIMPLE.has(template.id) : SIMPLE.has(sceneId);
-    const tier = simple ? "basic" : "premium";
+ * the simple designs cost the Basic price, everything else Premium. A template the host saved costs what the
+ * design it was made from costs. */
+export function cardDownloadPrice(sceneId = "") {
+    const tier = SIMPLE.has(sceneId) ? "basic" : "premium";
     return { tier, name: PLANS.find((p) => p.id === tier).name, amount: STARTING_PRICES[tier] };
 }
 export function templatePrice(template, reel = false) {

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { wordingFor } from "@/features/invite-studio/lib/designs";
 import { ReelRenderer, defaultJourney, reelDesign } from "@/features/invite-studio/lib/reels";
+import { noSave } from "@/features/invite-studio/lib/preview-paint";
 import { ensureFonts, loadImage, renderStill } from "@/features/invite-studio/lib/renderer";
 const cache = new Map();
 let queue = Promise.resolve();
@@ -75,5 +76,5 @@ export default function Thumb({ cacheKey, make, alt, className }) {
         io.observe(el);
         return () => { alive = false; io.disconnect(); };
     }, [cacheKey]); // eslint-disable-line react-hooks/exhaustive-deps
-    return <div ref={ref} className={`thumb ${className ?? ""}`}>{src ? <img src={src} alt={alt}/> : <span className="thumb-skeleton"/>}</div>;
+    return <div ref={ref} className={`thumb ${className ?? ""}`}>{src ? <img src={src} alt={alt} {...noSave}/> : <span className="thumb-skeleton"/>}</div>;
 }

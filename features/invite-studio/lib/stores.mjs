@@ -83,3 +83,16 @@ export async function aiVideoStore() {
     },
   };
 }
+
+/** Card and reel purchases (/api/studio-orders): { get(id) → object | null, set(id, object) } */
+export async function studioOrderStore() {
+  if (onNetlify()) {
+    const orders = await blobs("studio-orders");
+    return { get: (id) => orders.get(id, { type: "json" }), set: (id, order) => orders.setJSON(id, order) };
+  }
+  const dir = folder("orders");
+  return {
+    get: async (id) => { const text = await readFile(path.join(dir, `${id}.json`), "utf8").catch(missing); return text ? JSON.parse(text) : null; },
+    set: async (id, order) => { await mkdir(dir, { recursive: true }); await writeFile(path.join(dir, `${id}.json`), JSON.stringify(order)); },
+  };
+}

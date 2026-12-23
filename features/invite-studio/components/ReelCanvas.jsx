@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { cachedImage, useInviteImages } from "@/features/invite-studio/components/InviteCanvas";
+import { noSave, paintPreview } from "@/features/invite-studio/lib/preview-paint";
 import { ReelRenderer } from "@/features/invite-studio/lib/reels";
 import { ensureFonts } from "@/features/invite-studio/lib/renderer";
 export function usePhotoImages(srcs) {
@@ -19,18 +20,28 @@ export function useReelInput(p) {
     return { kind: p.kind, design: p.design, details: p.details, events: p.events, photos, art: images.art, photo: images.photo };
 }
 export default function ReelCanvas(props) {
-    const { playing, restartKey = 0, music, muted, loop = true, onEnded, className } = props;
+    const { playing, restartKey = 0, music, muted, loop = true, onEnded, className, protect = false, marked = true } = props;
     const canvasRef = useRef(null);
     const rendererRef = useRef(null);
+    const markedRef = useRef(marked);
+    markedRef.current = marked;
     const input = useReelInput(props);
     const [fontsReady, setFontsReady] = useState(false);
     const audioRef = useRef(null);
     useEffect(() => {
         if (!canvasRef.current)
             return;
-        rendererRef.current = new ReelRenderer(canvasRef.current);
-        window.__reelRenderer = rendererRef.current;
-    }, []);
+        // protect: draw full size off the page and show a small copy, watermarked until paid
+        const source = protect ? document.createElement("canvas") : canvasRef.current;
+        const renderer = new ReelRenderer(source);
+        if (protect) {
+            const draw = renderer.draw.bind(renderer);
+            renderer.draw = (...args) => { draw(...args); paintPreview(canvasRef.current, source, markedRef.current); };
+        }
+        rendererRef.current = renderer;
+        // handy for debugging / automated previews
+        if (process.env.NODE_ENV !== "production") window.__reelRenderer = renderer;
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         let alive = true;
         setFontsReady(false);
@@ -45,7 +56,7 @@ export default function ReelCanvas(props) {
             return;
         r.setInput(input);
         r.draw(r.posterTime);
-    }, [input, playing, fontsReady]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [input, playing, fontsReady, marked]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         const r = rendererRef.current;
         if (!playing || !r)
@@ -94,5 +105,5 @@ export default function ReelCanvas(props) {
         raf = requestAnimationFrame(tick);
         return () => { cancelAnimationFrame(raf); stopAudio(); };
     }, [playing, restartKey, music, muted, loop]); // eslint-disable-line react-hooks/exhaustive-deps
-    return <canvas ref={canvasRef} className={className} aria-label={`${props.details.title} reel for ${props.details.brideName} and ${props.details.groomName}`}/>;
+    return <canvas ref={canvasRef} className={className} {...(protect ? noSave : {})} aria-label={`${props.details.title} reel for ${props.details.brideName} and ${props.details.groomName}`}/>;
 }

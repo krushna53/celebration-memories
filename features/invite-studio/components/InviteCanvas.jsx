@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { VIDEO_SECONDS } from "@/features/invite-studio/lib/invite-design";
+import { noSave, paintPreview } from "@/features/invite-studio/lib/preview-paint";
 import { InviteRenderer, ensureFonts, loadImage } from "@/features/invite-studio/lib/renderer";
 const imageCache = new Map();
 export function cachedImage(src) {
@@ -23,19 +24,28 @@ export function useInviteImages(design, details) {
     }, [artSrc, photoSrc]);
     return images;
 }
-export default function InviteCanvas({ design, details, mode, playing, restartKey = 0, music, muted, loop = true, onEnded, className }) {
+export default function InviteCanvas({ design, details, mode, playing, restartKey = 0, music, muted, loop = true, onEnded, className, protect = false, marked = true }) {
     const canvasRef = useRef(null);
     const rendererRef = useRef(null);
+    const markedRef = useRef(marked);
+    markedRef.current = marked;
     const images = useInviteImages(design, details);
     const [fontsReady, setFontsReady] = useState(false);
     const audioRef = useRef(null);
     useEffect(() => {
         if (!canvasRef.current)
             return;
-        rendererRef.current = new InviteRenderer(canvasRef.current);
-        // handy for debugging / automated previews: window.__inviteRenderer.draw(seconds)
-        window.__inviteRenderer = rendererRef.current;
-    }, []);
+        // protect: draw full size off the page and show a small copy, watermarked until paid
+        const source = protect ? document.createElement("canvas") : canvasRef.current;
+        const renderer = new InviteRenderer(source);
+        if (protect) {
+            const draw = renderer.draw.bind(renderer);
+            renderer.draw = (...args) => { draw(...args); paintPreview(canvasRef.current, source, markedRef.current); };
+        }
+        rendererRef.current = renderer;
+        // handy for debugging / automated previews
+        if (process.env.NODE_ENV !== "production") window.__inviteRenderer = renderer;
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         let alive = true;
         setFontsReady(false);
@@ -56,7 +66,7 @@ export default function InviteCanvas({ design, details, mode, playing, restartKe
             rr.draw(VIDEO_SECONDS, { still: true });
         else
             rr.draw(VIDEO_SECONDS - 1.2);
-    }, [design, details, images, mode, playing, fontsReady]);
+    }, [design, details, images, mode, playing, fontsReady, marked]);
     // animation loop
     useEffect(() => {
         if (mode !== "video" || !playing)
@@ -104,5 +114,5 @@ export default function InviteCanvas({ design, details, mode, playing, restartKe
         raf = requestAnimationFrame(tick);
         return () => { cancelAnimationFrame(raf); stopAudio(); };
     }, [mode, playing, restartKey, music, muted, loop]); // eslint-disable-line react-hooks/exhaustive-deps
-    return <canvas ref={canvasRef} className={className} aria-label={`${details.title} invitation for ${details.brideName} and ${details.groomName}`}/>;
+    return <canvas ref={canvasRef} className={className} {...(protect ? noSave : {})} aria-label={`${details.title} invitation for ${details.brideName} and ${details.groomName}`}/>;
 }

@@ -1,15 +1,17 @@
 "use client";
+import { BookHeart, LayoutTemplate, Sparkles } from "lucide-react";
 import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ReelCanvas, { useReelInput } from "@/features/invite-studio/components/ReelCanvas";
 import Thumb, { cardThumbJob } from "@/features/invite-studio/components/Thumb";
 import { ColorwayDots, DRAFT_KEY, Segmented, SiteFooter, SiteHeader, download, readSavedDetails } from "@/features/invite-studio/components/ui";
-import { designFromDef, designOf, designsFor, traditionOf, wordingFor } from "@/features/invite-studio/lib/designs";
+import { designFromDef, designOf, designsFor, findDesign, traditionOf, wordingFor } from "@/features/invite-studio/lib/designs";
 import { DEMO_DETAILS, EVENT_ORDER, EVENT_PRESETS, FONT_PAIRS, } from "@/features/invite-studio/lib/invite-design";
 import { generateMusic, musicStyleFor, prepareUploadedMusic } from "@/features/invite-studio/lib/music";
 import { REEL_KINDS, defaultJourney, findReelTemplate, reelDesign, reelDuration } from "@/features/invite-studio/lib/reels";
 import { fileToDataUrl } from "@/features/invite-studio/lib/share";
+import useStudioPurchase, { PurchaseNote } from "@/features/invite-studio/components/StudioPurchase";
 import SocialShareActions from "@/features/invite-studio/components/SocialShareActions";
 import AiVideoSetup from "@/features/invite-studio/components/AiVideoSetup";
 import { reelDownloadPrice } from "@/features/invite-studio/lib/plans";
@@ -73,6 +75,11 @@ function markTourSeen(source) {
     try { localStorage.setItem(TOUR_SEEN_KEYS[source], "1"); }
     catch { /* storage blocked */ }
 }
+const REEL_SOURCES = [
+  { id: "templates", label: "Reel templates", Icon: LayoutTemplate },
+  { id: "ai", label: "Upload my own · AI video", Icon: Sparkles },
+  { id: "story", label: "Create your own story", Icon: BookHeart },
+];
 // Each source has its own address, so a story link opens straight into "Create your own story".
 const SOURCE_PATHS = { templates: `${WI}/reels/create`, ai: `${WI}/reels/create?source=ai`, story: `${WI}/create/story` };
 export default function ReelMaker({ initialSource = "templates" }) {
@@ -261,6 +268,12 @@ export default function ReelMaker({ initialSource = "templates" }) {
     }
     const needs = REEL_KINDS[kind].needs;
     const reelPrice = reelDownloadPrice(kind, currentDef.id);
+    // Back from Cashfree's own page: the reel is not kept across pages, so open the design that was bought.
+    const purchase = useStudioPurchase({ maker: "reel", format: "video", design: currentDef.id, kind }, reelPrice.amount, (bought) => {
+        const def = findDesign(bought.design);
+        if (def) chooseDesign(def);
+        if (REEL_KINDS[bought.kind]) setKind(bought.kind);
+    });
     const tourSteps = useMemo(() => reelTour(reelSource, needs), [reelSource, needs]);
     // Read when the mode changes (the controller remounts per mode), so each mode's tour plays once.
     const tourUnseen = useMemo(() => !readTourSeen(reelSource), [reelSource]);
@@ -276,7 +289,11 @@ export default function ReelMaker({ initialSource = "templates" }) {
       </section>
 
       <section className="reel-source-picker" data-tour-id="source" aria-label="Choose how to create your reel">
-        <Segmented label="Reel source" value={reelSource} onChange={changeSource} options={[{ id: "templates", label: "Reel templates" }, { id: "ai", label: "Upload my own · AI video" }, { id: "story", label: "Create your own story" }]} />
+        <div id="reel-source-tabs" className="source-tabs" role="radiogroup" aria-label="Reel source">
+          {REEL_SOURCES.map(({ id, label, Icon }) => <button type="button" key={id} role="radio" aria-checked={reelSource === id} className={reelSource === id ? "source-tab on" : "source-tab"} onClick={() => changeSource(id)}>
+            <Icon size={16} aria-hidden="true" />{label}
+          </button>)}
+        </div>
         <p className="hint">{isAiSource ? "Upload your couple photo, choose the animation settings and review the credits before generation." : "Choose a ready design, or upload your own couple photo for an AI video."}</p>
       </section>
       <div className="studio-grid">
@@ -400,7 +417,7 @@ export default function ReelMaker({ initialSource = "templates" }) {
             {!isAiSource && <>
             <p className="preview-label">LIVE PREVIEW · {REEL_KINDS[kind].label.toUpperCase()} · {Math.round(duration)}s</p>
             <div className="phone" data-tour-id="preview">
-              <ReelCanvas kind={kind} design={design} details={details} events={events} photoSrcs={photoSrcs} playing={playing} restartKey={restartKey} music={music} muted={muted} className="invite-canvas"/>
+              <ReelCanvas kind={kind} design={design} details={details} events={events} photoSrcs={photoSrcs} playing={playing} restartKey={restartKey} music={music} muted={muted} protect marked={!purchase.paid} className="invite-canvas"/>
             </div>
             <div className="preview-actions">
               <button type="button" onClick={restart}>↻ Replay</button>
@@ -408,7 +425,8 @@ export default function ReelMaker({ initialSource = "templates" }) {
               <button type="button" onClick={() => { setMuted((m) => !m); setRestartKey((k) => k + 1); }}>{muted ? "🔇 Sound off" : "🔊 Sound on"}</button>
             </div>
             <div className="download-box" data-tour-id="download">
-              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your reel… {Math.round(exporting * 100)}%</span>{exporting < 1 && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : (<><button type="button" className="primary pay-download" onClick={downloadVideo}>Pay ₹{reelPrice.amount.toLocaleString("en-IN")} &amp; Download</button><p className="pay-download-note">{reelPrice.name} plan · MP4 · 9:16 HD</p></>)}
+              {exporting !== null ? (<div className="progress"><div style={{ width: `${Math.round(exporting * 100)}%` }}/><span>Making your reel… {Math.round(exporting * 100)}%</span>{exporting < 1 && <button type="button" className="link" onClick={() => abortRef.current?.abort()}>Cancel</button>}</div>) : (<><button type="button" className="primary pay-download" disabled={!!purchase.busy} onClick={() => purchase.buy(downloadVideo)}>{purchase.paid ? "↓ Download reel" : <>Pay ₹{reelPrice.amount.toLocaleString("en-IN")} &amp; Download</>}</button><PurchaseNote purchase={purchase}>{reelPrice.name} plan · MP4 · 9:16 HD</PurchaseNote></>)}
+              {purchase.dialog}
               {exportError && <p className="error">{exportError}</p>}
               {downloadedFile && exporting === null && <SocialShareActions key={`${downloadedFile.name}:${downloadedFile.lastModified}`} file={downloadedFile} type="invitation reel" />}
             </div>

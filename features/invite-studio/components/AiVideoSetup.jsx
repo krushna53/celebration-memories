@@ -38,7 +38,7 @@ export default function AiVideoSetup({ renderEditor, editorProps = {}, mode, onM
   const [history,setHistory]=useState([]),[historyBusy,setHistoryBusy]=useState(false),[historyError,setHistoryError]=useState("");
 
   const [uploading,setUploading]=useState(false),[uploadMessage,setUploadMessage]=useState(""),[uploadError,setUploadError]=useState("");
-  // "Customize your story" on /wedding-invitations/reels/stories opens /wedding-invitations/create/story?from=story-3: that sample video is loaded
+  // "Customize your story" on /weddings/reels/stories opens /weddings/create/story?from=story-3: that sample video is loaded
   // as an editable story clip, with its scenes, names and dates prefilled and its printed text covered.
   const [sampleEdit,setSampleEdit]=useState(null);
   const sampleOpened=useRef(false);
