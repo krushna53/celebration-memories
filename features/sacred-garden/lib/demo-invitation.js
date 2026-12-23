@@ -1,4 +1,4 @@
-// Sample content for the wedding website demo (/wedding-invitations/websites/demo).
+// Sample content for the wedding website demo (/weddings/websites/demo).
 // Every section reads its props from here, so a real invitation only needs a new object like this.
 
 const venueQuery = "Bel-La Monde, NH8 Delhi";
@@ -95,7 +95,7 @@ export const demoInvitation = {
   },
 };
 
-// The public demo (/wedding-invitations/websites/demo-garden): a made-up couple and venue, like sampleDefaults in invitation-form.js.
+// The public demo (/weddings/websites/demo-garden): a made-up couple and venue, like sampleDefaults in invitation-form.js.
 // demoInvitation above stays as it is: live events fill their unsaved fields from it (through formDefaults).
 const sampleVenue = "Jaipur, Rajasthan";
 export const sampleInvitation = {

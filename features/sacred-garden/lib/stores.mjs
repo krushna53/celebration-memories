@@ -1,5 +1,5 @@
 // Where the Sacred Garden pages keep their data: Netlify Blobs on Netlify, plain folders on a local machine.
-// - "wedding-websites": websites published from /wedding-invitations/websites/create (one JSON text per link)
+// - "wedding-websites": websites published from /weddings/websites/create (one JSON text per link)
 // - "envelope-films": Grok's re-lettered envelope films (MP4 bytes); jobs for those films live beside them
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";

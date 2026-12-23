@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { WeddingPreviewEditor } from "@/features/wedding-preview/editor";
 import { readWeddingPreview } from "@/features/wedding-preview/model";
-import { getGuidedWedding } from "@/features/weddings/guided-store";
+import { GARDEN_TEMPLATE, getGuidedWedding } from "@/features/weddings/guided-store";
+import { GuidedGardenEditor } from "@/features/sacred-garden/guided-editor";
 import { toEventDisplayData } from "@/lib/event-display";
 import { getRsvpConfig } from "@/services/rsvp-config";
 import PunjabiWedding from "@/templates/PunjabiWedding";
@@ -19,6 +20,9 @@ export default async function OwnWeddingEditor({ params, searchParams }: {
   const accountHref = `/account/weddings/${found.event.id}`;
   if (!found.canEdit) redirect(accountHref);
   const { event } = found;
+  if (event.templateSlug === GARDEN_TEMPLATE) {
+    return <GuidedGardenEditor event={event} own={{ weddingId: event.id, live: found.published, paid: found.paid, accountHref }} editableUntil={found.editableUntil} />;
+  }
 
   const autoPreviewOpening = search.view === "inline-opening";
   if (search.view === "invitation" || search.view === "inline" || autoPreviewOpening) {

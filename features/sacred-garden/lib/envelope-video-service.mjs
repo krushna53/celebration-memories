@@ -45,6 +45,29 @@ const providerCostUsd = (result) => { const ticks = Number(result?.usage?.cost_i
 const lettersKey = (letters) => `letters-v5-${hash(letters)}`; // v5: our film with only the seal's letters changed
 const filmPath = (id) => `/api/envelope-video/film/${id}`;
 
+
+/** Paid seals every ₹499 website includes; the platform owner can add more at /admin/editing. */
+export const INCLUDED_SEALS = 3;
+const slotKey = (website, n) => `website-${website}-seal-${n}`;
+const extraKey = (website) => `website-${website}-extra`;
+/** How many seals a paid website has used, of how many it may make. */
+export async function sealUsage(store, website) {
+  const allowed = INCLUDED_SEALS + ((await store.get(extraKey(website)))?.count || 0);
+  let used = 0;
+  while (used < allowed && await store.get(slotKey(website, used + 1))) used += 1;
+  return { used, allowed };
+}
+/** One more seal for this website. */
+export async function addSeal(store, website) {
+  await store.set(extraKey(website), { count: ((await store.get(extraKey(website)))?.count || 0) + 1 });
+}
+/** Takes one of the website's seals; each is claimed atomically, so pressing twice can't go over. */
+async function takeSeal(store, website, now) {
+  const { used, allowed } = await sealUsage(store, website);
+  for (let n = used + 1; n <= allowed; n += 1) if (await store.claim(slotKey(website, n), { at: now })) return true;
+  return false;
+}
+
 /** the seal close-up sent by the browser: a JPEG or PNG data URL under 3 MB */
 function closeUp(data) {
   const match = typeof data === "string" && data.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
@@ -58,9 +81,10 @@ function closeUp(data) {
 /**
  * store: { get, set, claim } for JSON jobs — claim must be atomic (writes only if the key is new).
  * films: { get(id) → bytes | null, set(id, bytes) } for the finished films.
+ * website: the id of a paid website its signed-in couple are editing (checked by the route): no owner code, but only its own seals.
  * dailyLimit: most paid seals per day (UTC) for everyone together; 0 = no cap.
  */
-export async function serveEnvelopeVideo(request, { store, films, apiKey = "", accessCode = "", allowLocalAccess = false, openAccess = false, dailyLimit = 20, fetcher = fetch, now = Date.now() }) {
+export async function serveEnvelopeVideo(request, { store, films, apiKey = "", accessCode = "", allowLocalAccess = false, openAccess = false, website = null, dailyLimit = 20, fetcher = fetch, now = Date.now() }) {
   const url = new URL(request.url);
   const parts = url.pathname.replace(/\/$/, "").split("/");
   const action = parts.at(-1);
@@ -82,10 +106,11 @@ export async function serveEnvelopeVideo(request, { store, films, apiKey = "", a
   }
 
   // openAccess: anyone may make a film (no owner code); otherwise only on your own machine, or with the code
-  const localAccess = openAccess || (allowLocalAccess && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
+  const localAccess = openAccess || Boolean(website) || (allowLocalAccess && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
   const ready = Boolean(apiKey && (localAccess || accessCode.length >= 16));
   if (request.method === "GET" && action === "config") {
-    return reply(200, { ready, accessRequired: !localAccess, estimatedCents: estimateEnvelopeCents(), dailyLimit, message: ready ? "Grok can put your letters on the envelope film." : !apiKey ? "The xAI API key is missing on the server." : "Add a private generation access code of at least 16 characters on the server." });
+    const seals = website ? await sealUsage(store, website) : null;
+    return reply(200, { ready, accessRequired: !localAccess, estimatedCents: estimateEnvelopeCents(), dailyLimit, ...(seals ? { sealsLeft: seals.allowed - seals.used } : {}), message: ready ? "Grok can put your letters on the envelope film." : !apiKey ? "The xAI API key is missing on the server." : "Add a private generation access code of at least 16 characters on the server." });
   }
   if (request.method !== "POST" || !["quote", "seal", "film"].includes(action)) return reply(405, { error: "Unsupported request." });
   if (!ready) return reply(503, { error: "Grok is not configured on this server yet." });
@@ -135,6 +160,7 @@ export async function serveEnvelopeVideo(request, { store, films, apiKey = "", a
     const dayKey = `films-on-${new Date(now).toISOString().slice(0, 10)}`;
     const usedToday = dailyLimit > 0 ? (await store.get(dayKey))?.count || 0 : 0;
     if (dailyLimit > 0 && usedToday >= dailyLimit) return reply(429, { error: `Today's limit of ${dailyLimit} new envelope films is used up. Try again tomorrow.` });
+    if (website && !await takeSeal(store, website, now)) return reply(429, { error: "All the seals included with your website are used. Contact us for one more." });
     let job = { state: "starting", letters: q.letters, estimatedCents: q.totalCents, created: now };
     if (!await store.claim(key, job)) return reply(202, await store.get(key) || job);
     if (dailyLimit > 0) await store.set(dayKey, { count: usedToday + 1 });
@@ -150,6 +176,7 @@ export async function serveEnvelopeVideo(request, { store, films, apiKey = "", a
       const cost = providerCostUsd(result);
       if (cost !== null) job = { ...job, actualCostUsd: cost };
       const out = result?.data?.[0];
+      if (!upstream.ok && website) await addSeal(store, website); // refused, not made: the couple keep their try
       if (!upstream.ok) job = { ...job, state: "failed", error: upstream.status === 402 || upstream.status === 429 ? "xAI credits or usage limit reached. Check xAI billing before trying again." : "xAI rejected the request. Check API permissions, model access and billing. It was not retried." };
       else if (typeof out?.b64_json === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(out.b64_json)) job = { ...job, state: "done", image: `data:${/^image\/(png|jpeg|webp)$/.test(out.mime_type) ? out.mime_type : "image/jpeg"};base64,${out.b64_json}` };
       else job = { ...job, state: "unknown", error: "xAI's reply had no picture. Check xAI usage before trying again." };

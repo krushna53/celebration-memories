@@ -1,4 +1,4 @@
-// Form for /wedding-invitations/websites/create. The fields match the Sacred Garden design, and
+// Form for /weddings/websites/create. The fields match the Sacred Garden design, and
 // buildInvitation() turns them into the garden's content (lib/sacred-garden.js).
 import { demoInvitation as demo } from "./demo-invitation";
 import { sacredGardenFrom, DEFAULT_WELCOME_TITLE, DEFAULT_MUSIC, DEFAULT_FONTS, FONT_CHOICES, COLOR_PRESETS, DEFAULT_COLORS, DATE_FORMATS, CLOSING_REEL } from "./sacred-garden";

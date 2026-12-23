@@ -8,9 +8,9 @@ import { openOrderCheckout } from "@/services/order-checkout";
 import { notifyOwnersOfWeddingChange } from "@/services/admin-notifications";
 import { grantEventHost } from "@/services/event-hosts";
 import { setActiveEventOverrideId } from "@/lib/admin-active-event";
-import { getGuidedWedding } from "./guided-store";
+import { GARDEN_TEMPLATE, getGuidedWedding } from "./guided-store";
 import { readWeddingDraftForm, removeReplacedArtwork, weddingEventValues } from "./guided-values";
-import { weddingDesignSlugFor } from "./preview-catalog";
+import { guidedDesignSlug, weddingDesignSlugFor } from "./preview-catalog";
 
 type Checkout = { sessionId?: string; error?: string };
 
@@ -20,7 +20,7 @@ export async function startGuidedWeddingCheckout(eventId: string, phone: string)
     const found = await getGuidedWedding(eventId);
     if (!found) return { error: "Sign in to the account that saved this invitation." };
     if (found.paid) return { error: "This invitation is already paid for. Refresh the page to publish it." };
-    const designSlug = weddingDesignSlugFor(found.event.designConfig?.weddingTheme, found.event.designConfig?.openingStyle);
+    const designSlug = guidedDesignSlug(found.event);
     return await openOrderCheckout(found, phone, { kind: "publish", designSlug, price: weddingPublicationPriceFor(designSlug), returnPath: `/account/weddings/${eventId}` });
   } catch {
     return { error: "Cashfree checkout could not be opened. Try again." };
@@ -68,6 +68,7 @@ export async function saveGuidedWeddingEdits(eventId: string, form: FormData): P
     if (!found) return { success: false, error: "Sign in to the account that owns this invitation." };
     if (!found.canEdit) return { success: false, error: "The editing window has closed. Unlock editing from your account page." };
     const { event, paidOrder } = found;
+    if (event.templateSlug === GARDEN_TEMPLATE) return { success: false, error: "Edit this website from your account page." };
     const input = await readWeddingDraftForm(form, event, { fromDemo: false });
     if ("error" in input) return { success: false, error: input.error };
     if (paidOrder) {
@@ -78,8 +79,7 @@ export async function saveGuidedWeddingEdits(eventId: string, form: FormData): P
     }
 
     const previous = event.designConfig ?? {};
-    const previousArtwork = previous.heroStoragePath;
-    const { values, uploaded, artwork, names } = await weddingEventValues(event.id, input, previousArtwork);
+    const { values, uploaded, replaced, names } = await weddingEventValues(event.id, input, previous);
     // Both names changed on a live invitation: let the platform owner know (one fee, one wedding).
     const renamed = found.published && previous.bride !== input.draft.fields.bride && previous.groom !== input.draft.fields.groom;
     const db = supabaseAdmin();
@@ -87,10 +87,10 @@ export async function saveGuidedWeddingEdits(eventId: string, form: FormData): P
     const saved = await db.from("events").update({ ...values, ...(renamed ? { wedding_names_changed_at: new Date().toISOString() } : {}) })
       .eq("id", event.id).eq("guided_wedding", true).select("id").maybeSingle();
     if (saved.error || !saved.data) {
-      if (uploaded) await db.storage.from("gallery").remove([uploaded]);
+      if (uploaded.length) await db.storage.from("gallery").remove(uploaded);
       return { success: false, error: "Your changes could not be saved. Try again." };
     }
-    await removeReplacedArtwork(event.id, previousArtwork, artwork);
+    for (const [before, now] of replaced) await removeReplacedArtwork(event.id, before, now);
     if (renamed) {
       await notifyOwnersOfWeddingChange({ eventId: event.id, title: "Wedding couple renamed",
         body: `${previous.bride} & ${previous.groom} is now ${names} (everymoment.in/events/${event.slug}).` }).catch(() => undefined);
