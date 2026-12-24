@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { SiteShell } from "@/components/layout/site-shell";
 import { StartBuildingButton } from "@/features/start/start-building-button";
 import { SampleEventsGrid } from "@/features/platform/sample-events-grid";
-import { DesignTabs } from "@/features/platform/design-tabs";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { SITE_URL } from "@/lib/constants";
 
@@ -20,12 +19,10 @@ export const metadata: Metadata = {
 export default function SamplesPage() {
   return (
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
-      {/* same frame as the Wedding tab (app/designs/wedding) so switching tabs keeps everything in place */}
       <div className="bg-ivory-50 px-4 pb-24 pt-24 sm:px-8 sm:pt-28">
         <div className="mx-auto max-w-6xl">
           <div>
-            <DesignTabs active="others" />
-            <p className="mt-5 text-xs uppercase tracking-[0.3em] text-gold-600">See it live</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-gold-600">See it live</p>
             <h1 className="mt-2 font-display text-4xl leading-tight text-navy-950 sm:text-6xl">Sample event pages</h1>
             <p className="mt-3 max-w-xl text-navy-700">
               These are real, working pages — open one on your phone, RSVP, look at the schedule and the photo wall. Then

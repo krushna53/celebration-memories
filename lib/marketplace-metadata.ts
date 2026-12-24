@@ -29,6 +29,8 @@ export async function buildMarketplaceDirectoryMetadata(
       citySlug ? getCityBySlug(citySlug) : Promise.resolve(null),
     ]);
 
+    if (!(subcategorySlug ? subcategory : category)) return { title: `Page not found | ${SITE_NAME}`, robots: { index: false } };
+
     const categoryName = subcategory?.name ?? category?.name ?? "Event Vendors";
     const cityName = city?.name;
 

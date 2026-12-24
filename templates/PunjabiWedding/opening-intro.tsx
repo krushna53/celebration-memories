@@ -6,14 +6,21 @@ import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
 import { isWeddingCurtainFilm, isWeddingEnvelopeFilm, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false }: { mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; musicUrl: string | null; autoPreview?: boolean }) {
-  const envelope = mode === "envelope" || mode === "ribbon";
-  const envelopeFilm = isWeddingEnvelopeFilm(mode);
-  const curtainFilm = isWeddingCurtainFilm(mode);
+export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, autoPreview = false, autoOpen = false, scrollAfter = true }: { /** The couple's own words; an empty button or hint is written to suit the opening. */ words: { line: string; button: string; hint: string; skip: string }; ownVideo?: { phone: string; wide: string }; mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; musicUrl: string | null; autoPreview?: boolean;
+  /** Opens by itself after two seconds. */ autoOpen?: boolean; /** Glides through the page once open. */ scrollAfter?: boolean }) {
+  // The couple's own video plays instead of any built-in opening, full screen like the curtain films.
+  const own = Boolean(ownVideo);
+  const envelope = !own && (mode === "envelope" || mode === "ribbon");
+  const envelopeFilm = !own && isWeddingEnvelopeFilm(mode);
+  const curtainFilm = own || isWeddingCurtainFilm(mode);
   const film = envelopeFilm || curtainFilm;
   const filmPath = film ? `/punjabi-wedding/openings/${mode}` : "/punjabi-wedding/opening";
-  const poster = film ? `${filmPath}.webp` : "/punjabi-wedding/opening-poster.webp";
-  const coverStyle = film ? { "--opening-poster": `url("${poster}")` } as CSSProperties : undefined;
+  const [ownSource, setOwnSource] = useState<string>();
+  useEffect(() => {
+    if (ownVideo) setOwnSource(window.matchMedia("(min-aspect-ratio: 1/1)").matches ? ownVideo.wide : ownVideo.phone);
+  }, [ownVideo?.phone, ownVideo?.wide]); // eslint-disable-line react-hooks/exhaustive-deps
+  const poster = own ? undefined : film ? `${filmPath}.webp` : "/punjabi-wedding/opening-poster.webp";
+  const coverStyle = film ? { "--opening-poster": poster ? `url("${poster}")` : "none" } as CSSProperties : undefined;
   const ribbon = mode === "ribbon";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -54,9 +61,9 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
     setRevealing(true);
     timeoutRef.current = window.setTimeout(() => {
       dismiss();
-      if (!autoPreview) setAutoScroll(true);
+      if (!autoPreview && scrollAfter) setAutoScroll(true);
     }, 400);
-  }, [autoPreview, dismiss]);
+  }, [autoPreview, dismiss, scrollAfter]);
 
   const playMusic = useCallback(() => {
     const music = musicRef.current;
@@ -90,7 +97,8 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
       finishOpening();
       return;
     }
-    timeoutRef.current = window.setTimeout(finishOpening, 9000);
+    // the built-in films last a few seconds; the couple's own may run longer (it ends the opening itself)
+    timeoutRef.current = window.setTimeout(finishOpening, own ? (Number.isFinite(video.duration) ? video.duration + 5 : 60) * 1000 : 9000);
     void video.play().catch((error: unknown) => {
       if (automatic && error instanceof DOMException && error.name === "NotAllowedError") {
         if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
@@ -100,11 +108,12 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
       }
       finishOpening();
     });
-  }, [dismiss, envelope, finishOpening, playMusic]);
+  }, [dismiss, envelope, finishOpening, own, playMusic]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     let frame = 0;
+    let wait: number | undefined;
     scrollRoot.current = dialog?.closest("main") ?? null;
     const restoration = window.history.scrollRestoration;
     if (dialog && !window.location.hash) {
@@ -116,16 +125,19 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
         frame = requestAnimationFrame(() => {
           frame = requestAnimationFrame(() => openInvitation(true));
         });
+      } else if (autoOpen) {
+        wait = window.setTimeout(() => { if (dialog.open) openInvitation(true); }, 2000);
       }
     }
     setBooting(false);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
       window.history.scrollRestoration = restoration;
       dialog?.close();
       if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
     };
-  }, [autoPreview, openInvitation, scrollToHero]);
+  }, [autoOpen, autoPreview, openInvitation, scrollToHero]);
 
   return (
     <>
@@ -144,36 +156,36 @@ export function OpeningIntro({ mode, title, seal, musicUrl, autoPreview = false 
       }}>
         {envelope ? (
           <div className={styles.envelopeStage}>
-            <h2 id="punjabi-intro-title" className={styles.envelopeTitle}>{title}</h2>
+            <h2 id="punjabi-intro-title" data-edit="@names" className={styles.envelopeTitle}>{title}</h2>
             <div className={styles.envelope} data-opening={playing}>
-              <div className={styles.letter} aria-hidden="true">{title}</div>
+              <div data-edit="@names" className={styles.letter} aria-hidden="true">{title}</div>
               <div className={styles.envelopePocket} aria-hidden="true" />
               <div className={styles.envelopeFlap} aria-hidden="true" />
-              <button className={ribbon ? styles.ribbon : styles.waxSeal} type="button"
+              <button data-edit={ribbon ? undefined : "sealMonogram"} data-edit-at="below" className={ribbon ? styles.ribbon : styles.waxSeal} type="button"
                 aria-label={ribbon ? "Untie the ribbon" : "Open wax-sealed invitation"}
                 onClick={() => openInvitation()} disabled={playing}>
                 {ribbon ? <span aria-hidden="true" /> : seal || "❋"}
               </button>
             </div>
-            <p className={styles.envelopePrompt} aria-hidden="true">{ribbon ? "Tap the ribbon to open" : "Tap the seal to open"}</p>
+            <p data-edit="wOpenHint" className={styles.envelopePrompt} aria-hidden="true">{words.hint || (ribbon ? "Tap the ribbon to open" : "Tap the seal to open")}</p>
           </div>
         ) : (
           <>
-            <video ref={videoRef} className={styles.film} data-playing={playing} muted playsInline preload="auto"
-              poster={poster} src={`${filmPath}.mp4`}
+            <video ref={videoRef} className={styles.film} data-playing={own || playing} muted playsInline preload="auto"
+              poster={poster} src={own ? ownSource : `${filmPath}.mp4`}
               aria-hidden="true" onPlaying={() => setPlaying(true)} onEnded={finishOpening}
               onError={() => { if (openingRef.current) finishOpening(); }} />
             <div className={styles.intro} data-envelope-film={envelopeFilm} data-curtain-film={curtainFilm} hidden={playing}>
-              {!film && <p className={styles.kicker}>Together with their families</p>}
-              <h2 id="punjabi-intro-title" className={film ? "sr-only" : undefined}>{title}</h2>
-              <button className={styles.open} type="button" onClick={() => openInvitation()} disabled={starting}>
-                {starting ? "Opening…" : envelopeFilm ? "Open the envelope" : curtainFilm ? "Open the curtains" : "Open invitation"}
+              {!film && words.line && <p data-edit="wOpenLine" className={styles.kicker}>{words.line}</p>}
+              <h2 id="punjabi-intro-title" data-edit={film ? undefined : "@names"} className={film ? "sr-only" : undefined}>{title}</h2>
+              <button data-edit="wOpenButton" className={styles.open} type="button" onClick={() => openInvitation()} disabled={starting}>
+                {starting ? "Opening…" : words.button ? words.button : own ? "Open invitation" : envelopeFilm ? "Open the envelope" : curtainFilm ? "Open the curtains" : "Open invitation"}
               </button>
             </div>
           </>
         )}
         {musicUrl && playing && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.introMusic} />}
-        <button ref={skipRef} type="button" className={styles.skip} onClick={dismiss}>Skip intro</button>
+        <button ref={skipRef} type="button" data-edit="wSkip" data-edit-at="left" className={styles.skip} onClick={dismiss}>{words.skip}</button>
       </dialog>
     </>
   );

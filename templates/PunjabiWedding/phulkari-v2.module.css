@@ -35,7 +35,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("/punjabi-wedding/phulkari-decor.webp") center top / cover no-repeat;
+  background: var(--scene, url("/punjabi-wedding/phulkari-decor.webp")) center top / cover no-repeat;
   filter: saturate(1.15);
 }
 .hero::after {
@@ -73,7 +73,7 @@
   bottom: -1.2rem;
   width: clamp(5rem, 15vw, 9rem);
   aspect-ratio: 185 / 305;
-  background: url("/punjabi-wedding/phulkari-sprig.svg") no-repeat bottom / contain;
+  background: var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) no-repeat bottom / contain;
   pointer-events: none;
 }
 .card::before { left: clamp(-6.5rem, -11vw, -2.4rem); }
@@ -154,7 +154,7 @@
   top: 1rem;
   width: clamp(4.5rem, 12vw, 8.5rem);
   aspect-ratio: 185 / 305;
-  background: url("/punjabi-wedding/phulkari-sprig.svg") no-repeat top / contain;
+  background: var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) no-repeat top / contain;
   opacity: .95;
   pointer-events: none;
 }
@@ -211,7 +211,7 @@
   bottom: 0;
   width: clamp(5rem, 14vw, 9.5rem);
   aspect-ratio: 185 / 305;
-  background: url("/punjabi-wedding/phulkari-sprig.svg") no-repeat bottom / contain;
+  background: var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) no-repeat bottom / contain;
   pointer-events: none;
 }
 .closing::before { left: .3rem; }
@@ -296,10 +296,10 @@
   width: clamp(9rem, 30vw, 24rem);
   height: clamp(8rem, 24vw, 17rem);
   background:
-    url("/punjabi-wedding/phulkari-sprig.svg") 0 100% / 34% auto no-repeat,
-    url("/punjabi-wedding/phulkari-sprig.svg") 30% 100% / 30% auto no-repeat,
-    url("/punjabi-wedding/phulkari-sprig.svg") 62% 100% / 26% auto no-repeat,
-    url("/punjabi-wedding/phulkari-sprig.svg") 92% 100% / 22% auto no-repeat;
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 0 100% / 34% auto no-repeat,
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 30% 100% / 30% auto no-repeat,
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 62% 100% / 26% auto no-repeat,
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 92% 100% / 22% auto no-repeat;
   pointer-events: none;
 }
 .bedLeft { left: 0; }
@@ -329,9 +329,9 @@
   height: clamp(8rem, 18vw, 12rem);
   aspect-ratio: auto;
   background:
-    url("/punjabi-wedding/phulkari-sprig.svg") 0 0 / 48% auto no-repeat,
-    url("/punjabi-wedding/phulkari-sprig.svg") 60% 20% / 38% auto no-repeat,
-    url("/punjabi-wedding/phulkari-sprig.svg") 100% 40% / 30% auto no-repeat;
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 0 0 / 48% auto no-repeat,
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 60% 20% / 38% auto no-repeat,
+    var(--flora, url("/punjabi-wedding/phulkari-sprig.svg")) 100% 40% / 30% auto no-repeat;
 }
 .closing::before { left: 0; transform: rotate(180deg) scaleX(-1); }
 .closing::after { right: 0; transform: rotate(180deg); }

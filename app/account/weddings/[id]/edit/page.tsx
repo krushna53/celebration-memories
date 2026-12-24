@@ -1,7 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { WeddingPreviewEditor } from "@/features/wedding-preview/editor";
+import { editorView } from "@/features/wedding-preview/editor-view";
+import { PreviewPencils } from "@/features/wedding-preview/preview-pencils";
 import { readWeddingPreview } from "@/features/wedding-preview/model";
-import { getGuidedWedding } from "@/features/weddings/guided-store";
+import { GARDEN_TEMPLATE, getGuidedWedding } from "@/features/weddings/guided-store";
+import { GuidedGardenEditor } from "@/features/sacred-garden/guided-editor";
 import { toEventDisplayData } from "@/lib/event-display";
 import { getRsvpConfig } from "@/services/rsvp-config";
 import PunjabiWedding from "@/templates/PunjabiWedding";
@@ -19,15 +22,21 @@ export default async function OwnWeddingEditor({ params, searchParams }: {
   const accountHref = `/account/weddings/${found.event.id}`;
   if (!found.canEdit) redirect(accountHref);
   const { event } = found;
+  if (event.templateSlug === GARDEN_TEMPLATE) {
+    return <GuidedGardenEditor event={event} own={{ weddingId: event.id, live: found.published, paid: found.paid, accountHref }} editableUntil={found.editableUntil} />;
+  }
 
-  const autoPreviewOpening = search.view === "inline-opening";
-  if (search.view === "invitation" || search.view === "inline" || autoPreviewOpening) {
-    const { preview } = readWeddingPreview(event, search);
-    if (search.view === "inline") preview.designConfig = { ...preview.designConfig, openingStyle: "none" };
+  const inEditor = editorView(search);
+  if (search.view === "invitation" || inEditor) {
+    const { preview, draft } = readWeddingPreview(event, search);
+    if (inEditor) preview.designConfig = { ...preview.designConfig, ...inEditor.design };
     if (typeof search.artwork === "string" && search.artwork.length < 300 && /^blob:https?:\/\/[a-z0-9.:-]+\/[a-f0-9-]{36}$/i.test(search.artwork)) {
       preview.designConfig = { ...preview.designConfig, localPreviewArtwork: search.artwork };
     }
-    return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview autoPreviewOpening={autoPreviewOpening} />;
+    return <>
+      <PunjabiWedding key={inEditor?.run} event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview autoPreviewOpening={inEditor?.autoOpen} editor={inEditor?.editor} />
+      {inEditor && <PreviewPencils theme={draft.fields.weddingTheme!} />}
+    </>;
   }
 
   const { draft } = readWeddingPreview(event, {});

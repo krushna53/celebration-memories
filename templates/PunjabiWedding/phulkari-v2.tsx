@@ -4,9 +4,12 @@ import { ArrowRight, BedDouble, CalendarDays, Gift, Info, MapPin, Plane } from "
 
 import { safeWeddingUrl, type PreviewCeremony } from "@/lib/wedding-content";
 import { CopyHashtag, PalaceReveal, SectionPetals } from "./palace-v2-motion";
-import type { PalaceGuestCard } from "./palace-v2";
+import type { SayWords } from "@/lib/wedding-parts";
+import type { CountdownLabels } from "./countdown";
+import { GUEST_KEYS, type PalaceGuestCard } from "./palace-v2";
 import { PhulkariCountdown } from "./phulkari-v2-countdown";
 import { Medallion, Ornament } from "./phulkari-v2-ornaments";
+import { BlessingLine } from "./wedding-extras";
 import { WeddingImage } from "./wedding-image";
 import styles from "./phulkari-v2.module.css";
 
@@ -48,9 +51,9 @@ const GUEST_ICONS: Record<PalaceGuestCard["key"], ReactNode> = {
 
 function CeremonyPhoto({ ceremony, index }: { ceremony: PreviewCeremony; index: number }) {
   const fallback = CEREMONY_ART[ceremony.key] ?? ART_CYCLE[index % ART_CYCLE.length]!;
-  const local = <Image src={fallback} alt="" width={280} height={360} sizes="160px" className={styles.ceremonyPhoto} />;
-  const custom = safeWeddingUrl(ceremony.imageUrl);
-  return custom ? <WeddingImage src={custom} alt="" width={280} height={360} unoptimized className={styles.ceremonyPhoto} fallback={local} /> : local;
+  const local = <Image src={fallback} alt="" width={280} height={360} sizes="160px" className={styles.ceremonyPhoto} data-edit="@photo" data-edit-at="corner" />;
+  const custom = ceremony.photoUrl || safeWeddingUrl(ceremony.imageUrl);
+  return custom ? <WeddingImage src={custom} alt="" width={280} height={360} unoptimized className={styles.ceremonyPhoto} data-edit="@photo" data-edit-at="corner" fallback={local} /> : local;
 }
 
 /** The invitation card's outline: cusped corners, a gentle rise at the top centre, a double gold line. */
@@ -70,20 +73,23 @@ function CardFrame() {
 }
 
 /** A section title between two flourishes, with a phulkari flower at each end. */
-function Title({ id, children }: { id?: string; children: ReactNode }) {
+function Title({ id, edit, children }: { id?: string; /** The field it shows. */ edit?: string; children: ReactNode }) {
   return (
     <div className={styles.titleRow} data-reveal data-reveal-style="title">
       <Ornament className={styles.mirror} />
-      <h2 id={id}>{children}</h2>
+      <h2 id={id} data-edit={edit}>{children}</h2>
       <Ornament />
     </div>
   );
 }
 
 export function PhulkariV2({
-  hashtag, title, bride, groom, intro, date, startAt, artwork, customArtwork, countdown,
+  say, labels, blessing, hashtag, title, bride, groom, intro, date, startAt, artwork, customArtwork, countdown,
   schedule, scheduleTitle, welcome, explore, rsvp, guestTitle, guestCards, map, closing, children,
 }: {
+  say: SayWords;
+  labels: CountdownLabels;
+  blessing?: string;
   hashtag?: string;
   title: string;
   bride?: string;
@@ -111,48 +117,49 @@ export function PhulkariV2({
   return (
     <div className={styles.page}>
       <PalaceReveal>
-        <header className={styles.hero}>
+        <header className={styles.hero} data-edit-section="hero" data-edit="sceneArt" data-edit-at="corner">
           <SectionPetals loop art="garden" />
           <div className={styles.couple}>
             {customArtwork ? (
-              <WeddingImage src={customArtwork} width={1440} height={960} unoptimized sizes="(min-width: 760px) 760px, 100vw" alt="Couple wedding artwork"
+              <WeddingImage data-edit="@artwork" data-edit-at="corner" src={customArtwork} width={1440} height={960} unoptimized sizes="(min-width: 760px) 760px, 100vw" alt="Couple wedding artwork"
                 className={styles.coupleImage} fallback={<span className={styles.coupleFallback} aria-hidden="true" />} />
             ) : (
-              <Image src={artwork} width={1440} height={960} priority sizes="(min-width: 760px) 760px, 100vw"
+              <Image data-edit="@artwork" data-edit-at="corner" src={artwork} width={1440} height={960} priority sizes="(min-width: 760px) 760px, 100vw"
                 alt="Illustrated Punjabi wedding couple in phulkari" className={styles.coupleImage} />
             )}
           </div>
-          <span className={`${styles.flowerBed} ${styles.bedLeft}`} aria-hidden="true" />
+          <span data-edit="floraArt" data-edit-at="corner" className={`${styles.flowerBed} ${styles.bedLeft}`} aria-hidden="true" />
           <span className={`${styles.flowerBed} ${styles.bedRight}`} aria-hidden="true" />
           <div className={styles.card}>
             <CardFrame />
-            {intro && <p {...rise(0)} className={styles.intro}>{intro}</p>}
-            <h1 {...rise(1)} data-reveal-style="title" id="punjabi-wedding-title" tabIndex={-1}>
+            <BlessingLine text={blessing} />
+            {intro && <p data-edit="heroIntro" {...rise(0)} className={styles.intro}>{intro}</p>}
+            <h1 data-edit="@names" {...rise(1)} data-reveal-style="title" id="punjabi-wedding-title" tabIndex={-1}>
               {bride && groom ? <><span>{bride} &amp;</span> <span>{groom}</span></> : title}
             </h1>
-            {date && <p {...rise(2)} className={styles.date}><CalendarDays size={19} aria-hidden="true" /> <time dateTime={startAt}>{date}</time></p>}
-            {hashtag && <div {...rise(3)}><CopyHashtag hashtag={hashtag} className={styles.tag} /></div>}
+            {date && <p {...rise(2)} className={styles.date}><CalendarDays size={19} aria-hidden="true" /> <time data-edit="startAt coverDate dateFormat" dateTime={startAt}>{date}</time></p>}
+            {hashtag && <div {...rise(3)}><CopyHashtag hashtag={hashtag} hint={say("wCopy")} className={styles.tag} /></div>}
             {(explore || rsvp) && (
               <nav {...rise(4)} className={styles.actions} aria-label="Wedding invitation">
-                {explore && <a href={explore.href}>{explore.label} <ArrowRight size={16} aria-hidden="true" /></a>}
+                {explore && <a data-edit="exploreLabel" href={explore.href}>{explore.label} <ArrowRight size={16} aria-hidden="true" /></a>}
                 {rsvp && <a className={styles.quiet} href="#rsvp">RSVP</a>}
               </nav>
             )}
           </div>
         </header>
 
-        {countdown && <PhulkariCountdown date={countdown.date} title={countdown.title} />}
+        {countdown && <PhulkariCountdown labels={labels} date={countdown.date} title={countdown.title} />}
 
         {welcome && (
           <section id="welcome" className={`${styles.section} ${styles.welcome}`}>
             <SectionPetals />
-            <p data-reveal data-reveal-style="zoom" className={styles.kicker}>{welcome.kicker}</p>
-            <h2 data-reveal data-reveal-style="title">{welcome.title}</h2>
-            {welcome.message && <p data-reveal className={styles.message}>{welcome.message}</p>}
+            <p data-reveal data-reveal-style="zoom" data-edit="welcomeKicker" className={styles.kicker}>{welcome.kicker}</p>
+            <h2 data-reveal data-reveal-style="title" data-edit="welcomeTitle">{welcome.title}</h2>
+            {welcome.message && <p data-edit="wishMessage" data-reveal className={styles.message}>{welcome.message}</p>}
             {families && (
               <div className={styles.families}>
-                {welcome.brideParents && <div data-reveal data-reveal-style="left"><h3>{bride || "Bride"}</h3><p>Daughter of {welcome.brideParents}</p></div>}
-                {welcome.groomParents && <div data-reveal data-reveal-style="right"><h3>{groom || "Groom"}</h3><p>Son of {welcome.groomParents}</p></div>}
+                {welcome.brideParents && <div data-reveal data-reveal-style="left"><h3 data-edit="@names">{bride || "Bride"}</h3><p data-edit="brideParents wDaughterOf">{say("wDaughterOf")} {welcome.brideParents}</p></div>}
+                {welcome.groomParents && <div data-reveal data-reveal-style="right"><h3 data-edit="@names">{groom || "Groom"}</h3><p data-edit="groomParents wSonOf">{say("wSonOf")} {welcome.groomParents}</p></div>}
               </div>
             )}
           </section>
@@ -162,18 +169,18 @@ export function PhulkariV2({
           <section id="ceremonies" className={styles.section}>
             <SectionPetals />
             <div className={styles.cartouche} data-reveal data-reveal-style="title">
-              <Medallion /><h2>{scheduleTitle}</h2><Medallion />
+              <Medallion /><h2 data-edit="scheduleTitle">{scheduleTitle}</h2><Medallion />
             </div>
             <ol className={styles.ceremonies}>
               {schedule.map((ceremony, index) => (
-                <li key={ceremony.key} data-reveal data-reveal-style="unveil" style={{ transitionDelay: `${(index % 3) * 120}ms` }}>
+                <li key={ceremony.key} data-ceremony={index} data-reveal data-reveal-style="unveil" style={{ transitionDelay: `${(index % 3) * 120}ms` }}>
                   <CeremonyPhoto ceremony={ceremony} index={index} />
                   <div>
-                    {ceremony.name && <h3>{ceremony.name}</h3>}
-                    {ceremony.time && <p className={styles.meta}><CalendarDays size={15} aria-hidden="true" /> {ceremony.time}</p>}
-                    {ceremony.venue && <p className={styles.meta}><MapPin size={15} aria-hidden="true" /> {ceremony.venue}</p>}
-                    {ceremony.details && <p className={styles.details}>{ceremony.details}</p>}
-                    {ceremony.dressCode && <p className={styles.details}><strong>Dress code</strong> {ceremony.dressCode}</p>}
+                    {ceremony.name && <h3 data-edit="@name">{ceremony.name}</h3>}
+                    {ceremony.time && <p data-edit="@time" className={styles.meta}><CalendarDays size={15} aria-hidden="true" /> {ceremony.time}</p>}
+                    {ceremony.venue && <p data-edit="@venue" className={styles.meta}><MapPin size={15} aria-hidden="true" /> {ceremony.venue}</p>}
+                    {ceremony.details && <p data-edit="@details" className={styles.details}>{ceremony.details}</p>}
+                    {ceremony.dressCode && <p data-edit="@dressCode wDress" className={styles.details}>{say("wDress") && <><strong>{say("wDress")}</strong> </>}{ceremony.dressCode}</p>}
                   </div>
                 </li>
               ))}
@@ -184,20 +191,20 @@ export function PhulkariV2({
         {(guestCards.length > 0 || map) && (
           <section id="guest-details" className={styles.section}>
             <SectionPetals />
-            <Title>{guestTitle}</Title>
+            <Title edit="guestDetailsTitle">{guestTitle}</Title>
             {guestCards.length > 0 && (
               <ul className={styles.guests}>
                 {guestCards.map((card, index) => (
                   <li key={card.key} data-reveal data-reveal-style="unveil" style={{ transitionDelay: `${(index % 3) * 120}ms` }}>
                     <span className={styles.guestIcon}>{GUEST_ICONS[card.key]}</span>
-                    <h3>{card.title}</h3>
-                    {card.lines.filter(Boolean).map((line) => <p key={line}>{line}</p>)}
-                    {card.link && <a href={card.link.href} target="_blank" rel="noreferrer">{card.link.label} <span aria-hidden="true">→</span></a>}
+                    <h3 data-edit={GUEST_KEYS[card.key].title}>{card.title}</h3>
+                    {card.lines.filter(Boolean).map((line) => <p key={line} data-edit={GUEST_KEYS[card.key].text}>{line}</p>)}
+                    {card.link && <a data-edit="directionsLabel venueMap" href={card.link.href} target="_blank" rel="noreferrer">{card.link.label} <span aria-hidden="true">→</span></a>}
                   </li>
                 ))}
               </ul>
             )}
-            {map && <iframe data-reveal className={styles.map} src={map.src} title={map.title} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />}
+            {map && <iframe data-edit="venueMap venueAddress" data-reveal className={styles.map} src={map.src} title={map.title} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />}
           </section>
         )}
 
@@ -205,13 +212,13 @@ export function PhulkariV2({
 
         <section id="closing" className={styles.closing}>
           <SectionPetals />
-          {closing && <p data-reveal>{closing}</p>}
-          <h2 data-reveal data-reveal-style="title">{title}</h2>
+          {closing && <p data-reveal data-edit="closing">{closing}</p>}
+          <h2 data-reveal data-reveal-style="title" data-edit="@names">{title}</h2>
           <div className={styles.closingFlourish}><Ornament className={styles.mirror} /><Medallion /><Ornament /></div>
           {hashtag && (
             <div data-reveal className={styles.closingTag}>
-              <p>Tag your photos and be part of our story</p>
-              <CopyHashtag hashtag={hashtag} className={styles.tag} />
+              <p data-edit="wTagLine">{say("wTagLine")}</p>
+              <CopyHashtag hashtag={hashtag} hint={say("wCopy")} className={styles.tag} />
             </div>
           )}
         </section>

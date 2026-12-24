@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { addSeal } from "@/features/sacred-garden/lib/envelope-video-service.mjs";
+import { envelopeStores } from "@/features/sacred-garden/lib/stores.mjs";
 import { requireOwner } from "@/services/admin-auth";
 import {
   clearWeddingNameChange, extendEventEditing, freezeEventEditing, saveEditWindowSettings, setEventFreeUntil, type EditWindowSettings,
@@ -36,6 +38,12 @@ export async function freezeEventEditingAction(eventId: string): Promise<Result>
 
 export async function clearWeddingNameChangeAction(eventId: string): Promise<Result> {
   return ownerOnly(() => clearWeddingNameChange(eventId), "Could not update the event.");
+}
+
+/** One more wax seal (a paid Grok image, about ₹7) for a couple who used the ones in their website's price. */
+export async function addWebsiteSealAction(eventId: string): Promise<Result> {
+  if (!/^[\da-f-]{36}$/i.test(eventId)) return { success: false, error: "Unknown website." };
+  return ownerOnly(async () => addSeal((await envelopeStores()).store, eventId), "Could not add a seal.");
 }
 
 export async function saveEditWindowSettingsAction(settings: EditWindowSettings): Promise<Result> {

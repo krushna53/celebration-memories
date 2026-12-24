@@ -4,6 +4,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
 import { QuickRsvp } from "@/features/rsvp/quick-rsvp";
 import { NameOnlyRsvp } from "@/features/rsvp/name-only-rsvp";
+import { RsvpWord } from "@/features/rsvp/rsvp-words";
 import { RsvpResponsesList } from "@/features/rsvp/rsvp-responses-list";
 import { getRsvpConfig } from "@/services/rsvp-config";
 import { getEventSegment } from "@/lib/event-segment";
@@ -16,6 +17,8 @@ interface RsvpTeaserSectionProps {
   honoreeName?: string;
   /** Picks professional default RSVP wording for corporate-type events. */
   category?: EventCategory | null;
+  /** The wedding website maker's preview: worded as on a published website, without the form. */
+  sample?: boolean;
 }
 
 /**
@@ -34,10 +37,12 @@ export async function RsvpTeaserSection({
   publicRsvpEnabled,
   honoreeName = "",
   category,
+  sample = false,
 }: RsvpTeaserSectionProps) {
   const showPublicForm = Boolean(publicRsvpEnabled && eventSlug && eventId);
   const rsvpConfig = showPublicForm && eventId ? await getRsvpConfig(eventId) : undefined;
   const nameOnly = Boolean(rsvpConfig?.nameOnly);
+  const eyebrow = <RsvpWord name="eyebrow">Kindly Respond</RsvpWord>;
 
   return (
     <section id="rsvp" className="bg-ivory-50 py-20 sm:py-28">
@@ -46,31 +51,35 @@ export async function RsvpTeaserSection({
           <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-gold-500/10 text-gold-600">
             <MailCheck size={26} />
           </div>
-          {showPublicForm ? (
+          {showPublicForm || sample ? (
             <>
-              <SectionHeading eyebrow="Kindly Respond" title="Will you be joining us?" />
+              <SectionHeading eyebrow={eyebrow} title={<RsvpWord name="title">Will you be joining us?</RsvpWord>} />
               <p className="mx-auto mt-6 max-w-md text-sm leading-relaxed text-navy-700/80 sm:text-base">
-                {nameOnly ? (
-                  <>Just add your name and let us know if you can make it.</>
-                ) : (
-                  <>
-                    One quick reply — say yes and confirm with Google. Got a
-                    personal invitation link? Use that one instead.
-                  </>
-                )}
+                <RsvpWord name="intro">
+                  {nameOnly ? (
+                    <>Just add your name and let us know if you can make it.</>
+                  ) : (
+                    <>
+                      One quick reply — say yes and confirm with Google. Got a
+                      personal invitation link? Use that one instead.
+                    </>
+                  )}
+                </RsvpWord>
               </p>
             </>
           ) : (
             <>
               <SectionHeading
-                eyebrow="Kindly Respond"
-                title="Your Personal Invitation Is On Its Way"
+                eyebrow={eyebrow}
+                title={<RsvpWord name="title">Your Personal Invitation Is On Its Way</RsvpWord>}
               />
               <p className="mx-auto mt-6 max-w-md text-sm leading-relaxed text-navy-700/80 sm:text-base">
-                Each guest receives a personal invitation link by WhatsApp or
-                email — simply open it to RSVP, no account needed. If
-                you&rsquo;ve received your link, use it to confirm; if not, it
-                will arrive shortly.
+                <RsvpWord name="intro">
+                  Each guest receives a personal invitation link by WhatsApp or
+                  email — simply open it to RSVP, no account needed. If
+                  you&rsquo;ve received your link, use it to confirm; if not, it
+                  will arrive shortly.
+                </RsvpWord>
               </p>
             </>
           )}

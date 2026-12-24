@@ -28,11 +28,13 @@ export function safeWeddingUrl(value: string | undefined, googleMaps = false): s
 const text = z.string().trim().max(2000);
 const scheduleEntry = z.object({ key: z.string().max(64), name: text, time: text, venue: text, details: text,
   dressCode: text.optional(), imageUrl: text.optional(), mapsUrl: text.optional(),
+  /** Which of the couple's own ceremony photos it shows (ceremonyPhotoSlots in wedding-parts.ts). */
+  photo: z.string().regex(/^ceremonyPhoto\d{1,2}$/).optional(),
 });
 export const scheduleSchema = z.array(scheduleEntry).max(24).refine(
   (entries) => new Set(entries.map(({ key }) => key)).size === entries.length,
 );
-export type PreviewCeremony = z.infer<typeof scheduleEntry>;
+export type PreviewCeremony = z.infer<typeof scheduleEntry> & { /** That photo's address, while a page is drawn. */ photoUrl?: string };
 
 export function parseSchedule(input: unknown) {
   if (typeof input !== "string" || input.length > 16000) return undefined;
@@ -41,6 +43,10 @@ export function parseSchedule(input: unknown) {
     return result.success ? result.data : undefined;
   } catch { return undefined; }
 }
+
+/** The regional designs show the reception once more, on a stage of its own (the same words as lib/regional-invite/build.ts). */
+export const RECEPTION_WORDS = ["reception", "walima", "valima", "bou bhaat", "party"];
+export const receptionIndex = (schedule: readonly { name: string }[]) => schedule.findIndex(({ name }) => RECEPTION_WORDS.some((word) => name.toLowerCase().includes(word)));
 
 export function weddingSchedule(design: Record<string, string>): PreviewCeremony[] {
   return parseSchedule(design.ceremonySchedule) ?? ceremonies.flatMap(([key, label]) => {

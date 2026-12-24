@@ -27,19 +27,39 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   // The design galleries used to live under the Punjabi demo event and /samples; old links keep working.
+  // Every EveryMoment Wedding page now lives under /weddings (features/invite-studio/lib/routes.mjs);
+  // the old wedding URLs redirect there. Not moved: /wedding/<slug> (published websites), /i/<id>,
+  // /reels/<shareToken> (guest reels) and /api/*.
   async redirects() {
+    const WI = "/weddings";
+    const moved: [string, string][] = [
+      ["/designs/wedding", "/designs"], ["/designs/wedding/:path*", "/designs/:path*"],
+      ["/cards", "/cards"], ["/cards/pricing", "/pricing"],
+      ["/create", "/create"], ["/create/:path*", "/create/:path*"], ["/create-my-invitation", "/create-my-invitation"],
+      ["/reels", "/reels"], ["/reels/create", "/reels/create"], ["/reels/ai", "/reels/ai"],
+      ["/reels/stories", "/reels/stories"], ["/reels/stories/:id", "/reels/stories/:id"],
+      ["/wedding-websites", "/websites"], ["/wedding-websites/:path*", "/websites/:path*"],
+      ["/wedding-journey-demo", "/journey-demo"], ["/faq", "/faq"], ["/preview", "/preview"],
+    ];
     return [
-      { source: "/designs", destination: "/designs/wedding", permanent: false },
+      { source: "/designs", destination: `${WI}/designs`, permanent: false },
       { source: "/events/simran-arjun-punjabi-wedding/edit", destination: "/events/wedding/edit", permanent: true },
-      { source: "/events/simran-arjun-punjabi-wedding/designs/:path*", destination: "/designs/wedding/:path*", permanent: true },
+      { source: "/events/simran-arjun-punjabi-wedding/designs/:path*", destination: `${WI}/designs/:path*`, permanent: true },
+      // the wedding pages' first address, and the bare /wedding (published websites stay at /wedding/<slug>)
+      { source: "/wedding-invitations", destination: WI, permanent: false },
+      { source: "/wedding-invitations/:path*", destination: `${WI}/:path*`, permanent: false },
+      { source: "/wedding", destination: WI, permanent: false },
+      { source: "/wedding-websites/demo-card", destination: `${WI}/websites/wedding-kunal-aanchal`, permanent: false },
+      { source: `${WI}/websites/demo-card`, destination: `${WI}/websites/wedding-kunal-aanchal`, permanent: false },
       { source: "/samples", destination: "/designs/others", permanent: true },
+      ...moved.map(([source, to]) => ({ source, destination: WI + to, permanent: true })),
     ];
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS },
       // Regional wedding invite art: cached a week in the browser (file names carry no hash, so not immutable)
       { source: "/punjabi-wedding/regional/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
-      ...["events", "designs", "invite", "event-day", "session", "share", "games", "plan", "reels", "p", "media", "event-access", "client-access", "client-dashboard", "admin", "api/mobile", "api/support-access"].map(route => ({ source: `/${route}/:path*`, headers: [
+      ...["events", "designs", "weddings/designs", "invite", "event-day", "session", "share", "games", "plan", "reels", "p", "media", "event-access", "client-access", "client-dashboard", "admin", "api/mobile", "api/support-access"].map(route => ({ source: `/${route}/:path*`, headers: [
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Netlify-CDN-Cache-Control", value: "no-store" },
       ] })),

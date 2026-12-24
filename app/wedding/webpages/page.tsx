@@ -1,3 +1,4 @@
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -169,7 +170,7 @@ export default function WeddingWebpagesPage() {
               Add your names, photos, schedule and venue — your wedding website is ready in minutes.
             </p>
             <Link
-              href="/wedding-websites/create"
+              href={`${WI}/websites/create`}
               className="mt-6 inline-flex rounded-full bg-gold-500 px-7 py-3 font-semibold text-navy-950 transition hover:bg-gold-400"
             >
               Create your wedding website

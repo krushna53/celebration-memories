@@ -9,11 +9,14 @@ import { weddingIdPattern } from "@/services/wedding-publication-orders";
 import { isWeddingTeamMember, weddingTeamEventIds } from "@/services/wedding-team";
 
 export const guidedCookie = "em_guided_wedding";
+/** The Sacred Garden website's own draft, so it never overwrites an invitation saved from the wedding editor. */
+export const guidedGardenCookie = "em_guided_garden";
+export const GARDEN_TEMPLATE = "sacred-garden";
 export const draftDigest = (token: string) => "guided-" + createHash("sha256").update(token).digest("hex");
 
-export async function claimGuidedWedding() {
+export async function claimGuidedWedding(cookie: string = guidedCookie) {
   const user = await getClientUser();
-  const token = (await cookies()).get(guidedCookie)?.value;
+  const token = (await cookies()).get(cookie)?.value;
   if (!user || !token || !/^[\w-]{43}$/.test(token)) return null;
   const db = supabaseAdmin();
   const { data, error } = await db.from("events").update({ owner_user_id: user.id })
@@ -30,14 +33,28 @@ export async function claimGuidedWedding() {
  * The signed-in couple's most recent saved invitation, for when the draft cookie is gone (other device, already
  * published) — or the most recent wedding someone added this user to with full access (services/wedding-team.ts).
  */
-export async function latestGuidedWedding() {
+export async function latestGuidedWedding(templateSlug?: string) {
   const user = await getClientUser();
   if (!user) return null;
   const teamIds = (await weddingTeamEventIds(user.id)).filter((id) => weddingIdPattern.test(id));
-  const { data } = await supabaseAdmin().from("events").select("id").eq("guided_wedding", true)
+  let query = supabaseAdmin().from("events").select("id").eq("guided_wedding", true);
+  if (templateSlug) query = query.eq("template_slug", templateSlug);
+  const { data } = await query
     .or([`owner_user_id.eq.${user.id}`, ...(teamIds.length ? [`id.in.(${teamIds.join(",")})`] : [])].join(","))
     .order("created_at", { ascending: false }).limit(1).maybeSingle<{ id: string }>();
   return data?.id ?? null;
+}
+
+/** Whether the signed-in user has a wedding to open: their own, or a draft in this browser that /account/weddings/resume will claim. */
+export async function hasGuidedWedding() {
+  if (!(await getClientUser())) return false;
+  if (await latestGuidedWedding()) return true;
+  const store = await cookies();
+  const tokens = [guidedCookie, guidedGardenCookie].map((name) => store.get(name)?.value ?? "").filter((token) => /^[\w-]{43}$/.test(token));
+  if (!tokens.length) return false;
+  const { data } = await supabaseAdmin().from("events").select("id").in("draft_token", tokens.map(draftDigest))
+    .eq("guided_wedding", true).eq("status", "draft").is("owner_user_id", null).limit(1);
+  return Boolean(data?.length);
 }
 
 export interface GuidedWeddingOrder { id: string; status: string; kind: "publish" | "edit"; design_slug: string }

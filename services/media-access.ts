@@ -64,11 +64,13 @@ export async function authorizeMedia(bucket: string, path: string, support = fal
       db.from("timeline_milestones").select("id").eq("event_id", eventId).eq("image_path", path).limit(1),
       // card_artwork_path: the banner image under the hero title (services/card-artwork.ts);
       // payment_details_image_path: the Payment Details section's image, e.g. a QR code (services/payment-details.ts).
-      db.from("events").select("share_image_path,share_video_path,highlight_reel_path,card_artwork_path,payment_details_image_path").eq("id", eventId).single(),
+      db.from("events").select("share_image_path,share_video_path,highlight_reel_path,card_artwork_path,payment_details_image_path,design_config").eq("id", eventId).single(),
     ]);
     if (results.some(r => r.error)) return null;
     const assets = results[2].data;
-    if (results[1].data?.length || (assets && Object.values(assets).includes(path))) {
+    // heroStoragePath: the couple's own picture at the top of a wedding invitation (features/weddings/guided-values.ts).
+    const heroPhoto = (assets?.design_config as Record<string, unknown> | null)?.heroStoragePath;
+    if (results[1].data?.length || heroPhoto === path || (assets && Object.values(assets).includes(path))) {
       return { ttl: 60, eventId, support: false };
     }
     // Hidden from anonymous visitors of a private event: Gallery photos marked

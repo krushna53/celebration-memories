@@ -4,6 +4,8 @@ import { dashboardLinksForRole, type DashboardLink } from "@/lib/dashboard-links
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { getCurrentBusinessAccount } from "@/services/business-auth";
 import { getCurrentFormOwner } from "@/services/custom-forms";
+import { hasGuidedWedding } from "@/features/weddings/guided-store";
+import { WEDDING_ACCOUNT_PATH } from "@/lib/auth-redirect";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /**
@@ -14,7 +16,7 @@ import { supabaseServer } from "@/lib/supabase/server";
  * single email can, in principle, have a row in more than one of
  * them, so after a successful sign-in we resolve *where to send them*
  * by a fixed priority — admin (the broadest access level) first,
- * then business, then forms (the narrowest) — rather than showing a
+ * then business, then forms (the narrowest), then a couple's saved wedding — rather than showing a
  * "which dashboard?" picker. This mirrors the reasoning already used
  * for role precedence elsewhere in the app (e.g. an owner-role admin
  * always outranks client/organizer).
@@ -37,7 +39,7 @@ export async function resolveLoginDestinationAction(): Promise<LoginDestination>
   if (formOwner) return { kind: "forms", path: "/forms/dashboard" };
 
   const user = await getCurrentSupabaseUser();
-  if (user) return { kind: "account", path: "/account/billing" };
+  if (user) return { kind: "account", path: (await hasGuidedWedding().catch(() => false)) ? WEDDING_ACCOUNT_PATH : "/account/billing" };
   return { kind: "none" };
 }
 

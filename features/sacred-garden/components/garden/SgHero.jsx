@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { Artboard, El } from "./Artboard";
 import g from "./garden.module.css";
-import { SG_ART } from "./assets";
+import { useArt } from "./art";
 import SgHashtag from "./SgHashtag";
 import s from "./SgHero.module.css";
 
@@ -50,7 +50,8 @@ function HeroFilm({ src, poster }) {
  * hashtag: the couple's hashtag, small under the names (tap to copy).
  */
 export default function SgHero({ id = "sg-hero", first, second, firstParents, secondParents, date, weddingDay = "Wedding Day", scrollLabel = "Scroll down", blessing, blessingImage, title, message, nextId, hashtag,
-  video, art, photo, bouquets = [SG_ART.bouquetHeroLeft, SG_ART.bouquetHeroRight] }) {
+  video, art, photo }) {
+  const { paperHero, bouquetHeroLeft, bouquetHeroRight } = useArt();
   return <Artboard id={id} height={1240} label={`${first} and ${second}`}>
     <El x={0} y={0} w={450}>
       {video
@@ -59,7 +60,7 @@ export default function SgHero({ id = "sg-hero", first, second, firstParents, se
     </El>
     <El x={0} y={0} w={450} h={676} className={s.glow} />
     {photo && <El x={60} y={40} w={330} h={520}><img className={s.photo} src={photo} alt="" /></El>}
-    <El x={-147} y={753} w={744} h={487} m={{ y: 763 }}><img className={g.stretch} src={SG_ART.paperHero} alt="" /></El>
+    <El x={-147} y={753} w={744} h={487} m={{ y: 763 }}><img className={g.stretch} src={paperHero} alt="" /></El>
     {firstParents || secondParents ? <>
       {/* each name with its parents' line under it, "&" between the two */}
       <El x={-55} y={250} w={560} h={60} appear={rise}><h1 className={`${g.text} ${s.names}`}>{first}<span className={s.hidden}> and {second}</span></h1></El>
@@ -72,8 +73,8 @@ export default function SgHero({ id = "sg-hero", first, second, firstParents, se
     <El x={-55} y={154} w={560} h={37} appear={rise}><p className={`${g.text} ${s.day}`}>{weddingDay}</p></El>
     <El x={-55} y={196} w={560} h={37} appear={rise}><p data-no-translate className={`${g.text} ${g.num} ${s.date}`}>{date}</p></El>
     <El x={203} y={firstParents || secondParents ? 352 : 356} w={55} h={44} appear={rise}><p className={`${g.text} ${s.amp}`} aria-hidden="true">&amp;</p></El>
-    <El x={-16} y={566} w={224} h={343} m={{ x: -12, y: 568, w: 218, h: 334 }} steps={swayL}><img src={bouquets[0]} alt="" /></El>
-    <El x={230} y={547} w={236} h={359} m={{ x: 263, y: 586, w: 210, h: 319 }} steps={swayR}><img src={bouquets[1]} alt="" /></El>
+    <El x={-16} y={566} w={224} h={343} m={{ x: -12, y: 568, w: 218, h: 334 }} steps={swayL}><img src={bouquetHeroLeft} alt="" /></El>
+    <El x={230} y={547} w={236} h={359} m={{ x: 263, y: 586, w: 210, h: 319 }} steps={swayR}><img src={bouquetHeroRight} alt="" /></El>
     {title && <El x={-55} y={899} w={560} h={129} appear={{ style: "fadein", dur: 1 }}><h2 className={`${g.text} ${g.title} ${s.welcomeTitle}`}>{title}</h2></El>}
     {message && <El x={72} y={1050} w={307} appear={{ style: "fadein", dur: 2, delay: 0.2 }}><p className={`${g.text} ${g.body}`}>{message}</p></El>}
     <El x={213} y={782} w={25} h={16} steps={bob}><Chevron /></El>

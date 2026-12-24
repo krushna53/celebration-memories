@@ -1,3 +1,5 @@
+import { weddingPictureSlots, type WeddingPictureSlot } from "@/lib/wedding-parts";
+
 export const PUNJABI_TEMPLATE = "punjabi-wedding";
 export const PUNJABI_DEMO_SLUG = "simran-arjun-punjabi-wedding";
 export const PUNJABI_ART = "/punjabi-wedding/palace.webp";
@@ -30,7 +32,9 @@ export const weddingTextFields = [
   { key: "brideParents", label: "Bride’s parents" },
   { key: "groomParents", label: "Groom’s parents" },
   { key: "hashtag", label: "Wedding hashtag" },
+  { key: "blessing", label: "God’s name / blessing line" },
   { key: "heroIntro", label: "Hero invitation line" },
+  { key: "coverDate", label: "Date on the cover in your own words" },
   ...weddingSectionText,
   { key: "rsvpTitle", label: "RSVP heading" },
   { key: "memoriesTitle", label: "Guest sharing heading" },
@@ -53,6 +57,31 @@ export const weddingOptions = [
   ["whatsapp", "WhatsApp sharing"],
 ] as const;
 
+
+/**
+ * Files the couple can add in the editor: stored as a "media:<bucket>/<path>" ref in design_config's `<slot>Path`,
+ * shown while `<slot>` is "on". Photos travel with the form; videos, music and the design's pictures go straight to Storage (features/weddings/media-actions.ts).
+ */
+export const weddingFileSlots = {
+  closingVideo: { kind: "video", maxMb: 50 },
+  openingVideo: { kind: "video", maxMb: 50 },
+  openingVideoWide: { kind: "video", maxMb: 50 },
+  ownMusic: { kind: "audio", maxMb: 15 },
+  // the design's own pictures, a photo per ceremony… (lib/wedding-parts.ts): chosen with the pencils on the preview
+  ...Object.fromEntries(weddingPictureSlots.map((slot) => [slot, { kind: "image", maxMb: 6 }])) as Record<WeddingPictureSlot, { kind: "image"; maxMb: 6 }>,
+} as const;
+export type WeddingFileSlot = keyof typeof weddingFileSlots;
+export const isWeddingFileSlot = (value: unknown): value is WeddingFileSlot => typeof value === "string" && Object.hasOwn(weddingFileSlots, value);
+
+export const weddingPhotoSlots = ["venuePhoto", "closingPhoto"] as const;
+export type WeddingPhotoSlot = (typeof weddingPhotoSlots)[number];
+export type WeddingMediaSlot = WeddingPhotoSlot | WeddingFileSlot;
+export const weddingMediaSlots = [...weddingPhotoSlots, ...(Object.keys(weddingFileSlots) as WeddingFileSlot[])] as const;
+
+/** A photo still only in this browser: the editor passes its blob: address to the preview frame. */
+export function isLocalPhotoUrl(value: unknown): value is string {
+  return typeof value === "string" && value.length < 300 && /^blob:https?:\/\/[a-z0-9.:-]+\/[a-f0-9-]{36}$/i.test(value);
+}
 
 export const weddingOpeningFields = ["openingStyle", "sealMonogram", "coupleCaricature"] as const;
 export const sealMonogramLimit = 12;

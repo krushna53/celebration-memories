@@ -1,9 +1,12 @@
 import type { WeddingThemeId } from "@/lib/wedding-themes";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { regionalInviteCatalog } from "@/lib/wedding-regional-themes";
 
 /** Generic "Designs" gallery URLs: wedding designs and every other occasion (birthdays, reunions…). */
-export const weddingDesignsHref = "/designs/wedding";
+export const weddingDesignsHref = `${WI}/designs`;
 export const otherDesignsHref = "/designs/others";
+/** The EveryMoment Wedding home page (cards, reels and wedding websites); the studio header's "Home". */
+export const weddingInvitationsHref = WI;
 /** The design editor for the Punjabi demo wedding (every "Edit design" link opens it). */
 export const WEDDING_EDITOR_PATH = "/events/wedding/edit";
 
@@ -36,6 +39,29 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   })),
 ];
 
+interface WeddingWebsiteDesign {
+  slug: string;
+  label: string;
+  description: string;
+  /** The live sample. */
+  href: string;
+  /** Picture in /public. */
+  image: string;
+}
+
+/** Complete wedding websites, first in the gallery. The website maker makes them (its designs: features/sacred-garden/lib/website-designs.js), not the invitation editor. */
+export const weddingWebsiteCatalog: readonly WeddingWebsiteDesign[] = [
+  { slug: "sacred-garden", label: "Sacred Garden", description: "A wax-sealed envelope that opens onto a rose garden arch.",
+    href: `${WI}/websites/wedding-kabir-aditi`, image: "/invites/sacred-garden/card.webp" },
+  { slug: "royal-elephant", label: "Royal Elephant", description: "A wine-red folded card that opens onto a palace mandap.",
+    href: `${WI}/websites/wedding-kaushik-ankita`, image: "/invites/royal-elephant/card.webp" },
+  { slug: "curtain-card", label: "Curtain Card", description: "Silk curtains that part for a mountain sunset love story.",
+    href: `${WI}/websites/wedding-kunal-aanchal`, image: "/invites/curtain-card/card.webp" },
+];
+
+/** The website maker, in this design. */
+export const weddingWebsiteEditHref = (slug: string) => `${WI}/websites/create?design=${slug}`;
+
 export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
   const selection = new URLSearchParams({
     weddingTheme: design.theme,
@@ -43,6 +69,12 @@ export function weddingDesignEditHref(design: WeddingPreviewDesign): string {
     coupleCaricature: "theme-default",
   });
   return `${WEDDING_EDITOR_PATH}?${selection}`;
+}
+
+/** What a saved wedding is sold as: a website design (weddingWebsiteCatalog), or its invitation design. */
+export function guidedDesignSlug(event: { templateSlug: string; designConfig?: Record<string, string> | null }): string {
+  return event.templateSlug === "sacred-garden" ? event.designConfig?.showcase || "sacred-garden"
+    : weddingDesignSlugFor(event.designConfig?.weddingTheme, event.designConfig?.openingStyle);
 }
 
 /** The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor. */
