@@ -163,6 +163,8 @@ export function Navbar({
   const wideNav = visibleLinks.length + (showLogin ? 1 : 0) > 3;
   const desktopOnly = wideNav ? "hidden xl:flex" : "hidden md:flex";
   const mobileOnly = wideNav ? "xl:hidden" : "md:hidden";
+  // the platform menu: closer together, so Login still fits on a 1280px screen
+  const longNav = visibleLinks.length > 8;
 
   return (
     <>
@@ -199,19 +201,19 @@ export function Navbar({
             <span className="truncate">{honoreeName}</span>
           </Link>
 
-          <ul className={cn("shrink-0 items-center gap-6", desktopOnly)}>
+          <ul className={cn("shrink-0 items-center", longNav ? "gap-3 min-[1340px]:gap-3.5" : "gap-6", desktopOnly)}>
             {visibleLinks.map((link) => (
               <li key={link.href}>
                 <Link
                   href={resolveHref(link.href)}
-                  className="whitespace-nowrap text-sm tracking-wide text-ivory-100/85 transition-luxury duration-300 hover:text-gold-300"
+                  className={cn("whitespace-nowrap text-sm text-ivory-100/85 transition-luxury duration-300 hover:text-gold-300", !longNav && "tracking-wide")}
                 >
                   {link.label}
                 </Link>
               </li>
             ))}
             {showLogin ? (
-              <li className="flex items-center gap-2 border-l border-ivory-100/15 pl-6">
+              <li className={cn("flex items-center gap-2 border-l border-ivory-100/15", longNav ? "pl-3.5" : "pl-6")}>
                 <NavbarAuthStatus variant="desktop" />
               </li>
             ) : (

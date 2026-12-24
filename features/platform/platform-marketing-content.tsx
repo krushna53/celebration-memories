@@ -173,8 +173,10 @@ const FEATURE_GROUPS = [
  * exist on it.
  */
 export const PLATFORM_NAV_LINKS = [
-  // the EveryMoment Wedding home page; the other sample events are at /designs/others (home page button, DesignTabs)
+  // the EveryMoment Wedding home page
   { label: "Weddings", href: weddingInvitationsHref },
+  // birthday, reunion, workshop: everything but weddings
+  { label: "Sample Events", href: otherDesignsHref },
   { label: "Corporate", href: "/corporate" },
   { label: "AI Image Tool", href: "/ai-invitation-image" },
   { label: "Build RSVP / Form", href: "/forms/new" },
