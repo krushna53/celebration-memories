@@ -28,7 +28,7 @@ export default function CountdownSection({ id = "countdown", eyebrow = "The big 
     {left && left.ms === 0
       ? <p className={s.done}>{doneText}</p>
       : <div className={s.grid} role="timer" aria-live="off">
-        {labels.map((label, i) => <Reveal key={label} className={s.unit} delay={i * 90}>
+        {labels.map((label, i) => <Reveal key={i} className={s.unit} delay={i * 90}>
           <span className={s.value}>{values[i] === null ? "--" : String(values[i]).padStart(2, "0")}</span>
           <span className={s.label}>{label}</span>
         </Reveal>)}

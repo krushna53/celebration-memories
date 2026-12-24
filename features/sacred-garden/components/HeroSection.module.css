@@ -72,7 +72,7 @@
   margin: 0;
   font-family: var(--inv-script, "Great Vibes", cursive);
   font-weight: 400;
-  font-size: clamp(72px, 19cqi, 150px);
+  font-size: min(clamp(72px, 19cqi, 150px), calc(86cqi / (0.42 * var(--letters, 8))));
   line-height: 0.95;
   color: #fff;
   text-shadow: 0 4px 24px rgba(15, 12, 45, 0.5);

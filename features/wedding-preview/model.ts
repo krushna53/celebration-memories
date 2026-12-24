@@ -1,6 +1,7 @@
 import { isWeddingTheme, weddingThemes, weddingSectionText, isWeddingCaricature, isWeddingOpeningStyle, resolveWeddingOpeningStyle, sealMonogramLimit, isLocalPhotoUrl, weddingMediaSlots } from "@/features/client-access/wedding-fields";
 import { buildMapsSearchUrl } from "@/lib/maps";
 import { weddingThemeRegistry, type WeddingThemeId } from "@/lib/wedding-themes";
+import { weddingPictureSlots, weddingWordKeys } from "@/lib/wedding-parts";
 import { utcIsoToZonedInputValue, zonedInputValueToUtcIso } from "@/lib/timezone";
 import type { EventRecord } from "@/types/event";
 import { parseSchedule, safeWeddingUrl, weddingSchedule, type PreviewCeremony } from "@/lib/wedding-content";
@@ -94,7 +95,15 @@ export function readWeddingPreview(event: EventRecord, search: Record<string, st
   oneOf("dateFormat", dateFormatOptions.map(([id]) => id));
   oneOf("closingLayout", closingLayoutOptions.map(([id]) => id));
   design.coverDate = value("coverDate", design.coverDate, 120);
+  // Words and pictures the form has no field for: only the ones the couple changed are kept
+  for (const key of weddingWordKeys) {
+    if (!(key in search) && !design[key]) continue;
+    const own = value(key, design[key], key === "shareMessage" ? 2000 : 240);
+    if (own) design[key] = own;
+    else delete design[key];
+  }
   for (const slot of weddingMediaSlots) {
+    if ((weddingPictureSlots as readonly string[]).includes(slot) && !(slot in search) && !design[slot]) continue;
     oneOf(slot, ["", "on"]);
     const local = search[`${slot}Local`];
     if (isLocalPhotoUrl(local)) design[`${slot}Local`] = local;

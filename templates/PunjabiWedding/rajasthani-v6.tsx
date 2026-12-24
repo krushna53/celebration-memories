@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import type { PreviewCeremony } from "@/lib/wedding-content";
-import type { PalaceGuestCard } from "./palace-v2";
+import type { SayWords } from "@/lib/wedding-parts";
+import { GUEST_KEYS, type PalaceGuestCard } from "./palace-v2";
 import { rajasthaniFontVariables } from "./rajasthani-fonts";
 import { RajasthaniEffects, RajasthaniIntro, RajasthaniTag } from "./rajasthani-v6-motion";
 import styles from "./rajasthani-v6.module.css";
@@ -51,6 +52,8 @@ function goldLast(title: string, foil = false) {
   return <>{words.join(" ")}{words.length ? " " : ""}<i className={foil ? "foil" : undefined}>{last}</i></>;
 }
 
+/** Where each countdown unit's word is kept (lib/wedding-parts.ts). */
+const UNIT_KEYS = { d: "wDays", h: "wHours", m: "wMinutes", s: "wSeconds" } as const;
 const COUNT_WORDS = ["", "ONE DAY", "TWO DAYS", "THREE DAYS", "FOUR DAYS", "FIVE DAYS", "SIX DAYS", "SEVEN DAYS"];
 
 function GoldDefs() {
@@ -95,6 +98,7 @@ const GUEST_ICONS: Record<PalaceGuestCard["key"], ReactNode> = {
 };
 
 export type RajasthaniV6Props = {
+  say: SayWords;
   title: string;
   blessing?: string;
   bride?: string;
@@ -116,7 +120,7 @@ export type RajasthaniV6Props = {
   children?: ReactNode;
 };
 
-export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: RajasthaniV6Props) {
+export function RajasthaniV6({ say, title, blessing, bride, groom, intro, date, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: RajasthaniV6Props) {
   const brideName = bride?.trim(), groomName = groom?.trim();
   const initial = (name?: string) => name?.match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase() ?? "";
   const [nameA, nameB] = brideName || groomName ? [brideName || "", groomName || ""] : title.split(/\s*&\s*/) as [string, string?];
@@ -125,29 +129,29 @@ export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venue
   const days = new Set(schedule.map((c) => splitWhen(c.time).day).filter(Boolean)).size;
   const fontAndRoot = `${styles.root} ${rajasthaniFontVariables}`;
   const invocation = blessing || "|| Shri Ganeshaya Namah ||";
-  const tag = hashtag ? <RajasthaniTag hashtag={hashtag} /> : null;
+  const tag = hashtag ? <RajasthaniTag hashtag={hashtag} hint={say("wCopy")} /> : null;
 
   return (
     <>
       <div className={fontAndRoot} data-rr-root="">
         <GoldDefs />
-        {showIntro && <RajasthaniIntro invocation={invocation} welcome="Padharo Mhare Des" names={coupleLine || title}
+        {showIntro && <RajasthaniIntro invocation={invocation} welcome={say("wWelcomeCall")} hint={say("wOpenHint")} skip={say("wSkip")} names={coupleLine || title}
           monogram={[initial(nameA) || "♥", initial(nameB) || "♥"]} />}
 
-        <header className="hero">
+        <header className="hero" data-edit-section="hero">
           <div className="toran"><ul /></div>
           <div className="window reveal" data-arch={ARCH(0.5, 12, "#F7EFE1", true)}>
             <svg className="frame" aria-hidden="true" />
             <div className="in">
               <Lotus />
-              <p className="shri hi">{invocation}</p>
-              {intro && <p className="invite">{intro}</p>}
-              <h1 className="names">{nameA}{nameB && <><span className="amp foil">&amp;</span>{nameB}</>}</h1>
+              <p className="shri hi" data-edit="blessing">{invocation}</p>
+              {intro && <p className="invite" data-edit="heroIntro">{intro}</p>}
+              <h1 className="names" data-edit="@names">{nameA}{nameB && <><span className="amp foil">&amp;</span>{nameB}</>}</h1>
               <div className="orn">✦</div>
-              {date && <p className="date">{date}</p>}
-              {place && <p className="place label">{place}</p>}
+              {date && <p className="date" data-edit="startAt coverDate dateFormat">{date}</p>}
+              {place && <p className="place label" data-edit="venueName">{place}</p>}
               {tag}{tag && <br />}
-              {explore && <a href={explore.href} className="btn">{explore.label.toUpperCase()}</a>}
+              {explore && <a data-edit="exploreLabel" href={explore.href} className="btn">{explore.label.toUpperCase()}</a>}
             </div>
           </div>
           <svg className="skyline" data-sky="" aria-hidden="true" />
@@ -157,11 +161,11 @@ export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venue
 
         {countdown && (
           <section className="count" id="countdown">
-            <div className="head"><p className="label">SAVE THE DATE</p><h2>{goldLast(countdown.title, true)}</h2></div>
+            <div className="head"><p className="label" data-edit="wSaveDate">{say("wSaveDate")}</p><h2 data-edit="countdownTitle">{goldLast(countdown.title, true)}</h2></div>
             <div className="cd" data-rr-countdown={countdown.date}>
               {(["d", "h", "m", "s"] as const).map((unit) => (
                 <div key={unit} data-arch={ARCH(0.7, 6, "rgba(247,239,225,.05)")}><svg className="frame" aria-hidden="true" />
-                  <div className="in"><strong data-unit={unit}>{unit === "d" ? "0" : "00"}</strong><small>{{ d: "DAYS", h: "HOURS", m: "MINUTES", s: "SECONDS" }[unit]}</small></div>
+                  <div className="in"><strong data-unit={unit} data-edit={unit === "d" ? "startAt" : undefined} data-edit-at="left">{unit === "d" ? "0" : "00"}</strong><small data-edit={UNIT_KEYS[unit]} data-edit-at="below">{say(UNIT_KEYS[unit])}</small></div>
                 </div>
               ))}
             </div>
@@ -172,15 +176,15 @@ export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venue
         {welcome && (
           <section className="welcome lt" id="welcome">
             <div className="wrap">
-              <div className="head reveal"><p className="label">{welcome.kicker.toUpperCase()}</p><h2>{goldLast(welcome.title)}</h2></div>
-              {welcome.message && <p className="big reveal">{welcome.message}</p>}
+              <div className="head reveal"><p className="label" data-edit="welcomeKicker">{welcome.kicker.toUpperCase()}</p><h2 data-edit="welcomeTitle">{goldLast(welcome.title)}</h2></div>
+              {welcome.message && <p className="big reveal" data-edit="wishMessage">{welcome.message}</p>}
               {(welcome.brideParents || welcome.groomParents) && (
                 <div className={`families${welcome.brideParents && welcome.groomParents ? "" : " one"}`}>
                   {welcome.brideParents && <div className="fam reveal" data-arch={ARCH(0.55, 10, "#FBF6EC", true)}><svg className="frame" aria-hidden="true" />
-                    <div className="in"><p className="label">THE BRIDE</p><h3>{brideName || nameA || "The Bride"}</h3><p>Daughter of {welcome.brideParents}</p></div></div>}
+                    <div className="in"><p className="label" data-edit="wBride">{say("wBride")}</p><h3 data-edit="@names">{brideName || nameA || "The Bride"}</h3><p data-edit="brideParents wDaughterOf">{say("wDaughterOf")} {welcome.brideParents}</p></div></div>}
                   {welcome.brideParents && welcome.groomParents && <div className="mid foil" aria-hidden="true">&amp;</div>}
                   {welcome.groomParents && <div className="fam reveal" data-arch={ARCH(0.55, 10, "#FBF6EC", true)}><svg className="frame" aria-hidden="true" />
-                    <div className="in"><p className="label">THE GROOM</p><h3>{groomName || nameB || "The Groom"}</h3><p>Son of {welcome.groomParents}</p></div></div>}
+                    <div className="in"><p className="label" data-edit="wGroom">{say("wGroom")}</p><h3 data-edit="@names">{groomName || nameB || "The Groom"}</h3><p data-edit="groomParents wSonOf">{say("wSonOf")} {welcome.groomParents}</p></div></div>}
                 </div>
               )}
             </div>
@@ -191,22 +195,22 @@ export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venue
           <section className="cere" id="ceremonies">
             <div className="wrap">
               <div className="head reveal">
-                <p className="label">{days > 1 && days < COUNT_WORDS.length ? `${COUNT_WORDS[days]} OF CELEBRATION` : "THE CELEBRATIONS"}</p>
-                <h2>{goldLast(scheduleTitle)}</h2>
+                <p className="label" data-edit="wDaysLine">{say("wDaysLine", days > 1 && days < COUNT_WORDS.length ? `${COUNT_WORDS[days]} OF CELEBRATION` : "THE CELEBRATIONS")}</p>
+                <h2 data-edit="scheduleTitle">{goldLast(scheduleTitle)}</h2>
               </div>
               <div className="cards">
                 {schedule.map((ceremony, index) => {
                   const look = ceremonyStyle(ceremony, index);
                   const when = splitWhen(ceremony.time);
                   return (
-                    <div key={ceremony.key} className={`card ${look} reveal`} data-arch={ARCH(0.5, 8, "#F7EFE1", true)}><svg className="frame" aria-hidden="true" />
+                    <div key={ceremony.key} data-ceremony={index} className={`card ${look} reveal`} data-arch={ARCH(0.5, 8, "#F7EFE1", true)}><svg className="frame" aria-hidden="true" />
                       <div className="in">
                         <svg className="ico" viewBox="0 0 64 64" aria-hidden="true">{ICONS[look]}</svg>
-                        {when.day && <p className="day">{when.day}</p>}
-                        <h3>{ceremony.name}</h3><p className="dots" aria-hidden="true">● ● ●</p>
-                        {(when.time || ceremony.venue) && <p className="meta">{when.time && <b>{when.time}</b>}{when.time && ceremony.venue && <br />}{ceremony.venue}</p>}
-                        {ceremony.details && <p className="desc">{ceremony.details}</p>}
-                        {ceremony.dressCode && <p className="dress">Dress code: {ceremony.dressCode}</p>}
+                        {when.day && <p className="day" data-edit="@time">{when.day}</p>}
+                        <h3 data-edit="@name">{ceremony.name}</h3><p className="dots" aria-hidden="true">● ● ●</p>
+                        {(when.time || ceremony.venue) && <p className="meta" data-edit="@venue @time">{when.time && <b>{when.time}</b>}{when.time && ceremony.venue && <br />}{ceremony.venue}</p>}
+                        {ceremony.details && <p className="desc" data-edit="@details">{ceremony.details}</p>}
+                        {ceremony.dressCode && <p className="dress" data-edit="@dressCode wDress">{say("wDress")} {ceremony.dressCode}</p>}
                       </div>
                     </div>
                   );
@@ -220,15 +224,15 @@ export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venue
         {guestCards.length > 0 && (
           <section className="guests lt" id="guest-details">
             <div className="wrap">
-              <div className="head reveal"><p className="label">FOR OUR GUESTS</p><h2>{goldLast(guestTitle)}</h2></div>
+              <div className="head reveal"><p className="label" data-edit="wGuests">{say("wGuests")}</p><h2 data-edit="guestDetailsTitle">{goldLast(guestTitle)}</h2></div>
               <div className="grid">
                 {guestCards.map((card) => (
                   <div key={card.key} className="info reveal">
                     <svg className="ico" viewBox="0 0 64 64" aria-hidden="true">{GUEST_ICONS[card.key]}</svg>
-                    <h3>{card.title}</h3>
-                    {card.lines.filter(Boolean).map((line, i) => <p key={i} className={i ? "sm" : undefined}>{line}</p>)}
+                    <h3 data-edit={GUEST_KEYS[card.key].title}>{card.title}</h3>
+                    {card.lines.filter(Boolean).map((line, i) => <p key={i} data-edit={GUEST_KEYS[card.key].text} className={i ? "sm" : undefined}>{line}</p>)}
                     {card.key === "dress" && <div className="swatch" aria-hidden="true">{["#4A0E19", "#B0532E", "#C98F86", "#B8914A", "#1F4E4A"].map((c) => <span key={c} style={{ background: c }} />)}</div>}
-                    {card.link && <a target="_blank" rel="noreferrer" href={card.link.href}>{card.link.label.toUpperCase()}</a>}
+                    {card.link && <a data-edit="directionsLabel venueMap" target="_blank" rel="noreferrer" href={card.link.href}>{card.link.label.toUpperCase()}</a>}
                   </div>
                 ))}
               </div>
@@ -240,12 +244,12 @@ export function RajasthaniV6({ title, blessing, bride, groom, intro, date, venue
       {children && <div style={{ background: "#F7EFE1" }}>{children}</div>}
 
       <div className={fontAndRoot} data-rr-root="">
-        <footer>
+        <footer data-edit-section="closing">
           <Lotus style={{ marginBottom: 18 }} />
-          <p className="hi foil">Padharo Mhare Des</p>
-          <p className="it">{closing?.trim() || "With love and folded hands, we look forward to celebrating with you."}</p>
-          <h3>{nameA}{nameB && <> <i className="foil">&amp;</i> {nameB}</>}</h3>
-          {tag && <p className="label" style={{ marginTop: 38, color: "rgba(247,239,225,.6)" }}>TAG YOUR PHOTOS AND BE PART OF OUR STORY</p>}
+          <p className="hi foil" data-edit="wWelcomeCall">{say("wWelcomeCall")}</p>
+          <p className="it" data-edit="closing">{closing?.trim() || "With love and folded hands, we look forward to celebrating with you."}</p>
+          <h3 data-edit="@names">{nameA}{nameB && <> <i className="foil">&amp;</i> {nameB}</>}</h3>
+          {tag && <p className="label" data-edit="wTagLine" style={{ marginTop: 38, color: "rgba(247,239,225,.6)" }}>{say("wTagLine")}</p>}
           {tag}
           <svg className="skyline" data-sky="" aria-hidden="true" />
           <Caravan still />

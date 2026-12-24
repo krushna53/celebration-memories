@@ -7,6 +7,8 @@ import { wizardStepHref } from "@/features/start/wizard-steps";
 import { savedGardenForm } from "@/features/sacred-garden/guided-store";
 import { getDraftEventByToken } from "@/services/event-drafts";
 import { RsvpTeaserSection } from "@/features/rsvp/rsvp-teaser-section";
+import { sampleFor } from "@/features/sacred-garden/lib/invitation-form";
+import { designFromLink } from "@/features/sacred-garden/lib/website-designs";
 import CreateInvitation from "./CreateInvitation";
 
 export const dynamic = "force-dynamic";
@@ -17,18 +19,19 @@ export const metadata = {
 };
 
 /**
- * The Sacred Garden create page, under the wedding header. Pay and Save draft keep the website as the
+ * The website maker, under the wedding header (`?design=<slug>` opens it in that design, with the couple's saved details). Pay and Save draft keep the website as the
  * visitor's own draft (features/sacred-garden/guided-actions.ts), then sign-in, payment and publishing
  * happen at /account/weddings, as for the wedding editor; a wizard link (`?draft=<token>`) opens its Design step instead.
  */
 export default async function CreateWeddingWebsitePage({ searchParams }) {
-  const { draft } = await searchParams;
+  const { draft, design } = await searchParams;
   if (typeof draft === "string" && draft && (await getDraftEventByToken(draft))) redirect(wizardStepHref(draft, "design"));
-  const saved = await savedGardenForm();
+  const saved = await savedGardenForm(), showcase = designFromLink(design);
+  const form = saved ? { ...saved, ...(showcase !== undefined && { showcase }) } : sampleFor(showcase);
   return (
     <WeddingShell active={`${WI}/websites`} contactBand={false}>
       <UnderNav>
-        <CreateInvitation initialForm={saved ?? undefined} rsvp={<RsvpTeaserSection category="wedding" />} />
+        <CreateInvitation key={form.showcase} initialForm={form} rsvp={<RsvpTeaserSection category="wedding" sample />} />
       </UnderNav>
       <SupportChatWidget />
     </WeddingShell>

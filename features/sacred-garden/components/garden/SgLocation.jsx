@@ -1,7 +1,7 @@
 "use client";
 import { Artboard, El } from "./Artboard";
 import g from "./garden.module.css";
-import { SG_ART } from "./assets";
+import { useArt } from "./art";
 import s from "./SgLocation.module.css";
 
 // petals drift down and fade once the section comes into view: [x, y, w, h, phone {x, y, h}, path]
@@ -18,7 +18,8 @@ const PETALS = [
 const TEXT_BOX = { left: "max(35px, calc(241px - 50vw))", width: "min(380px, calc(100vw - 32px))" };
 
 /** Venue name and address under a small ornament, with a picture of the place (a photo runs the full width) and falling petals. */
-export default function SgLocation({ id = "sg-location", title = "Location", name, address, image, vignette = false, petals = SG_ART.petals }) {
+export default function SgLocation({ id = "sg-location", title = "Location", name, address, image, vignette = false }) {
+  const { decor, petals } = useArt();
   const up = { style: "fadeinup", dur: 2, dist: 40 };
   // a long name or address wraps; every extra line moves the picture down so they never overlap.
   // letters a line: 34 / 46 in the 380px column, 26 / 34 on the narrowest phones (see TEXT_BOX)
@@ -27,7 +28,7 @@ export default function SgLocation({ id = "sg-location", title = "Location", nam
   const mShift = extraLines(name, 26) * 31 + extraLines(address, 34) * 21;
   const base = image && vignette ? 484 : 421;
   return <Artboard id={id} height={base + shift} mHeight={base + mShift} pt={30} label="Location">
-    <El x={175} y={81} w={96} h={30} appear={{ style: "zoomin", dur: 3, scale: 0.9 }}><img src={SG_ART.decor} alt="" /></El>
+    <El x={175} y={81} w={96} h={30} appear={{ style: "zoomin", dur: 3, scale: 0.9 }}><img src={decor} alt="" /></El>
     {image && (vignette
       ? <El x={0} y={184 + shift} m={{ y: 184 + mShift }} w={450} h={300} appear={{ style: "fadein", dur: 1 }}><img className={s.photo} src={image} alt="" loading="lazy" /></El>
       : <El x={35} y={174 + shift} m={{ y: 174 + mShift }} w={380} h={253} appear={{ style: "zoomin", dur: 1, scale: 0.9 }}><img className={s.drawing} src={image} alt="" loading="lazy" /></El>)}

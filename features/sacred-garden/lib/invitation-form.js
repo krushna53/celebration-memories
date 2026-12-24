@@ -1,6 +1,8 @@
 // Form for /weddings/websites/create. The fields match the Sacred Garden design, and
 // buildInvitation() turns them into the garden's content (lib/sacred-garden.js).
 import { demoInvitation as demo } from "./demo-invitation";
+import { DESIGN_CHOICES, otherDesign, usesField } from "./website-designs";
+import { changedParts, partValues, rsvpWords } from "./page-parts";
 import { sacredGardenFrom, DEFAULT_WELCOME_TITLE, DEFAULT_MUSIC, DEFAULT_FONTS, FONT_CHOICES, COLOR_PRESETS, DEFAULT_COLORS, DATE_FORMATS, CLOSING_REEL } from "./sacred-garden";
 
 /**
@@ -18,8 +20,13 @@ const AUTO_SCROLL = [["", "Guests scroll themselves"], ["on", "Scroll gently thr
 const CLOSING_LAYOUTS = [["", "Framed by flowers (design)"], ["bleed", "Full width, no flowers"]];
 
 export const FORM_GROUPS = [
+  { title: "Design", hint: "Change it any time: your details stay.", fields: [["showcase", "Website design", "select", DESIGN_CHOICES]] },
   { title: "Couple", fields: [["blessing", "God's name / blessing line (e.g. ॥ श्री कृष्णाय नमः ॥)"], ["groom", "Groom's name"], ["groomParents", "Line under the groom's name (optional, e.g. S/O Mrs. … and Mr. …)"], ["bride", "Bride's name"], ["brideParents", "Line under the bride's name (optional, e.g. D/O Mrs. … and Mr. …)"], ["date", "Wedding date & time", "datetime-local"], ["dateFormat", "Date style on the cover", "select", DATE_FORMATS],
     ["coverDate", "Date on the cover in your own words (optional, e.g. 23rd–24th Nov 2026)"], ["heroPhoto", "Photo shown faintly behind the names (optional)", "image"]] },
+  { title: "Family names", hint: "Optional. Leave a box empty and that part is not shown.", fields: [
+    ["groomGrandparents", "Groom's grandparents (e.g. Late Shri … & Smt. …)"], ["brideGrandparents", "Bride's grandparents"],
+    ["compliments", "With best compliments from (one family per line)", "textarea"]] },
+  { title: "Photo gallery", hint: "Up to four photos of the two of you.", fields: [["galleryPhoto1", "Photo 1", "image"], ["galleryPhoto2", "Photo 2", "image"], ["galleryPhoto3", "Photo 3", "image"], ["galleryPhoto4", "Photo 4", "image"]] },
   { title: "Hashtag", hint: "Optional. Shown on the cover, the schedule, under RSVP, at the closing and in WhatsApp invites. Guests tap it to copy.", fields: [["hashtag", "Wedding hashtag (e.g. #KabirWedsAditi)"]] },
   { title: "Website link", hint: "Pick a link made from the names, or type your own. Publish puts your website there.", fields: [["slug", "Link", "slug"]] },
   { title: "Welcome", fields: [["welcomeTitle", "Welcome heading (one line each)", "textarea"], ["welcome", "Welcome message", "textarea"]] },
@@ -54,6 +61,11 @@ export const FORM_GROUPS = [
   { title: "Music", hint: "Plays when the guest opens the envelope.", fields: [["music", "Background music", "audio"]] },
 ];
 
+/** The groups and fields one website design uses (`showcase`: the form's design choice). */
+export const formGroupsFor = (showcase) => FORM_GROUPS
+  .map((group) => ({ ...group, fields: group.fields.filter(([key]) => usesField(showcase, key)) }))
+  .filter((group) => group.fields.length);
+
 /** a colour theme ({ accent, text, … }) as form fields ({ colorAccent, colorText, … }) */
 export const colorFields = (k) => ({ colorAccent: k.accent, colorText: k.text, colorBackground: k.background, colorDetail: k.detail, colorTime: k.time, colorButton: k.button });
 
@@ -71,7 +83,22 @@ function programItems(text) {
   return items;
 }
 
+/** The schedule as one row per event, each with its own day; and rows back into the form's text. */
+export function programRows(text) {
+  let day = "";
+  return programItems(text).map((item) => ({ day: (day = item.day || day), time: item.time, title: item.title, location: item.location ?? "", note: item.note ?? "" }));
+}
+export function programText(rows) {
+  const tidy = (value) => value.replace(/[|\n]/g, " ").trim();
+  return rows.flatMap((row, i) => {
+    const last = [row.time, row.title, row.location, row.note].map(tidy);
+    while (last.length > 2 && !last.at(-1)) last.pop();
+    return [...(tidy(row.day) !== tidy(rows[i - 1]?.day ?? "") ? [tidy(row.day)] : []), last.join(" | ")];
+  }).join("\n");
+}
+
 export const formDefaults = {
+  showcase: "", // the website design (website-designs.js); empty = Sacred Garden
   blessing: demo.blessing,
   groom: "Kunal",
   bride: demo.bride,
@@ -81,6 +108,13 @@ export const formDefaults = {
   brideParents: "",
   coverDate: "",
   heroPhoto: "",
+  galleryPhoto1: "",
+  galleryPhoto2: "",
+  galleryPhoto3: "",
+  galleryPhoto4: "",
+  groomGrandparents: "",
+  brideGrandparents: "",
+  compliments: "",
   slug: "",
   hashtag: "", // empty for every new couple; the samples carry their own
   welcomeTitle: DEFAULT_WELCOME_TITLE,
@@ -136,6 +170,16 @@ export const sampleDefaults = {
   dress: "Mehndi: greens and florals. Sangeet: anything that sparkles. Wedding: jewel tones — rani pink, emerald and gold.",
   gifts: "Your blessings are the greatest gift we could ask for.",
 };
+
+/** What a new website in this design starts with. */
+export const sampleFor = (showcase) => ({ ...sampleDefaults, ...otherDesign(showcase)?.sample, showcase: otherDesign(showcase) ? showcase : "" });
+
+const VENUE = ["venueName", "venueAddress"];
+/** The form with one field changed. A new venue drops the sample's map search, so the map finds the couple's own venue. */
+export const withField = (form, key, value) => ({
+  ...form, [key]: value,
+  ...(VENUE.includes(key) && DESIGN_CHOICES.some(([showcase]) => sampleFor(showcase).venueMap === form.venueMap) ? { venueMap: "" } : {}),
+});
 
 /** "Kunal" → "kunal"; letters outside a–z are dropped (names in other scripts give ""). */
 const slugPart = (text) => String(text || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -213,6 +257,14 @@ export function buildInvitation(f) {
   // computers: the wide video, else the phone one; phones: the phone video or film, else the wide one
   const desktopVideo = f.introVideoDesktop || WIDE_FILMS[film] || film;
   const video = film || desktopVideo;
+  // the couple's own words and artwork, changed on the page itself
+  const w = partValues("", f), { petals, ...art } = changedParts("", f, "slot");
+  const words = {
+    words: w, rsvpWords: rsvpWords(f), art: { ...art, ...(petals && { petals: [petals] }) },
+    hero: { ...c.hero, weddingDay: w.sgWeddingDay, scrollLabel: w.sgScroll, ...(w.sgHeroFilm !== c.hero.video && { video: w.sgHeroFilm, poster: undefined }) },
+    countdown: { ...c.countdown, title: w.sgCountdown, labels: [w.sgDays, w.sgHours, w.sgMinutes, w.sgSeconds] },
+    schedule: { ...c.schedule, title: w.sgSchedule }, location: { ...c.location, title: w.sgLocation }, gifts: { ...c.gifts, title: w.sgGiftTitle }, closing: { ...c.closing, title: w.sgClosing },
+  };
   // never letters drawn over a film by code: the envelope is shown only once Grok's film (or the couple's own video) is ready
-  return { ...c, envelope: { ...c.envelope, ...(video ? { video, desktopVideo } : {}), ready: Boolean(video), autoOpen: Number(f.autoOpen) || 0 }, autoScroll: f.autoScroll === "on" };
+  return { ...c, ...words, envelope: { ...c.envelope, tapLabel: w.sgTap, ...(video ? { video, desktopVideo } : {}), ready: Boolean(video), autoOpen: Number(f.autoOpen) || 0 }, autoScroll: f.autoScroll === "on" };
 }

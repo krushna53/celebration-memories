@@ -402,11 +402,19 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   card builder `/create`, `/create-my-invitation`, card catalogue `/cards` (was
   `/templates` there) and plans `/pricing`, reels `/reels`, `/reels/create`, AI reels
   `/reels/ai`, love-story reels `/create/story`, `/reels/stories[/<id>]`, demos
-  `/websites`, `/websites/demo`, `/websites/demo-card`, `/websites/demo-garden`,
+  `/websites`, `/websites/demo`, `/websites/demo-garden`, and the samples `/websites/wedding-kabir-aditi`
+  (the `demo-wedding-kabir-aditi` event), `/websites/wedding-kaushik-ankita`, `/websites/wedding-kunal-aanchal`,
   Sacred Garden maker `/websites/create`, `/journey-demo`, guest view `/preview`, `/faq`
   (all with the `/weddings` prefix). The old URLs (`/wedding-invitations/*`, `/designs/wedding/*`,
   `/cards`, `/reels/create`, `/wedding-websites/*`…) 308-redirect there (next.config.ts).
   Not moved: `/wedding/<slug>`, `/i/<id>`, `/reels/<shareToken>`, `/api/*`.
+- **Gallery** (`/weddings/designs`): first the complete sample websites (`weddingWebsiteCatalog` in
+  `features/weddings/preview-catalog.ts`: Sacred Garden, Royal Elephant, Curtain Card), then the editor's designs
+  (`weddingPreviewCatalog`). Every card has the same Edit design + Pay buttons; the websites open the
+  website maker (`?design=<slug>`), the others the wedding editor.
+  Royal Elephant (`/websites/wedding-kaushik-ankita`) came from the `openings` branch (PR #9): React markup in
+  `features/wedding-showcase/RoyalElephantInvitation.jsx`, CSS/JS/art in `public/invites/royal-elephant`; its
+  `script.js` fills in a couple's details (`re-content` event), and the card stays closed until they are in.
 - **Header and footer**: every page under `/weddings` has the wedding ones (`SiteHeader`, `SiteFooter` in
   `components/ui.jsx`), except demos, design previews and the guest view, which have none. Pages built with Tailwind
   (`/designs`, its checkout, `/websites/create`) get them from `components/WeddingShell.jsx`, not `SiteShell`.
@@ -431,11 +439,27 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   open only after a Cashfree payment (`components/StudioPurchase.jsx` → `/api/studio-orders`,
   `lib/studio-orders.mjs`; orders in Blobs `studio-orders`, price from `lib/plans.js`, unlocked
   30 days per browser). Files are drawn in the browser, so this is not tamper-proof.
-- **Website maker** (`/websites/create`, Sacred Garden): Pay ₹499 / Save draft, like the wedding editor. A guided
+- **Website maker** (`/websites/create`): makes Sacred Garden, Royal Elephant and Curtain Card websites. The form's
+  `showcase` field is the design ("" = Sacred Garden): `features/sacred-garden/lib/website-designs.js` (fields and sample
+  per design), `lib/design-content.js` (the form in each design's shape), `WebsiteDesign.jsx` (published page and preview);
+  the two others are previewed in an iframe (`/websites/create/frame`, `DesignFrame.jsx`). Every section of
+  the preview has a pencil for all of it; a click or tap on any text or picture edits that one, and under the mouse it shows
+  a small pencil (always shown only on an opening, the music button, maps and videos; `EditPencils.jsx`; where they go
+  and what they open: `lib/edit-spots.js`), also full screen in the two framed designs (Preview → Edit here). They open the form's
+  own fields, and words and pictures the form does not have (`lib/page-parts.js`: "Son of", "Tap to open", bouquets…), saved in
+  `design_config` only when changed. The buttons over the preview are for what has no place on the page (music, link, colours…).
+  The form stays as it is: a new text or picture in a design goes in page-parts, not in `FORM_GROUPS`. Pay ₹499 / Save draft, like the wedding editor. A guided
   wedding with `template_slug = sacred-garden`, held by its own cookie (`em_guided_garden`) until sign-in
   (`features/sacred-garden/guided-{store,actions,editor}`), then the same `/account/weddings/<id>` pages for payment,
   address, publishing and editing. The price includes 3 wax seals (`INCLUDED_SEALS`, counted per website in the
   envelope store, no owner code; `+1 seal` at `/admin/editing`). The wizard and `/admin/wedding-design` still use `features/sacred-garden/actions.ts`.
+- **Wedding editor** (`/events/wedding/edit`, `/account/weddings/<id>/edit`): the other 17 designs (`templates/PunjabiWedding`), form on the
+  left, preview in an iframe. The preview has the same pencils: a design marks its texts and pictures itself with `data-edit="keys"`
+  (`data-edit-at` = where the pencil goes, `data-ceremony="n"` around a ceremony; the regional invites get theirs in
+  `lib/regional-invite/own-parts.ts`), and `features/wedding-preview/edit-spots.ts` says what each section opens. The panel in `editor.tsx`
+  shows the form's own fields plus the words and pictures only the page has: `lib/wedding-parts.ts` (drawn with `say("key")`), saved in
+  `design_config` only when changed (`"~"` = removed). A new text or picture in a design goes there and gets a `data-edit`, not a form field.
+  The frame loads once and gets every change as a message (`preview-link.ts`, `preview-pencils.tsx`). Test: `tests/wedding-pencils.cjs`.
 - **Env**: `XAI_API_KEY` + `AI_VIDEO_ACCESS_CODE` (16+ characters; AI reels and the
   Sacred Garden seal film both require it outside localhost), optional
   `XAI_MANAGEMENT_API_KEY` + `XAI_TEAM_ID` (credit balance),

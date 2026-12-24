@@ -95,8 +95,8 @@ export default function WeddingWebsitesPage() {
         <div className="wedding-hero-links">
           <a className="wedding-hero-link" href="#designs">Explore design ideas <span>↓</span></a>
           <a className="wedding-hero-link" href={`${WI}/websites/demo`}>See a live demo <span>↗</span></a>
-          <a className="wedding-hero-link" href={`${WI}/websites/demo-card`}>Card-style demo <span>↗</span></a>
-          <a className="wedding-hero-link" href="https://everymoment.in/events/demo-wedding-kabir-aditi" target="_blank" rel="noopener noreferrer">Envelope demo <span>↗</span></a>
+          <a className="wedding-hero-link" href={`${WI}/websites/wedding-kunal-aanchal`}>Card-style demo <span>↗</span></a>
+          <a className="wedding-hero-link" href={`${WI}/websites/wedding-kabir-aditi`} target="_blank" rel="noopener noreferrer">Envelope demo <span>↗</span></a>
         </div>
       </div>
       <div className="wedding-hero-art" aria-label="Illustrated wedding website preview">

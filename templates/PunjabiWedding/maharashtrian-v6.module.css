@@ -1,6 +1,6 @@
 /* Maharashtrian Tradition (wedding theme "maharashtrian"): the design's own stylesheet, scoped to .root.
    Generated from the design file; the class names stay as in the design (global, under .root). */
-.root{--photo:url("/punjabi-wedding/maharashtrian-decor.webp");
+.root{--photo:var(--scene, url("/punjabi-wedding/maharashtrian-decor.webp"));
   --plum:#6A1328; --plum2:#7E1B33; --plum3:#3F0A18; --green:#1E5B45; --parrot:#6E9B3A;
   --zari:#C9A24B; --zari-lt:#EBD08A; --kumkum:#B11E2B; --haldi:#E8B22E; --ivory:#FBF4E6; --ink:#2B1A1F; --muted:#6F5B5F; --terra:#9C4A2E;
   --border:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='46'><rect width='48' height='46' fill='%23C9A24B'/><path d='M0 0h48v4l-6 6-6-6-6 6-6-6-6 6-6-6-6 6-6-6z' fill='%236A1328'/><path d='M0 46h48v-4l-6-6-6 6-6-6-6 6-6-6-6 6-6-6-6 6z' fill='%231E5B45'/><path d='M0 13h48M0 33h48' stroke='%23F3DFA4' stroke-width='.8'/><path d='M24 15c-3 4-3 9 0 14 3-5 3-10 0-14z' fill='%236A1328'/><path d='M24 30c-6-1-9-5-10-10 6 1 9 5 10 10zM24 30c6-1 9-5 10-10-6 1-9 5-10 10z' fill='%231E5B45'/><circle cx='3' cy='23' r='2' fill='%236A1328'/><circle cx='45' cy='23' r='2' fill='%236A1328'/></svg>");

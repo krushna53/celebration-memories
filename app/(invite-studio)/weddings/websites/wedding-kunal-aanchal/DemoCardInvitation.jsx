@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { InviteShell, VelvetCurtainIntro, CardInvitation, CreateButton, MusicToggle, useInviteMusic, DemoBar } from "@/features/sacred-garden/components";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { demoInvitation } from "@/features/invite-studio/lib/demo-invitation";
 
 /** Card-look demo: curtain to open, then the invitation as one linen page, in the chosen language. */
@@ -21,7 +22,7 @@ function DemoContent({ opened, onOpened, music }) {
     <VelvetCurtainIntro names={`${d.groom} & ${d.bride}`} onOpen={() => music.play()} onDone={onOpened} />
     {opened && <DemoBar />}
     <CardInvitation d={d} active={opened} classicLink />
-    <CreateButton />
+    <CreateButton href={`${WI}/websites/create?design=curtain-card`} />
     {opened && <MusicToggle playing={music.playing} onToggle={music.toggle} />}
   </>;
 }

@@ -1,3 +1,5 @@
+import { weddingPictureSlots, type WeddingPictureSlot } from "@/lib/wedding-parts";
+
 export const PUNJABI_TEMPLATE = "punjabi-wedding";
 export const PUNJABI_DEMO_SLUG = "simran-arjun-punjabi-wedding";
 export const PUNJABI_ART = "/punjabi-wedding/palace.webp";
@@ -58,13 +60,15 @@ export const weddingOptions = [
 
 /**
  * Files the couple can add in the editor: stored as a "media:<bucket>/<path>" ref in design_config's `<slot>Path`,
- * shown while `<slot>` is "on". Photos travel with the form; videos and music go straight to Storage (features/weddings/media-actions.ts).
+ * shown while `<slot>` is "on". Photos travel with the form; videos, music and the design's pictures go straight to Storage (features/weddings/media-actions.ts).
  */
 export const weddingFileSlots = {
   closingVideo: { kind: "video", maxMb: 50 },
   openingVideo: { kind: "video", maxMb: 50 },
   openingVideoWide: { kind: "video", maxMb: 50 },
   ownMusic: { kind: "audio", maxMb: 15 },
+  // the design's own pictures, a photo per ceremony… (lib/wedding-parts.ts): chosen with the pencils on the preview
+  ...Object.fromEntries(weddingPictureSlots.map((slot) => [slot, { kind: "image", maxMb: 6 }])) as Record<WeddingPictureSlot, { kind: "image"; maxMb: 6 }>,
 } as const;
 export type WeddingFileSlot = keyof typeof weddingFileSlots;
 export const isWeddingFileSlot = (value: unknown): value is WeddingFileSlot => typeof value === "string" && Object.hasOwn(weddingFileSlots, value);

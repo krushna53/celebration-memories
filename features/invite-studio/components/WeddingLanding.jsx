@@ -65,7 +65,7 @@ export default function WeddingLanding() {
         <p className="landing-hero-copy">Create a wedding invitation that feels like you — from the first card to every celebration in your journey.</p>
         <div className="landing-hero-actions">
           <a className="primary" href={`${WI}/create-my-invitation`}>Find your design <span aria-hidden="true">→</span></a>
-          <a className="landing-secondary" href={`${WI}/websites/demo-card`}>View live demo <span aria-hidden="true">↗</span></a>
+          <a className="landing-secondary" href={`${WI}/websites/wedding-kunal-aanchal`}>View live demo <span aria-hidden="true">↗</span></a>
           <a className="landing-secondary" href={weddingDesignsHref}>See all wedding designs <span aria-hidden="true">→</span></a>
         </div>
         <div className="landing-proof" aria-label="Cards, video reels, wedding journeys, PNG, PDF and MP4 downloads">

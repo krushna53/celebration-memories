@@ -6,7 +6,8 @@ import type { PreviewCeremony } from "@/lib/wedding-content";
 import { maharashtrianFontVariables } from "./maharashtrian-fonts";
 import { MaharashtrianEffects, MaharashtrianIntro } from "./maharashtrian-v6-motion";
 import styles from "./maharashtrian-v6.module.css";
-import type { PalaceGuestCard } from "./palace-v2";
+import type { SayWords } from "@/lib/wedding-parts";
+import { GUEST_KEYS, type PalaceGuestCard } from "./palace-v2";
 import { RajasthaniTag } from "./rajasthani-v6-motion";
 
 /**
@@ -18,6 +19,8 @@ import { RajasthaniTag } from "./rajasthani-v6-motion";
  */
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Where each countdown unit's word is kept (lib/wedding-parts.ts). */
+const UNIT_KEYS = { d: "wDays", h: "wHours", m: "wMinutes", s: "wSeconds" } as const;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** "11:15" → "11:15 AM" */
@@ -78,6 +81,7 @@ const firstWord = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 const restWords = (name: string) => name.trim().split(/\s+/).slice(1).join(" ");
 
 export type MaharashtrianV6Props = {
+  say: SayWords;
   title: string;
   blessing?: string;
   /** The date in the couple's own words, instead of the weekday and date. */
@@ -101,7 +105,7 @@ export type MaharashtrianV6Props = {
   children?: ReactNode;
 };
 
-export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intro, startAt, timezone, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: MaharashtrianV6Props) {
+export function MaharashtrianV6({ say, title, blessing, coverDate, bride, groom, intro, startAt, timezone, venueName, hashtag, showIntro, countdown, welcome, schedule, scheduleTitle, explore, guestTitle, guestCards, closing, children }: MaharashtrianV6Props) {
   const [titleA = "", titleB = ""] = title.split(/\s*&\s*/);
   const nameA = bride?.trim() || titleA, nameB = groom?.trim() || titleB;
   const firstA = firstWord(nameA), firstB = firstWord(nameB);
@@ -121,7 +125,7 @@ export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intr
   });
   const sameDay = entries.filter((e) => e.date && e.date === mainDate);
   const main = sameDay.find((e) => /lagna|lagn|vivah|wedding|shaadi|muhurt|pheras|saptapadi/i.test(`${e.ceremony.key} ${e.ceremony.name}`)) ?? sameDay[0];
-  const tag = hashtag ? <RajasthaniTag hashtag={hashtag} /> : null;
+  const tag = hashtag ? <RajasthaniTag hashtag={hashtag} hint={say("wCopy")} /> : null;
   const rootClass = `${styles.root} ${maharashtrianFontVariables}`;
   const invocation = blessing || "|| Shri Ganeshaya Namah ||";
   const surnameA = restWords(nameA) || firstA, surnameB = restWords(nameB) || firstB;
@@ -129,46 +133,46 @@ export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intr
   return (
     <>
       <div className={rootClass} data-mh-root="">
-        {showIntro && <MaharashtrianIntro invocation={invocation} chant="|| Shubh Mangal Saavdhan ||" bride={firstA || "Bride"} groom={firstB || "Groom"}
+        {showIntro && <MaharashtrianIntro invocation={invocation} chant={say("wChant")} words={{ before1: say("wBefore1"), before2: say("wBefore2"), hint: say("wOpenHint"), skip: say("wSkip") }} bride={firstA || "Bride"} groom={firstB || "Groom"}
           names={[nameA, nameB].filter(Boolean).join(" & ") || title} />}
 
-        <header className="hero2">
-          <div className="ph" role="img" aria-label="Paithani saree with marigold garlands and mango leaves"><i /></div>
+        <header className="hero2" data-edit-section="hero">
+          <div className="ph" data-edit="sceneArt" data-edit-at="corner" role="img" aria-label="Paithani saree with marigold garlands and mango leaves"><i /></div>
           <div className="txt">
             <div className="frame reveal">
-              <p className="shri">{invocation}</p>
-              <h1 className="shubh">Shubh Vivah</h1>
-              {intro && <p className="lead">{intro}</p>}
+              <p className="shri" data-edit="blessing">{invocation}</p>
+              <h1 className="shubh" data-edit="wShubhVivah">{say("wShubhVivah")}</h1>
+              {intro && <p className="lead" data-edit="heroIntro">{intro}</p>}
               <div className="names">
-                <div className="nm"><small>Chi. Sau. Ka.</small><b className={firstA.length > 8 ? "long" : undefined}>{firstA}</b>{restWords(nameA) && <span>{restWords(nameA)}</span>}</div>
+                <div className="nm"><small data-edit="wBefore1">{say("wBefore1")}</small><b data-edit="@names" className={firstA.length > 8 ? "long" : undefined}>{firstA}</b>{restWords(nameA) && <span data-edit="@names">{restWords(nameA)}</span>}</div>
                 {nameB && <div className="knot">&amp;</div>}
-                {nameB && <div className="nm"><small>Chi.</small><b className={firstB.length > 8 ? "long" : undefined}>{firstB}</b>{restWords(nameB) && <span>{restWords(nameB)}</span>}</div>}
+                {nameB && <div className="nm"><small data-edit="wBefore2">{say("wBefore2")}</small><b data-edit="@names" className={firstB.length > 8 ? "long" : undefined}>{firstB}</b>{restWords(nameB) && <span data-edit="@names">{restWords(nameB)}</span>}</div>}
               </div>
               {mainDate && (
                 <div className="datebox">
-                  <div>{coverDate ? <b>{coverDate}</b> : <><small>{weekday}</small><b>{longDate}</b></>}</div>
-                  <div><small>Shubh Muhurta</small><b>{muhurta}</b></div>
+                  <div>{coverDate ? <b data-edit="startAt coverDate dateFormat">{coverDate}</b> : <><small data-edit="startAt">{weekday}</small><b data-edit="startAt coverDate dateFormat">{longDate}</b></>}</div>
+                  <div><small data-edit="wMuhurta">{say("wMuhurta")}</small><b data-edit="startAt">{muhurta}</b></div>
                 </div>
               )}
               {tag && <div>{tag}</div>}
-              {explore && <a href={explore.href} className="btn" style={tag ? undefined : { marginTop: 28 }}>{explore.label}</a>}
+              {explore && <a data-edit="exploreLabel" href={explore.href} className="btn" style={tag ? undefined : { marginTop: 28 }}>{explore.label}</a>}
             </div>
-            {places.length > 0 && <span className="side">{places.join(" · ").toUpperCase()}</span>}
+            {places.length > 0 && <span className="side" data-edit="venueName" data-edit-at="below">{places.join(" · ").toUpperCase()}</span>}
           </div>
         </header>
         <div className="zband" />
 
         {countdown && (
           <section className="cdx" id="countdown">
-            <div className="bg" aria-hidden="true" />
+            <div className="bg" data-edit="sceneArt" data-edit-at="corner" aria-hidden="true" />
             <div className="wrap">
-              <div className="head reveal" style={{ marginBottom: 44 }}><span className="mr">Shubh Muhurta</span><p className="lbl">Until the muhurta</p><h2>{goldLast(countdown.title)}</h2></div>
+              <div className="head reveal" style={{ marginBottom: 44 }}><span className="mr" data-edit="wMuhurta">{say("wMuhurta")}</span><p className="lbl" data-edit="wUntil">{say("wUntil")}</p><h2 data-edit="countdownTitle">{goldLast(countdown.title)}</h2></div>
               <div className="cdgrid reveal" data-mh-countdown={countdown.date}>
                 {(["d", "h", "m", "s"] as const).map((unit) => (
-                  <div key={unit}><strong data-unit={unit}>{unit === "d" ? "0" : "00"}</strong><small>{{ d: "Days", h: "Hours", m: "Minutes", s: "Seconds" }[unit]}</small></div>
+                  <div key={unit}><strong data-unit={unit} data-edit={unit === "d" ? "startAt" : undefined} data-edit-at="left">{unit === "d" ? "0" : "00"}</strong><small data-edit={UNIT_KEYS[unit]} data-edit-at="below">{say(UNIT_KEYS[unit])}</small></div>
                 ))}
               </div>
-              {mainDate && <p className="cdnote reveal">{[`${weekday}, ${longDate}`, muhurta, places[0]].filter(Boolean).join(" · ")}</p>}
+              {mainDate && <p className="cdnote reveal" data-edit="startAt venueName">{[`${weekday}, ${longDate}`, muhurta, places[0]].filter(Boolean).join(" · ")}</p>}
             </div>
           </section>
         )}
@@ -177,12 +181,12 @@ export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intr
         {welcome && (
           <section className="welcome" id="welcome">
             <div className="wrap">
-              <div className="head reveal"><span className="mr">Sasneh Nimantran</span><p className="lbl">{welcome.kicker}</p><h2>{goldLast(welcome.title)}</h2></div>
-              {welcome.message && <p className="big reveal">{welcome.message}</p>}
+              <div className="head reveal"><span className="mr" data-edit="wNimantran">{say("wNimantran")}</span><p className="lbl" data-edit="welcomeKicker">{welcome.kicker}</p><h2 data-edit="welcomeTitle">{goldLast(welcome.title)}</h2></div>
+              {welcome.message && <p className="big reveal" data-edit="wishMessage">{welcome.message}</p>}
               {(welcome.brideParents || welcome.groomParents) && (
                 <div className={`fams${welcome.brideParents && welcome.groomParents ? "" : " one"}`}>
-                  {welcome.brideParents && <div className="fam reveal"><Kalash /><span className="mr">Vadhu</span><h3>{nameA || "The Bride"}</h3><p>Daughter of {welcome.brideParents}</p></div>}
-                  {welcome.groomParents && <div className="fam reveal"><Kalash /><span className="mr">Var</span><h3>{nameB || "The Groom"}</h3><p>Son of {welcome.groomParents}</p></div>}
+                  {welcome.brideParents && <div className="fam reveal"><Kalash /><span className="mr" data-edit="wBride">{say("wBride")}</span><h3 data-edit="@names">{nameA || "The Bride"}</h3><p data-edit="brideParents wDaughterOf">{say("wDaughterOf")} {welcome.brideParents}</p></div>}
+                  {welcome.groomParents && <div className="fam reveal"><Kalash /><span className="mr" data-edit="wGroom">{say("wGroom")}</span><h3 data-edit="@names">{nameB || "The Groom"}</h3><p data-edit="groomParents wSonOf">{say("wSonOf")} {welcome.groomParents}</p></div>}
                 </div>
               )}
             </div>
@@ -192,17 +196,17 @@ export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intr
         {entries.length > 0 && (
           <section className="cere" id="ceremonies">
             <div className="wrap">
-              <div className="head reveal"><span className="mr">Karyakram</span><h2>{goldLast(scheduleTitle)}</h2></div>
+              <div className="head reveal"><span className="mr" data-edit="wOrder">{say("wOrder")}</span><h2 data-edit="scheduleTitle">{goldLast(scheduleTitle)}</h2></div>
               <div className="list">
                 {entries.map((entry, i) => {
                   const isMain = entry === main;
                   return (
-                    <div key={entry.ceremony.key} className={`row${isMain ? " main" : ""} reveal`}>
+                    <div key={entry.ceremony.key} data-ceremony={i} className={`row${isMain ? " main" : ""} reveal`}>
                       <Rangoli index={i} />
-                      <div className="when">{entry.time && <b>{entry.time}</b>}{entry.date && <small>{dayOf(entry.date).short}</small>}{isMain && <span className="muhurta">Muhurta</span>}</div>
-                      <div className="what"><h3>{entry.ceremony.name}</h3>{entry.ceremony.venue && <p className="pl">{entry.ceremony.venue}</p>}
-                        {entry.ceremony.details && <p className="d">{entry.ceremony.details}</p>}
-                        {entry.ceremony.dressCode && <p className="dress">Dress code: {entry.ceremony.dressCode}</p>}</div>
+                      <div className="when">{entry.time && <b data-edit="@time">{entry.time}</b>}{entry.date && <small data-edit="@time">{dayOf(entry.date).short}</small>}{isMain && say("wMain") && <span className="muhurta" data-edit="wMain">{say("wMain")}</span>}</div>
+                      <div className="what"><h3 data-edit="@name">{entry.ceremony.name}</h3>{entry.ceremony.venue && <p className="pl" data-edit="@venue">{entry.ceremony.venue}</p>}
+                        {entry.ceremony.details && <p className="d" data-edit="@details">{entry.ceremony.details}</p>}
+                        {entry.ceremony.dressCode && <p className="dress" data-edit="@dressCode wDress">{say("wDress")} {entry.ceremony.dressCode}</p>}</div>
                     </div>
                   );
                 })}
@@ -214,15 +218,15 @@ export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intr
         {guestCards.length > 0 && (
           <section className="guests" id="guest-details">
             <div className="wrap">
-              <div className="head reveal"><span className="mr">Pahunyansathi</span><p className="lbl">For our guests</p><h2>{goldLast(guestTitle)}</h2></div>
+              <div className="head reveal"><span className="mr" data-edit="wGuestsCall">{say("wGuestsCall")}</span><p className="lbl" data-edit="wGuests">{say("wGuests")}</p><h2 data-edit="guestDetailsTitle">{goldLast(guestTitle)}</h2></div>
               <div className="grid">
                 {guestCards.map((card) => (
                   <div key={card.key} className="info reveal"><div className="top" />
                     <svg className="ic" viewBox="0 0 64 64" aria-hidden="true">{GUEST_ICONS[card.key]}</svg>
-                    <h3>{card.title}</h3>
-                    {card.lines.filter(Boolean).map((line, j) => <p key={j} className={j ? "sm" : undefined}>{line}</p>)}
+                    <h3 data-edit={GUEST_KEYS[card.key].title}>{card.title}</h3>
+                    {card.lines.filter(Boolean).map((line, j) => <p key={j} data-edit={GUEST_KEYS[card.key].text} className={j ? "sm" : undefined}>{line}</p>)}
                     {card.key === "dress" && <div className="sw" aria-hidden="true">{["#4B1740", "#1E5B45", "#B11E2B", "#E8B22E", "#C86A9B"].map((c) => <span key={c} style={{ background: c }} />)}</div>}
-                    {card.link && <a target="_blank" rel="noreferrer" href={card.link.href}>{card.link.label.toUpperCase()}</a>}
+                    {card.link && <a data-edit="directionsLabel venueMap" target="_blank" rel="noreferrer" href={card.link.href}>{card.link.label.toUpperCase()}</a>}
                   </div>
                 ))}
               </div>
@@ -235,16 +239,16 @@ export function MaharashtrianV6({ title, blessing, coverDate, bride, groom, intr
 
       <div className={rootClass} data-mh-root="">
         <div className="zband" />
-        <footer className="ft">
+        <footer className="ft" data-edit-section="closing">
           <div className="ftframe reveal">
-            <p className="mr ftkicker">|| Aagrahache Nimantran ||</p>
-            <p className="ftit">{closing?.trim() || "With love and folded hands, we look forward to celebrating with you."}</p>
+            <p className="mr ftkicker" data-edit="wAgrah">{say("wAgrah")}</p>
+            <p className="ftit" data-edit="closing">{closing?.trim() || "With love and folded hands, we look forward to celebrating with you."}</p>
             <div className="ftorn" aria-hidden="true"><b /><span>❁</span><b /></div>
-            <h3>{nameA}{nameB && <> <em>&amp;</em> {nameB}</>}</h3>
-            {tag && <p className="ftsub">Tag your photos and be part of our story</p>}
+            <h3 data-edit="@names">{nameA}{nameB && <> <em>&amp;</em> {nameB}</>}</h3>
+            {tag && <p className="ftsub" data-edit="wTagLine">{say("wTagLine")}</p>}
             {tag}
           </div>
-          <div className="ftbar">
+          <div className="ftbar" data-edit="@names startAt">
             {surnameA && <span>{surnameA}</span>}
             {mainDate && <><i>·</i><span>{`${String(d).padStart(2, "0")} · ${String(m).padStart(2, "0")} · ${y}`}</span></>}
             {surnameB && <><i>·</i><span>{surnameB}</span></>}

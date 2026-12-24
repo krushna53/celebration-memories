@@ -1,0 +1,53 @@
+/* over the design, under its opening (60), music button (50) and pop-ups */
+.layer { position: absolute; top: 0; left: 0; right: 0; height: 0; z-index: 45; pointer-events: none; }
+.opening { z-index: var(--pencil-over, 61); }
+.section { position: absolute; left: 0; right: 0; }
+.on { outline: 2px dashed #e5503c; outline-offset: -5px; }
+.pencil {
+  position: sticky;
+  top: var(--pencil-top, 14px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 14px 14px 0 auto;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e5503c;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(30, 27, 75, 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.low { margin-top: 0; }
+.beside { margin-top: -22px; }
+.pencil:hover, .on .pencil { background: #1e1b4b; }
+.pencil:focus-visible, .small:focus-visible { outline: 3px solid #1e1b4b; outline-offset: 2px; }
+
+/* one text (white) or picture (dark), shown under the mouse; the box shows what it changes */
+.small {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid #e5503c;
+  border-radius: 50%;
+  background: #fff;
+  color: #e5503c;
+  box-shadow: 0 2px 8px rgba(30, 27, 75, 0.28);
+  cursor: pointer;
+  opacity: 0;
+}
+.always .small, .hot .small, .editing .small, .small:focus-visible { opacity: 1; pointer-events: auto; }
+.small::after { content: ""; position: absolute; inset: -3px; } /* a little easier to tap */
+.picture .small { border-color: #fff; background: #1e1b4b; color: #fff; }
+.small:hover, .editing .small { border-color: #fff; background: #e5503c; color: #fff; }
+.box { position: absolute; display: none; border: 2px solid #e5503c; border-radius: 6px; }
+.small:hover + .box, .small:focus-visible + .box, .hot .box, .editing .box { display: block; }
+/* on something that does not scroll with the page: over the pencils that pass under it */
+.fixed { position: relative; z-index: 1; }
+.fixed .small, .fixed .box { position: fixed; }

@@ -49,6 +49,8 @@ const nextConfig: NextConfig = {
       { source: "/wedding-invitations", destination: WI, permanent: false },
       { source: "/wedding-invitations/:path*", destination: `${WI}/:path*`, permanent: false },
       { source: "/wedding", destination: WI, permanent: false },
+      { source: "/wedding-websites/demo-card", destination: `${WI}/websites/wedding-kunal-aanchal`, permanent: false },
+      { source: `${WI}/websites/demo-card`, destination: `${WI}/websites/wedding-kunal-aanchal`, permanent: false },
       { source: "/samples", destination: "/designs/others", permanent: true },
       ...moved.map(([source, to]) => ({ source, destination: WI + to, permanent: true })),
     ];

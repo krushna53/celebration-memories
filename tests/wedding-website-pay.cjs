@@ -134,3 +134,99 @@ test('a wedding-editor invitation is refused, and a replaced photo is deleted un
   assert.deepEqual(removed, [`gallery/${id}/design/a.jpg`]);
   assert.equal((await saveGardenAction(id, form({ couplePhoto: 'media:gallery/other/design/a.jpg' }))).success, false);
 });
+
+const { FORM_GROUPS, buildInvitation, sampleFor, formGroupsFor, withField } = load(path.join(root, 'features/sacred-garden/lib/invitation-form.js'));
+const { DESIGN_CHOICES, designFromLink, otherDesign } = load(path.join(root, 'features/sacred-garden/lib/website-designs.js'));
+const { royalElephantContent, curtainCardContent } = load(path.join(root, 'features/sacred-garden/lib/design-content.js'));
+const { weddingWebsiteCatalog } = load(path.join(root, 'features/weddings/preview-catalog.ts'));
+
+test('every website of the gallery can be made, saved and paid for in the maker', async () => {
+  assert.deepEqual(DESIGN_CHOICES.map(([value]) => value || 'sacred-garden').sort(), weddingWebsiteCatalog.map(({ slug }) => slug).sort());
+  await startGardenDraftAction();
+  for (const { slug } of weddingWebsiteCatalog) {
+    assert.equal((await saveGardenAction(null, form({ showcase: designFromLink(slug) }))).success, true, slug);
+    assert.equal(guidedDesignSlug(map(db.events[0])), slug);
+    assert.equal(weddingPublicationPriceFor(slug).amountPaise, 49_900);
+  }
+  assert.equal(db.events.length, 1);
+  assert.equal(designFromLink('no-such-design'), undefined);
+  assert.equal(otherDesign('constructor'), null);
+  assert.equal((await saveGardenAction(null, form({ showcase: 'no-such-design' }))).success, false);
+});
+
+test("a couple's website shows their details only, never the sample's", () => {
+  for (const [value, content] of [['royal-elephant', royalElephantContent], ['curtain-card', curtainCardContent]]) {
+    const sample = sampleFor(value);
+    const empty = Object.fromEntries(formGroupsFor(value).flatMap(({ fields }) => fields).map((field) => [field.key ?? field[0], '']));
+    const mine = { ...sample, ...empty, showcase: value, groom: 'Ravi', bride: 'Asha', date: '2027-02-14T18:30', program: 'Sunday, 14th Feb\n6:30pm | Wedding | Moti Mahal\n9pm | Dinner | Terrace' };
+    const text = JSON.stringify({ ...content(buildInvitation(mine), mine), w: null }); // w: the design's own words and pictures
+    assert.match(text, /Ravi/); assert.match(text, /Asha/); assert.match(text, /Moti Mahal/);
+    for (const word of [sample.groom, sample.bride, 'Udaipur', 'Lotus', 'Lakeside', 'Kavita', 'Sangeet']) assert.ok(!text.includes(word), `${value}: ${word}`);
+    const events = content(buildInvitation(mine), mine).events;
+    assert.deepEqual(events.map((event) => event.day ?? event.date), ['Sunday, 14th Feb', 'Sunday, 14th Feb']); // the day is written once in the form
+  }
+});
+
+test("a new venue is found on the map, not the sample's; a map search the couple typed stays", () => {
+  for (const [showcase] of DESIGN_CHOICES) {
+    const moved = withField(sampleFor(showcase), 'venueName', 'Moti Mahal');
+    assert.equal(moved.venueMap, '');
+    assert.match(decodeURIComponent(buildInvitation(moved).location.mapEmbed), /Moti Mahal/);
+    assert.equal(withField(sampleFor(showcase), 'groom', 'Ravi').venueMap, sampleFor(showcase).venueMap);
+  }
+  assert.equal(withField({ ...sampleFor(''), venueMap: 'Moti Mahal Jaipur' }, 'venueAddress', 'Civil Lines').venueMap, 'Moti Mahal Jaipur');
+});
+
+test('every pencil opens fields its design has, and every field and page part has a pencil', () => {
+  const { editSpots, spotById, barSpots } = load(path.join(root, 'features/sacred-garden/lib/edit-spots.js'));
+  const { partsFor } = load(path.join(root, 'features/sacred-garden/lib/page-parts.js'));
+  for (const [showcase] of DESIGN_CHOICES) {
+    const name = showcase || 'sacred-garden', spots = editSpots(showcase);
+    const known = [...formGroupsFor(showcase).flatMap((group) => group.fields).map(([key]) => key), ...partsFor(showcase).map(({ key }) => key)];
+    assert.equal(new Set(spots.map(({ id }) => id)).size, spots.length);
+    for (const { id, keys, items, bar } of spots) {
+      for (const key of keys) assert.ok(known.includes(key), `${name} ${id}: ${key}`);
+      for (const item of items) assert.ok(item.label && item.selector && item.keys.length && spotById(showcase, item.id).label, item.id);
+      if (Array.isArray(bar)) for (const key of bar) assert.ok(known.includes(key), key);
+    }
+    const reached = new Set(spots.flatMap(({ keys }) => keys));
+    assert.deepEqual(known.filter((key) => !reached.has(key)), showcase === 'royal-elephant' ? ['dateFormat'] : [], name); // Royal Elephant writes the date its own way
+  }
+  assert.equal(spotById('royal-elephant', `${spotById('royal-elephant', 'schedule').items.find(({ event }) => event).id}#4`).n, 4);
+  assert.ok(barSpots('royal-elephant', { compliments: '' }).some(({ id }) => id === 'compliments') && !barSpots('royal-elephant', { compliments: 'A' }).some(({ id }) => id === 'compliments'));
+});
+
+test('words and pictures changed on the page are saved, and the form stays as it was', () => {
+  const { cleanDesign } = load(path.join(root, 'features/sacred-garden/lib/design.ts'));
+  const { PAGE_PARTS, partValues, changedParts } = load(path.join(root, 'features/sacred-garden/lib/page-parts.js'));
+  const parts = Object.values(PAGE_PARTS).flat(), form = sampleFor('royal-elephant');
+  for (const { key } of parts) assert.ok(!FORM_GROUPS.some((group) => group.fields.some(([name]) => name === key)), key);
+  // nothing changed: nothing extra is saved, and the design's own words and pictures show
+  const plain = cleanDesign(form, 'ev1');
+  assert.ok(parts.every(({ key }) => !(key in plain)));
+  assert.equal(partValues('royal-elephant', plain).reTap, 'Tap to open');
+  // changed, blanked, put back, and a button left empty
+  const saved = cleanDesign({ ...form, reLead: 'Aapka swagat hai', reSwipe: '', reWith: 'with', reTap: ' ', reGarden: 'media:gallery/ev1/design/a.webp', reCorner: '' }, 'ev1');
+  const { reLead, reSwipe, reGarden } = saved;
+  assert.deepEqual([reLead, reSwipe, reGarden], ['Aapka swagat hai', '', 'media:gallery/ev1/design/a.webp']);
+  assert.ok(!('reWith' in saved) && !('reCorner' in saved));
+  const shown = partValues('royal-elephant', saved);
+  assert.deepEqual([shown.reLead, shown.reSwipe, shown.reTap, shown.reWith], ['Aapka swagat hai', '', 'Tap to open', 'with']);
+  assert.deepEqual(changedParts('curtain-card', { ccJoinUs: 'Aaiye' }, 't'), { joinUs: 'Aaiye' });
+  assert.throws(() => cleanDesign({ ...form, reGarden: 'media:gallery/ev2/design/a.webp' }, 'ev1'), /another event/);
+  assert.throws(() => cleanDesign({ ...form, reGarden: 'javascript:alert(1)' }, 'ev1'), /https link/);
+  // Sacred Garden's own words are the ones in this list
+  const c = buildInvitation(sampleFor('')), own = load(path.join(root, 'features/sacred-garden/lib/sacred-garden.js')).sacredGarden;
+  assert.deepEqual([c.hero.weddingDay, c.hero.scrollLabel, c.hero.video, c.countdown.title, c.countdown.labels, c.schedule.title, c.location.title, c.gifts.title, c.closing.title, c.envelope.tapLabel],
+    [own.hero.weddingDay, own.hero.scrollLabel, own.hero.video, own.countdown.title, own.countdown.labels, own.schedule.title, own.location.title, own.gifts.title, own.closing.title, own.envelope.tapLabel]);
+});
+
+test('one event edited on the page changes only its own line of the schedule', () => {
+  const { programRows, programText } = load(path.join(root, 'features/sacred-garden/lib/invitation-form.js'));
+  for (const [showcase] of DESIGN_CHOICES) { const { program } = sampleFor(showcase); assert.equal(programText(programRows(program)), program); }
+  const rows = programRows(sampleFor('royal-elephant').program);
+  assert.deepEqual(rows[2], { day: 'Sunday, 10th Oct', time: '4pm onwards', title: 'Haldi', location: 'The Lotus Lawns', note: '' });
+  const next = programText(rows.map((row, i) => (i === 2 ? { ...row, day: 'Monday, 11th Oct', title: 'Haldi | Holi', location: '', note: 'Wear yellow' } : row)));
+  assert.deepEqual(programRows(next)[2], { day: 'Monday, 11th Oct', time: '4pm onwards', title: 'Haldi   Holi', location: '', note: 'Wear yellow' });
+  assert.deepEqual(programRows(next).filter((_, i) => i !== 2), rows.filter((_, i) => i !== 2));
+});

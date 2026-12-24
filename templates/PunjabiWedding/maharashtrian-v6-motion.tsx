@@ -17,9 +17,9 @@ export function MaharashtrianEffects() {
     document.querySelectorAll("[data-mh-root] .reveal").forEach((el) => io.observe(el));
 
     const cd = document.querySelector<HTMLElement>("[data-mh-countdown]");
-    const target = cd ? new Date(cd.dataset.mhCountdown || "").getTime() : NaN;
     const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
     const tick = () => {
+      const target = cd ? new Date(cd.dataset.mhCountdown || "").getTime() : NaN;
       if (!cd || Number.isNaN(target)) return;
       const t = Math.max(0, target - Date.now()) / 1000;
       const set = (unit: string, value: string) => { const el = cd.querySelector(`[data-unit="${unit}"]`); if (el) el.textContent = value; };
@@ -48,7 +48,7 @@ function throwAkshata(count: number, from: number): Grain[] {
   });
 }
 
-export function MaharashtrianIntro({ invocation, chant, bride, groom, names }: { invocation: string; chant: string; bride: string; groom: string; names: string }) {
+export function MaharashtrianIntro({ words, invocation, chant, bride, groom, names }: { words: { before1: string; before2: string; hint: string; skip: string }; invocation: string; chant: string; bride: string; groom: string; names: string }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "done" | "gone">("idle");
   const [chants, setChants] = useState(0);
   const [grains, setGrains] = useState<Grain[]>([]);
@@ -76,28 +76,28 @@ export function MaharashtrianIntro({ invocation, chant, bride, groom, names }: {
   return (
     <>
       {phase !== "gone" && (
-        <div className={`intro${phase === "opening" || phase === "done" ? " opening" : ""}${phase === "done" ? " done" : ""}`} role="dialog" aria-label="Wedding invitation">
+        <div className={`intro${phase === "opening" || phase === "done" ? " opening" : ""}${phase === "done" ? " done" : ""}`} role="dialog" aria-label="Wedding invitation" data-edit-section="opening">
           <div className="strip" aria-hidden="true" />
-          <p className="i-shri mr">{invocation}</p>
+          <p className="i-shri mr" data-edit="blessing">{invocation}</p>
           {/* A new key restarts the chant animation each time it is called */}
           <div key={chants} className={`mangal${chants ? " show" : ""}`} aria-hidden="true">{chant}</div>
           <div className="scene">
             <div className={`couple${Math.max(bride.length, groom.length) > 7 ? " stack" : ""}`}>
-              <div className="p"><small>Chi. Sau. Ka.</small><b>{bride}</b></div>
+              <div className="p"><small>{words.before1}</small><b>{bride}</b></div>
               <div className="mid">&amp;</div>
-              <div className="p"><small>Chi.</small><b>{groom}</b></div>
+              <div className="p"><small>{words.before2}</small><b>{groom}</b></div>
             </div>
             <div className="cloth">
               <div className="rod" />
-              <div className="silk"><div className="motif"><p>{chant}</p></div></div>
+              <div className="silk"><div className="motif"><p data-edit="wChant">{chant}</p></div></div>
               <div className="tassels">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>
             </div>
           </div>
           <div className="intro-txt">
-            <div className="pf">{names}</div>
-            <button type="button" className="tbtn" onClick={() => enter()}>LOWER THE ANTARPAT</button>
+            <div className="pf" data-edit="@names">{names}</div>
+            <button type="button" className="tbtn" data-edit="wOpenHint" onClick={() => enter()}>{words.hint}</button>
           </div>
-          <button type="button" className="skip" onClick={() => enter(true)}>SKIP INTRO</button>
+          <button type="button" className="skip" data-edit="wSkip" data-edit-at="left" onClick={() => enter(true)}>{words.skip}</button>
         </div>
       )}
       {grains.length > 0 && <div className="akshata" aria-hidden="true">{grains.map((g) => <i key={g.id} style={g.style} />)}</div>}

@@ -14,6 +14,8 @@ import { removeReplacedMedia } from "./guided-values";
  * then each file goes straight from the browser to Storage with a signed upload and is attached to the event.
  */
 type Result<T> = { success: true; data: T } | { success: false; error: string };
+/** Every slot the editor has (a photo per ceremony, the design's pictures…), and some to spare. */
+const MAX_FILES = 60;
 const noAccess = "Save your invitation first, then add the file again.";
 
 /** The invitation being edited: the signed-in couple's own, or the unclaimed draft this browser's cookie holds. */
@@ -40,8 +42,8 @@ export async function requestWeddingFileUpload(eventId: string | null, slot: Wed
     const { kind, maxMb } = weddingFileSlots[slot];
     if (!(size > 0) || size > maxMb * 1024 * 1024) return { success: false, error: `Choose a file under ${maxMb} MB.` };
     // Uploads nobody attached count too, so one invitation can't be used as free storage.
-    const { data: files } = await supabaseAdmin().storage.from(kind === "audio" ? "audio" : "gallery").list(`${wedding.id}/design`, { limit: 40 });
-    if ((files?.length ?? 0) >= 40) return { success: false, error: "Too many files were uploaded for this invitation. Contact us for help." };
+    const { data: files } = await supabaseAdmin().storage.from(kind === "audio" ? "audio" : "gallery").list(`${wedding.id}/design`, { limit: MAX_FILES });
+    if ((files?.length ?? 0) >= MAX_FILES) return { success: false, error: "Too many files were uploaded for this invitation. Contact us for help." };
     return { success: true, data: await createSignedDesignMediaUpload({ eventId: wedding.id, kind, contentType, fileSize: size }) };
   } catch (error) {
     return { success: false, error: error instanceof UploadValidationError ? error.message : "The file could not be uploaded. Try again." };

@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
-import { weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+import { weddingPreviewCatalog, weddingWebsiteCatalog } from "@/features/weddings/preview-catalog";
 import { applyWeddingPreviewSample, weddingPreviewSample } from "@/features/weddings/preview-samples";
 import { readWeddingPreview } from "@/features/wedding-preview/model";
 import { toEventDisplayData } from "@/lib/event-display";
@@ -11,6 +11,8 @@ export const metadata = { title: "Wedding invitation preview", robots: { index: 
 
 export default async function WeddingDesign({ params }: { params: Promise<{ design: string }> }) {
   const { design } = await params;
+  const website = weddingWebsiteCatalog.find((item) => item.slug === design);
+  if (website) redirect(website.href);
   const variant = weddingPreviewCatalog.find((item) => item.slug === design);
   if (!variant) notFound();
   const event = await getEventBySlug(PUNJABI_DEMO_SLUG);

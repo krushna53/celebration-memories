@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { WEDDING_EDITOR_PATH } from "@/features/weddings/preview-catalog";
 import { PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
 import { WeddingPreviewEditor } from "@/features/wedding-preview/editor";
+import { editorView } from "@/features/wedding-preview/editor-view";
+import { PreviewPencils } from "@/features/wedding-preview/preview-pencils";
 import { readPreviewToken } from "@/features/wedding-preview/share";
 import { readWeddingPreview } from "@/features/wedding-preview/model";
 import { toEventDisplayData } from "@/lib/event-display";
@@ -34,14 +36,17 @@ export default async function PublicWeddingEditor({ searchParams }: {
     </main>;
   }
   const { preview, draft } = readWeddingPreview(event, shared ?? search);
-  const autoPreviewOpening = !shared && search.view === "inline-opening";
-  if (shared || search.view === "invitation" || search.view === "inline" || autoPreviewOpening) {
-    if (!shared && search.view === "inline") preview.designConfig = { ...preview.designConfig, openingStyle: "none" };
+  const inEditor = shared ? undefined : editorView(search);
+  if (shared || search.view === "invitation" || inEditor) {
+    if (inEditor) preview.designConfig = { ...preview.designConfig, ...inEditor.design };
     if (!shared && typeof search.artwork === "string" && search.artwork.length < 300
       && /^blob:https?:\/\/[a-z0-9.:-]+\/[a-f0-9-]{36}$/i.test(search.artwork)) {
       preview.designConfig = { ...preview.designConfig, localPreviewArtwork: search.artwork };
     }
-    return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview autoPreviewOpening={autoPreviewOpening} />;
+    return <>
+      <PunjabiWedding key={inEditor?.run} event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview autoPreviewOpening={inEditor?.autoOpen} editor={inEditor?.editor} />
+      {inEditor && <PreviewPencils theme={draft.fields.weddingTheme!} />}
+    </>;
   }
   const requested = Object.fromEntries(["weddingTheme", "openingStyle", "coupleCaricature"]
     .flatMap((key) => key in search ? [[key, draft.fields[key] ?? ""]] : []));

@@ -3,7 +3,7 @@ import { WeddingImage } from "./wedding-image";
 /** The blessing / God's name line above the invitation, in the design's own ink. */
 export function BlessingLine({ text }: { text?: string }) {
   if (!text) return null;
-  return <p data-blessing="" style={{ margin: "0 0 12px", fontSize: "1.05rem", lineHeight: 1.6, letterSpacing: ".04em", overflowWrap: "anywhere" }}>{text}</p>;
+  return <p data-blessing="" data-edit="blessing" style={{ margin: "0 0 12px", fontSize: "1.05rem", lineHeight: 1.6, letterSpacing: ".04em", overflowWrap: "anywhere" }}>{text}</p>;
 }
 
 /** A photo or video the couple added (venue, closing): centred and never cropped, or across the full width. */
@@ -14,8 +14,8 @@ export function WeddingMedia({ src, alt, id, video = false, wide = false }: { sr
   return (
     <section id={id} style={{ padding: wide ? 0 : "28px 20px", textAlign: "center" }}>
       {video
-        ? <video src={src} aria-label={alt} controls playsInline preload="metadata" style={look} />
-        : <WeddingImage src={src} alt={alt} width={1200} height={800} unoptimized loading="lazy" fallback={null} style={look} />}
+        ? <video data-edit="closingVideo" src={src} aria-label={alt} controls playsInline preload="metadata" style={look} />
+        : <WeddingImage data-edit={id === "venue-photo" ? "venuePhoto" : "closingPhoto"} src={src} alt={alt} width={1200} height={800} unoptimized loading="lazy" fallback={null} style={look} />}
     </section>
   );
 }
