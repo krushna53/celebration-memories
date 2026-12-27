@@ -83,6 +83,10 @@ await shot("import", { cursor: dialog.getByText("Choose a .csv file"), click: tr
 await dialog.locator("input[type=file]").setInputFiles(path.join(DIR, "mailer-demo-contacts.csv"));
 await page.waitForTimeout(400);
 await dialog.evaluate((el) => { for (const e of [el, ...el.querySelectorAll("*")]) if (e.scrollHeight > e.clientHeight + 4) e.scrollTop = e.scrollHeight; });
+const reason = dialog.locator("#imp-perm-basis");
+await shot("import", { cursor: reason, click: true, focus: dialog });
+await reason.selectOption({ index: 1 });
+await dialog.locator("#imp-perm-source").fill("Client onboarding form");
 const importBtn = dialog.getByRole("button", { name: /^Import \d+/ });
 await shot("import", { cursor: importBtn, click: true, focus: dialog, weight: 1.4 });
 await importBtn.click();
@@ -191,6 +195,30 @@ await main.getByRole("button", { name: "Save", exact: true }).click();
 await page.waitForTimeout(400);
 await nav("Campaigns").click();
 await shot("brand", { cursor: main.getByText("All Campaigns"), weight: 1.1 });
+
+// Data & privacy: one person's data, public-post consent, automatic deletion
+await nav("Data & privacy").click();
+await page.evaluate(() => window.scrollTo(0, 0));
+const request = main.locator("#p-email");
+await request.fill("ananya.iyer@globex.example");
+const download = btn("Download their data"), erase = btn("Delete their data");
+await shot("privacy", { cursor: download, click: true, focus: [main.getByRole("heading", { name: /person.s request/ }), request, erase], weight: 1 });
+await download.click();
+await main.getByText(/^Downloaded/).waitFor();
+await erase.click();
+await dialog.waitFor();
+await shot("privacy", { cursor: dialog.getByRole("button", { name: "Delete permanently" }), focus: dialog, weight: 1.2 });
+await dialog.getByRole("button", { name: "Cancel" }).click();
+const posts = main.getByRole("heading", { name: /^Public posts/ }), tick = main.locator("li label", { has: page.locator("input[type=checkbox]") }).first();
+await scrollTo(posts, 60);
+await shot("privacy", { cursor: tick.locator("input"), click: true, focus: [posts, tick], weight: 0.9 });
+await tick.locator("input").click();
+await page.waitForTimeout(400);
+await shot("privacy", { cursor: tick.locator("input"), focus: [posts, tick], weight: 0.8 });
+const keep = main.locator("#p-retention"), old = main.getByRole("heading", { name: "Delete old records automatically" });
+await scrollTo(old, 300);
+await keep.selectOption("12");
+await shot("privacy", { cursor: old.locator("xpath=..").getByRole("button", { name: "Save" }), click: true, focus: [old, keep], weight: 1.2 });
 
 writeFileSync(path.join(OUT, "shots.json"), JSON.stringify({ view: VIEW, scenes }, null, 1));
 await browser.close();

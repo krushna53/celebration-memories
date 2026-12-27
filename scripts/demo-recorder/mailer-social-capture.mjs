@@ -49,7 +49,7 @@ await ctx.route((u) => u.pathname === "/mailer/video-social", (route) => {
   let result = { success: false, error: "Not available in the demo." };
   if (args[0] === "load") result = { success: true, data };
   else if (args[0] === "listSenders") result = { success: true, data: [{ id: "demo", label: "Acme email", senderName: "Team Acme", fromEmail: "hr@acme.example", isDefault: true }] };
-  else if (args[0]?.date) result = { success: true, data: { accounts: [account("linkedin"), account("instagram")], settings: { birthdayCaption: "", anniversaryCaption: "" }, posts } };
+  else if (args[0]?.date) result = { success: true, data: { accounts: [account("linkedin"), account("instagram")], settings: { birthdayCaption: "", anniversaryCaption: "" }, posts, leftOut: [] } };
   return route.fulfill({ status: 200, contentType: "text/x-component", body: `0:{"a":"$@1","f":"","b":"development"}\n1:${JSON.stringify(result)}\n` });
 });
 await page.goto(`${BASE}/mailer/video-social?view=publish`);

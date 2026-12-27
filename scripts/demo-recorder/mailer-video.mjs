@@ -61,10 +61,11 @@ body{width:1920px;height:1080px;overflow:hidden;font-family:Poppins;color:#1E1B4
 .card h1{font-size:112px;font-weight:600;letter-spacing:-3px;line-height:1.1}
 .card p{font-size:40px;color:#4a4770;margin-top:20px}
 .logo{height:104px;margin-bottom:44px}
-#more h2{font-size:64px;font-weight:600;letter-spacing:-1.5px;margin-bottom:52px}
-#more ul{list-style:none;padding:0;display:grid;grid-template-columns:680px 680px;gap:28px;text-align:left}
-#more li{background:#fff;border-radius:24px;padding:34px 38px;box-shadow:0 14px 34px -18px rgba(30,27,75,.35)}
-#more b{display:block;font-size:34px;font-weight:600}#more span{font-size:25px;color:#4a4770}
+#more h2,#trust h2{font-size:64px;font-weight:600;letter-spacing:-1.5px;margin-bottom:52px}
+#more ul,#trust ul{list-style:none;padding:0;display:grid;grid-template-columns:680px 680px;gap:28px;text-align:left}
+#more li,#trust li{background:#fff;border-radius:24px;padding:34px 38px;box-shadow:0 14px 34px -18px rgba(30,27,75,.35)}
+#more b,#trust b{display:block;font-size:34px;font-weight:600}#more span,#trust span{font-size:25px;color:#4a4770}
+#trust h2{margin-bottom:0}#trust p{margin:16px 0 48px}
 .cols{display:grid;grid-template-columns:600px 860px;gap:36px;align-items:center;text-align:left}
 .cols section{background:rgba(255,255,255,.7);border-radius:32px;padding:52px 56px}.cols .us{background:#1E1B4B;color:#fff;padding:64px 68px;box-shadow:0 40px 80px -30px rgba(30,27,75,.6)}
 .cols h3{font-size:30px;font-weight:500;color:#5b5880}.cols .us h3{color:#FFB3A6}.cols p{font-size:44px;font-weight:600;line-height:1.2;margin-top:14px;color:inherit}
@@ -90,8 +91,8 @@ body{width:1080px;height:1920px}
 #bar{height:10px}#cur{width:42px;height:53px}
 .card{padding:0 60px}.card h1{font-size:124px}.card p{font-size:46px}.logo{height:120px}
 .note{bottom:250px;left:70px;right:70px;font-size:26px;line-height:1.4}
-#more h2,#pricing h2,.left h2{font-size:80px;line-height:1.1}
-#more ul{grid-template-columns:920px;gap:30px}#more li{padding:42px 46px}#more b{font-size:44px}#more span{font-size:34px}
+#more h2,#trust h2,#pricing h2,.left h2{font-size:80px;line-height:1.1}
+#more ul,#trust ul{grid-template-columns:920px;gap:30px}#more li,#trust li{padding:42px 46px}#more b,#trust b{font-size:44px}#more span,#trust span{font-size:34px}
 .cols{grid-template-columns:940px;gap:40px}.cols section,.cols .us{padding:56px 60px}.cols h3{font-size:38px}.cols p{font-size:56px}.cols li{font-size:41px;padding:26px 0}
 .cc{grid-template-columns:960px;gap:44px}.left h2{margin-bottom:26px}.st{font-size:38px;margin-top:20px}
 #claude{padding-bottom:170px}
@@ -103,6 +104,12 @@ body{width:1080px;height:1920px}
 <svg id=cur viewBox="0 0 30 38"><path d="M3 2v27l7-6 5 12 6-2.600-5-11.800h9.500z" fill="#1E1B4B" stroke="#fff" stroke-width="2.500" stroke-linejoin="round"/></svg><div id=ring></div>
 <div id=cap><div id=num></div><div id=txt></div></div><div id=demo>Demo data. Sending and results are simulated.</div>
 <div class=card id=intro><img class=logo src=/logo.svg><h1>Event Mailer</h1><p>Email campaigns for company events, clients and teams</p></div>
+<div class=card id=trust><h2>Privacy built in</h2><p>Designed with GDPR and India's DPDP Act in mind</p><ul>
+<li><b>Recorded reasons</b><span>Why you may email each new contact</span></li>
+<li><b>Lasting unsubscribes</b><span>They stay, even after a new import</span></li>
+<li><b>One person's data</b><span>Download or delete it on request</span></li>
+<li><b>Automatic clean-up</b><span>Old sending records deleted for you</span></li></ul>
+<div class=note>These tools support compliance. Each company is still responsible for following the law.</div></div>
 <div class=card id=claude><div class=cc><div class=left><h2>Use it from Claude</h2>
 <div class=st><b>1</b><span>Add Event Mailer as a connector</span></div><div class=st><b>2</b><span>Sign in and allow access</span></div><div class=st><b>3</b><span>Ask in your own words</span></div></div>
 <div class=chat><div class="m me">Any celebrations this week?</div><div class=m><i>Upcoming birthdays &amp; work anniversaries</i><pre>${esc(claude[0])}</pre></div>
@@ -128,25 +135,28 @@ const $=i=>document.getElementById(i),cam=$("cam"),clamp=(x,a=0,b=1)=>Math.min(b
 const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2},mix=(a,b,k)=>a+(b-a)*k;
 // One flat list of steps: each picture with its start, length, camera and pointer.
 const steps=[];
+// Only load the screenshots this page will draw: all of them at once is about 1 GB.
+const [FROM,TO]=(location.hash.slice(1)||"0,1e9").split(",").map(Number);
 for(const s of S){if(!s.shots)continue;const sum=s.shots.reduce((n,x)=>n+x.weight,0);let at=s.start;
- s.shots.forEach((x,i)=>{const d=s.dur*x.weight/sum,el=new Image;el.src="/"+x.img;cam.append(el);
+ s.shots.forEach((x,i)=>{const d=s.dur*x.weight/sum,el=new Image;if(at<TO+1&&at+d>FROM-1)el.src="/"+x.img;cam.append(el);
   let c={x:0,y:0,z:1};const f=x.focus;
   if(f){const z=clamp(Math.min(V.width*.86/f.w,V.height*.86/f.h),1,1.55);
    c={z,x:clamp(f.x+f.w/2-V.width/2/z,0,V.width-V.width/z),y:clamp(f.y+f.h/2-V.height/2/z,0,V.height-V.height/z)}}
   let end=c;
   if(TALL){const h=V.height,vw=z=>WIN.w/z,vh=z=>WIN.h/z,min=WIN.h/h,q=x.cursor;
    const fit=(cx,cy,z)=>({z,x:clamp(cx-vw(z)/2,0,V.width-vw(z)),y:clamp(cy-vh(z)/2,0,h-vh(z))});
-   const wide=/(01|28|s1|s2|s4)-/.test(x.img); // worth panning across; the rest hold still
+   const wide=/(01-|29-|s1-|s2-|s4-)/.test(x.img); // worth panning across; the rest hold still
    if(wide){const y=f?f.y+f.h/2:h/2;c=fit(292+vw(min)/2,y,min);end=fit(V.width,y,min)}
    else if(f&&f.w<1000)end=c=fit(f.x+f.w/2,f.y+f.h/2,clamp(WIN.w*.94/f.w,min,2));
    else{const qx=q?q.x+q.w/2:656;end=c=fit(qx<292?0:qx>940?qx:292+vw(min)/2,h/2,min)}}
   const p=x.cursor;steps.push({at,d,el,c,end,first:i===0,click:x.click,p:p?{x:p.x+Math.min(p.w*.6,p.w-10),y:p.y+p.h*.6}:null});at+=d})}
-window.ready=Promise.all([...document.images].map(i=>i.decode())).then(()=>document.fonts.ready);
+window.ready=Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode())).then(()=>document.fonts.ready);
 window.draw=t=>{
  const s=S.findLast(s=>t>=s.start)||S[0],k=t-s.start,out=S.at(-1)===s?1:clamp((s.dur-k)/.3),show=ease(k/.45);
- for(const id of ["intro","claude","compare","more","pricing","outro"]){const e=$(id);e.style.display=s.id===id?"flex":"none";
+ for(const id of ["intro","trust","claude","compare","more","pricing","outro"]){const e=$(id);e.style.display=s.id===id?"flex":"none";
   e.style.opacity=id==="intro"&&k<.45?show:Math.min(show,out);e.style.transform="translateY("+(1-show)*26+"px)"}
  $("more").querySelectorAll("li").forEach((li,i)=>{const a=ease((k-1.2-i*1.75)/.6);li.style.opacity=a;li.style.transform="translateY("+(1-a)*24+"px)"});
+ $("trust").querySelectorAll("li").forEach((li,i)=>{const a=ease((k-[5.6,8.6,10.2,10.7][i])/.6);li.style.opacity=a;li.style.transform="translateY("+(1-a)*24+"px)"});
  $("claude").querySelectorAll(".st").forEach((e,i)=>{const a=ease((k-.6-i*.9)/.6);e.style.opacity=a;e.style.transform="translateY("+(1-a)*20+"px)"});
  $("claude").querySelectorAll(".m").forEach((e,i)=>{const a=ease((k-[1.5,2.7,6.2,7.2][i])/.5);e.style.opacity=a;e.style.transform="translateY("+(1-a)*20+"px)"});
  $("compare").querySelectorAll("section.us").forEach(e=>{const a=ease((k-4.6)/.7);e.style.opacity=a;e.style.transform="translateX("+(1-a)*50+"px)"});
@@ -188,10 +198,10 @@ await new Promise((r) => server.once("listening", r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch();
-const open = async () => {
+const open = async (from = 0, to = 1e9) => {
   const p = await browser.newPage({ viewport: { width: W, height: H } });
   p.on("pageerror", (e) => { console.error("stage error:", e.message); process.exitCode = 1; });
-  await p.goto(url);
+  await p.goto(`${url}#${from},${to}`);
   await p.evaluate(() => window.ready.then(() => 0));
   return p;
 };
@@ -207,7 +217,7 @@ if (only > 0) {
 } else {
   const size = Math.ceil(TOTAL / WORKERS);
   await Promise.all(Array.from({ length: WORKERS }, async (_, w) => {
-    const p = await open();
+    const p = await open((w * size) / FPS, ((w + 1) * size) / FPS);
     const enc = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", `${FPS}`, "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-threads", "2", `${PART}${w}.mp4`], { cwd: OUT, stdio: ["pipe", "inherit", "inherit"] });
     const done = new Promise((r, j) => enc.on("close", (c) => (c ? j(new Error(`ffmpeg ${c}`)) : r())));
     for (let f = w * size; f < Math.min(TOTAL, (w + 1) * size); f++) {
