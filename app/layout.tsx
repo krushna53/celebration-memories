@@ -37,6 +37,14 @@ export const metadata: Metadata = {
   description:
     "A premium, mobile-first invitation platform for birthdays, weddings, anniversaries, memorials, and more — unique guest links, live RSVP, and a shared wall of photos, videos, and messages.",
   metadataBase: new URL(SITE_URL),
+  // "./" resolves to the page's own path, so every page names one address for
+  // itself and ?ref=/utm_ copies of a link don't compete with it in search.
+  alternates: { canonical: "./" },
+  // Ownership codes from Google Search Console / Bing Webmaster Tools; no tag when unset.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+  },
   openGraph: {
     title: SITE_NAME,
     description: "Premium digital invitations and shared guest memories for any celebration.",

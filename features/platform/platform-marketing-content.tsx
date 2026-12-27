@@ -202,6 +202,9 @@ export async function PlatformMarketingContent() {
           <Reveal>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">
               EveryMoment
+              <span className="mt-3 block text-2xl leading-snug sm:text-3xl lg:text-4xl">
+                Digital invitations, wedding websites &amp; RSVP
+              </span>
             </h1>
             <p className="mt-3 font-display text-xl italic text-gold-300 sm:text-2xl">
               Every Moment Matters.

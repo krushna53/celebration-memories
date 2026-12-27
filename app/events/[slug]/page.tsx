@@ -60,8 +60,9 @@ export default async function PublicEventPage({ params }: PublicEventPageProps) 
 
   return (
     <>
-      {/* No schema.org Event while the date is still being voted on — its startDate would be a placeholder. */}
-      {event.datePollOpen || event.slug === PUNJABI_DEMO_SLUG ? null : <EventJsonLd event={event} />}
+      {/* No schema.org Event while the date is still being voted on (its startDate would be a placeholder), nor for
+          samples and biographies: search engines list these as events people can really attend. */}
+      {event.datePollOpen || event.category === "biography" || event.slug.startsWith("demo-") || event.slug === PUNJABI_DEMO_SLUG ? null : <EventJsonLd event={event} />}
       <EventLandingPage event={event} />
     </>
   );

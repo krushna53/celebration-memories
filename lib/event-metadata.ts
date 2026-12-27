@@ -67,9 +67,14 @@ export async function buildEventMetadata(event: EventRecord | null): Promise<Met
   const shareImage = coverImage ?? new URL("/opengraph-image", SITE_URL).toString();
   const previewVideo = event?.shareVideoPath ? publicMediaUrl("gallery", event.shareVideoPath) : null;
 
+  // Only events their host listed publicly belong in search; link-only events
+  // (and every /invite page) still get a share preview but are never indexed.
+  const searchable = event?.visibility === "public" && event.pageStatus === "published";
+
   return {
     title,
     description,
+    robots: searchable ? undefined : { index: false, follow: false },
     openGraph: {
       title,
       description,

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 
@@ -7,6 +8,12 @@ import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { BUILDER } from "@/lib/constants";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
+
+export const metadata: Metadata = {
+  title: "What Hosts, Guests and Vendors Can Do | EveryMoment",
+  description:
+    "What each person can do on EveryMoment: guests RSVP and share photos without an account, hosts build and manage the event, vendors list their business.",
+};
 
 interface Persona {
   eyebrow: string;

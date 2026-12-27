@@ -403,6 +403,15 @@ balloons (pop on click, tap-through on touch screens) and an opening
 confetti shower, pure CSS, reduced-motion aware. Used by Kids Cartoon and
 Balloon Pop.
 
+### Search landing pages / SEO (added 2026-12-27)
+
+One page per search, all copy in `features/seo/landing-pages.ts` (+ a tiny
+`app/<slug>/page.tsx`); sitemap, footer and llms.txt read that list. Root
+layout sets a self-canonical (`"./"`). Only `visibility = public` + published
+events are indexable; published `/wedding/<slug>` sites, seeded demo vendors
+and empty directory pages are noindex; unknown root URLs are real 404s. Never
+claim Guest Reels or vertical video there. Plan: `docs/seo-plan.md`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a

@@ -14,9 +14,9 @@ import { buildOrganizationJsonLd, buildWebsiteJsonLd, JsonLd } from "@/lib/struc
  * changed, and app/platform/page.tsx, which now just redirects here).
  */
 export const metadata: Metadata = {
-  title: `${SITE_NAME} — Digital Invitations & Guest Memories`,
+  title: `Digital Invitation & Wedding Website Maker with RSVP | ${SITE_NAME}`,
   description:
-    "A premium, mobile-first invitation platform for birthdays, weddings, anniversaries, memorials, and more — unique guest links, live RSVP, and a shared wall of photos, videos, and messages.",
+    "Create a digital invitation or wedding website, share it on WhatsApp, collect RSVPs and keep every guest's photos and videos. For weddings, birthdays and events.",
   alternates: { canonical: SITE_URL },
 };
 

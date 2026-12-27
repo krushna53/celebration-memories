@@ -9,7 +9,11 @@ import { WEDDING_EDITOR_PATH, weddingDesignEditHref, weddingDesignsHref, wedding
 
 import { weddingPublicationPriceLabelFor } from "@/lib/wedding-publication";
 
-export const metadata = { title: "EveryMoment wedding previews", robots: { index: false, follow: false } };
+export const metadata = {
+  title: "Indian Wedding Invitation Designs: Punjabi, Rajasthani & More | EveryMoment",
+  description:
+    "Browse digital wedding invitation designs in Punjabi, Rajasthani, Gujarati, Bengali, Maharashtrian, Telugu, South Indian, Christian and modern styles, with live preview.",
+};
 
 export default function WeddingDesigns() {
   return (
@@ -17,8 +21,8 @@ export default function WeddingDesigns() {
       <div className="min-h-screen bg-[#fff8ea] px-4 pb-10 pt-24 text-stone-900 sm:px-8 sm:pb-16 sm:pt-28">
         <div className="mx-auto max-w-6xl">
           <DesignTabs active="wedding" />
-          <h1 className="mt-5 whitespace-nowrap font-display text-[clamp(1.3rem,6.4vw,3.75rem)] leading-tight">Wedding invitation previews</h1>
-          <p className="mt-3 max-w-xl text-stone-700">Explore {weddingPreviewCatalog.length} invitations using the same Simran and Arjun demo details.</p>
+          <h1 className="mt-5 whitespace-nowrap font-display text-[clamp(1.3rem,6.4vw,3.75rem)] leading-tight">Wedding invitation designs</h1>
+          <p className="mt-3 max-w-xl text-stone-700">Explore {weddingPreviewCatalog.length} digital wedding invitations in Punjabi, Rajasthani, Gujarati, Bengali, Maharashtrian, Telugu, South Indian, Christian and modern styles, each shown with the same sample couple, Simran and Arjun.</p>
           <Link href={WEDDING_EDITOR_PATH}
             className="group mt-6 inline-flex min-h-12 items-center gap-3 rounded-full bg-gradient-to-b from-[#8a2d35] to-[#5f1c22] py-2 pl-2 pr-6 text-[0.95rem] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(95,28,34,0.8)] ring-1 ring-inset ring-white/15 transition hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(95,28,34,0.9)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#70252b] active:translate-y-0">
             <span className="grid size-9 place-items-center rounded-full bg-white/15" aria-hidden="true"><PenLine size={17} /></span>
@@ -29,7 +33,7 @@ export default function WeddingDesigns() {
             {weddingPreviewCatalog.map((design) => (
               <li key={design.slug} className="overflow-hidden rounded-2xl border border-[#b38a4966] bg-white">
                 <Link className="group block focus-visible:outline focus-visible:outline-offset-[-3px]" href={`${weddingDesignsHref}/${design.slug}`}>
-                  <Image src={`/punjabi-wedding/${design.image}`} alt="" width={768} height={512} sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw"
+                  <Image src={`/punjabi-wedding/${design.image}`} alt={`${design.label} wedding invitation artwork`} width={768} height={512} sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw"
                     className="aspect-[3/2] w-full object-cover" />
                   <div className="flex min-h-16 items-center justify-between gap-3 px-5 py-3">
                     <div>
