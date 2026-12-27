@@ -78,6 +78,7 @@ function collection(p, filters = []) {
     where: (f, op, v) => collection(p, [...filters, [f, op, v]]),
     listDocuments: async () => [...new Set([...docs.keys()].filter((k) => k.startsWith(`${p}/`)).map((k) => k.slice(p.length + 1).split('/')[0]))].map((id) => doc(`${p}/${id}`)),
     select() { return this; },
+    orderBy: (f, dir) => ({ limit: (n) => ({ get: async () => ({ docs: list().filter((s) => s.get(f) !== undefined).sort((a, b) => (a.get(f) < b.get(f) ? -1 : 1) * (dir === 'desc' ? -1 : 1)).slice(0, n) }) }) }),
     limit: (n) => ({ get: async () => ({ docs: list().slice(0, n) }) }),
     get: async () => ({ docs: list(), size: list().length }),
     count: () => ({ get: async () => ({ data: () => ({ count: list().length }) }) }),

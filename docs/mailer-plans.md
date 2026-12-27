@@ -19,7 +19,7 @@ The numbers live in `lib/mailer/plans.ts`.
    for `email.bounced`, `email.complained` and `email.suppressed`. Put its signing
    secret in `MAILER_SHARED_RESEND_WEBHOOK_SECRET`. Without it nothing below under
    "Bounces" happens.
-4. Assign plans at `/admin/mailer-plans`. A company without one is treated as Free.
+4. Companies pay online (below), or you assign plans at `/admin/mailer-plans`. A company without one is treated as Free.
 5. Then set `MAILER_PLAN_LIMITS=on`. Until then only shared sending is limited.
 
 ## How it works
@@ -34,6 +34,25 @@ The numbers live in `lib/mailer/plans.ts`.
   emails send what fits and log the rest as failed.
 - **Premium:** shared sending is capped at 3,000 emails a month for every plan,
   so a Premium company can keep going until its own Resend account is ready.
+
+## Paying online
+
+Companies pay under Plan & usage with Cashfree, using the credentials in `/admin/billing`.
+
+- One payment is one month, without automatic renewal. The same plan is extended from
+  its end; another plan starts now and the days left are converted by price.
+- A reminder email goes out 3 days before the end, from the `mailer-automations` job.
+  3 days after the end the company is on Free. Nothing is deleted: with limits on, it
+  can't add contacts or send more than Free allows.
+- A plan is given only after asking Cashfree about the order (`services/mailer/plan-orders.ts`),
+  when the company comes back or through `/api/webhooks/cashfree`.
+- A plan set by hand at `/admin/mailer-plans` never ends, and that company can't pay
+  online until you set it to Free. A payment that arrives anyway shows as "Needs you".
+- Cashfree test mode works only in development; the real site needs production credentials.
+- Payments stay in `mailerPlanOrders` when a company deletes its account, without the
+  phone number.
+
+Tests: `node --test tests/mailer-checkout.cjs`.
 
 ## Bounces and spam reports
 
@@ -57,7 +76,7 @@ Tests: `node --test tests/mailer-bounces.cjs`.
 
 ## Not built yet
 
-- Checkout: collect payment yourself, then assign the plan.
+- Yearly prices, automatic renewal, refunds in the app (use Cashfree) and tax invoices.
 - Delivered and clicked numbers for live campaigns; only bounces are reported.
 - A campaign still reaches at most 300 people, and a company's data must fit in one
   Firestore document (900 KB). Fix both before selling Premium.

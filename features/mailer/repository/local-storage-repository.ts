@@ -593,6 +593,14 @@ export class LocalStorageMailerRepository implements MailerRepository {
     return null;
   }
 
+  async startPlanCheckout(): Promise<never> {
+    throw new MailerError("Plans can only be paid for in live mode.");
+  }
+
+  async checkPlanPayment(): Promise<never> {
+    throw new MailerError("Plans can only be paid for in live mode.");
+  }
+
   async resetDemoData(): Promise<void> {
     this.write(createDemoData({ now: this.clock(), newId }));
   }

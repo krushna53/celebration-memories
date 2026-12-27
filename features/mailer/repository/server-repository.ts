@@ -1,5 +1,5 @@
 import type { AutomationKind, AutomationPreview, AutomationRunResult, AutomationSettings, MailerBrand, MailerCampaign, MailerContact, MailerData, MailerEvent, MailerList, MailerSender, MailerTemplate } from "@/types/mailer";
-import type { MailerPlanUsage } from "@/lib/mailer/plans";
+import type { MailerPlanId, MailerPlanUsage } from "@/lib/mailer/plans";
 import type { EraseResult, PersonExport } from "@/lib/mailer/privacy";
 import { MailerError, type MailerRepository } from "@/features/mailer/repository/types";
 
@@ -49,6 +49,8 @@ export class ServerMailerRepository implements MailerRepository {
   resetAutomationDay = (date: string) => this.invoke<void>("resetAutomationDay", date);
   saveBrandSettings = (input: unknown) => this.invoke<MailerBrand>("saveBrandSettings", input);
   planUsage = () => this.invoke<MailerPlanUsage>("planUsage");
+  startPlanCheckout = (plan: MailerPlanId, phone: string) => this.invoke<{ sessionId: string; environment: string }>("startPlanCheckout", plan, phone);
+  checkPlanPayment = (orderId: string) => this.invoke<"pending" | "paid" | "review" | "expired">("checkPlanPayment", orderId);
   /** Gets a one-time upload link from the server, puts the PNG straight into Storage, returns its public URL. */
   uploadLogo = async (png: Blob) => {
     const target = await this.invoke<{ signedUrl: string; publicUrl: string }>("requestLogoUpload", png.size);

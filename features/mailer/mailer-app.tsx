@@ -149,7 +149,8 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
     else if (v === "publish") setView({ name: "publish" });
     else if (v === "instagram") setView({ name: "instagram" });
     else if (v === "linkedin") setView({ name: "linkedin" });
-  }, []);
+    else if (v === "plan" && mode === "live") setView({ name: "plan" });
+  }, [mode]);
   const [picking, setPicking] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
 

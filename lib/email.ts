@@ -506,3 +506,14 @@ export async function sendMailerPausedNotification(input: { companyEmail: string
     html: `<p><strong>${escapeHtml(input.companyEmail ?? "Unknown account")}</strong> was told:</p><p>${escapeHtml(input.message)}</p><p>Review it in /admin/mailer-plans.</p>`,
   });
 }
+
+/** Event Mailer plan emails to a company (services/mailer/plan-orders.ts): payment received, plan ending. `tellOwner` also tells the platform owner. */
+export async function sendMailerPlanNotification(input: { to: string | null; subject: string; message: string; tellOwner?: boolean }): Promise<void> {
+  if (input.to) await sendEmail({ to: input.to, subject: `${input.subject} — ${SITE_NAME}`, html: `<p>${escapeHtml(input.message)}</p>` });
+  if (!input.tellOwner) return;
+  await sendEmail({
+    to: process.env.ADMIN_NOTIFICATION_EMAIL || "krushnawebworks@gmail.com",
+    subject: `${input.subject}: ${input.to ?? "unknown account"}`,
+    html: `<p><strong>${escapeHtml(input.to ?? "Unknown account")}</strong> was told:</p><p>${escapeHtml(input.message)}</p><p>See /admin/mailer-plans.</p>`,
+  });
+}

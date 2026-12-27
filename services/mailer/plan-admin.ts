@@ -1,7 +1,7 @@
 import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { mailerPlan, usageMonth, type MailerPlanId } from "@/lib/mailer/plans";
+import { currentPlan, usageMonth, type MailerPlanId } from "@/lib/mailer/plans";
 import { totalsOf, type SendingPause, type SendingTotals } from "@/lib/mailer/sending-health";
 import { sendingHealth } from "@/services/mailer/shared-health";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
@@ -15,6 +15,8 @@ export interface MailerCompany {
   plan: MailerPlanId;
   /** False = no plan assigned yet (treated as Free). */
   assigned: boolean;
+  /** The last paid day, when the company pays online. */
+  paidUntil: string | null;
   emails: number;
   /** EveryMoment sending, last 30 days. */
   shared: SendingTotals;
@@ -39,7 +41,7 @@ export async function listMailerCompanies(): Promise<MailerCompany[]> {
       const doc = mailerTenantDoc(ref.id);
       const [plan, usage, health] = await Promise.all([doc.collection("billing").doc("plan").get(), doc.collection("usage").doc(month).get(), sendingHealth(ref.id)]);
       const account = accounts.get(ref.id)!;
-      return { id: ref.id, email: account.email, name: account.name, plan: mailerPlan(plan.get("plan")).id, assigned: plan.exists, emails: Number(usage.get("emails") ?? 0), shared: totalsOf(health.days), paused: health.paused };
+      return { id: ref.id, email: account.email, name: account.name, plan: currentPlan(plan.data(), Date.now()).id, assigned: plan.exists, paidUntil: (plan.get("paidUntil") as string | undefined) ?? null, emails: Number(usage.get("emails") ?? 0), shared: totalsOf(health.days), paused: health.paused };
     }),
   );
   return companies.sort((a, b) => Number(Boolean(b.paused)) - Number(Boolean(a.paused)) || a.email.localeCompare(b.email));

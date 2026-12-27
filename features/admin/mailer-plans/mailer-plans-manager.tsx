@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import type { MailerCompany } from "@/services/mailer/plan-admin";
-import { MAILER_PLANS, mailerPlan } from "@/lib/mailer/plans";
+import { MAILER_PLANS, mailerPlan, planEndsLabel, type PlanPayment } from "@/lib/mailer/plans";
 import { setMailerPlanAction, setSharedPauseAction, unblockAddressAction } from "@/features/admin/mailer-plans/actions";
 import { Card, ErrorText, Field, inputClasses, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 
@@ -21,7 +21,7 @@ function PlanSelect({ id, value, onChange, disabled, label }: { id?: string; val
   );
 }
 
-export function MailerPlansManager({ companies }: { companies: MailerCompany[] }) {
+export function MailerPlansManager({ companies, payments }: { companies: MailerCompany[]; payments: (PlanPayment & { tenantId: string })[] }) {
   const [email, setEmail] = useState("");
   const [blocked, setBlocked] = useState("");
   const [plan, setPlan] = useState<string>("team");
@@ -42,6 +42,12 @@ export function MailerPlansManager({ companies }: { companies: MailerCompany[] }
   }
 
   const save = (forEmail: string, nextPlan: string) => act(() => setMailerPlanAction(forEmail, nextPlan), `${forEmail} is on ${mailerPlan(nextPlan).label}.`, () => setEmail(""));
+
+  function changePlan(c: MailerCompany, nextPlan: string) {
+    const until = c.paidUntil && Date.parse(c.paidUntil) > Date.now() ? c.paidUntil : null;
+    if (until && !window.confirm(`${c.email} paid until ${planEndsLabel(until)}. Setting the plan by hand removes that date, and the plan then never ends. Continue?`)) return;
+    save(c.email, nextPlan);
+  }
 
   function togglePause(c: MailerCompany) {
     const resume = Boolean(c.paused);
@@ -83,7 +89,7 @@ export function MailerPlansManager({ companies }: { companies: MailerCompany[] }
                 <p className="truncate text-sm font-medium text-navy-950">{c.name ?? c.email}</p>
                 <p className="truncate text-xs text-navy-700/60">
                   {c.email}
-                  {c.assigned ? "" : " · no plan assigned, treated as Free"}
+                  {c.paidUntil ? ` · paid until ${planEndsLabel(c.paidUntil)}` : c.assigned ? "" : " · no plan assigned, treated as Free"}
                 </p>
               </div>
               <div className="text-sm text-navy-700/75">
@@ -97,7 +103,7 @@ export function MailerPlansManager({ companies }: { companies: MailerCompany[] }
                   </p>
                 ) : null}
               </div>
-              <PlanSelect label={`Plan for ${c.email}`} value={c.plan} disabled={pending} onChange={(v) => save(c.email, v)} />
+              <PlanSelect label={`Plan for ${c.email}`} value={c.plan} disabled={pending} onChange={(v) => changePlan(c, v)} />
               <button type="button" disabled={pending} onClick={() => togglePause(c)} className={secondaryButton} aria-label={`${c.paused ? "Resume" : "Pause"} sending for ${c.email}`}>
                 {c.paused ? "Resume" : "Pause"}
               </button>
@@ -105,6 +111,22 @@ export function MailerPlansManager({ companies }: { companies: MailerCompany[] }
           ))}
         </ul>
       </Card>
+      {payments.length > 0 ? (
+        <Card>
+          <h2 className="font-medium text-navy-950">Latest payments</h2>
+          <p className="mt-1 text-sm text-navy-700/70">&ldquo;Needs you&rdquo;: paid, but the plan wasn&rsquo;t changed because you had set it by hand or the account was deleted. Set the plan or refund it in Cashfree.</p>
+          <ul className="mt-2 divide-y divide-navy-950/[0.07] text-sm">
+            {payments.map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+                <span className="min-w-0 text-navy-950 [overflow-wrap:anywhere]">
+                  {planEndsLabel(p.paidAt)} · {companies.find((c) => c.id === p.tenantId)?.email ?? "deleted account"} · {mailerPlan(p.plan).label} · ₹{n(p.amountInr)}
+                </span>
+                <span className={p.status === "review" ? "font-medium text-red-700" : "text-navy-700/60"}>{p.status === "review" ? "Needs you" : `until ${planEndsLabel(p.paidUntil!)}`}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <Card>
         <h2 className="font-medium text-navy-950">Unblock an address</h2>
         <p className="mt-1 text-sm text-navy-700/70">

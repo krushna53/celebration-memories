@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
+import { MAILER_ORDER_PREFIX, reconcileMailerOrder } from "@/services/mailer/plan-orders";
 import { reconcilePlanOrder } from "@/services/plan-orders";
 import { reconcileWeddingPublication, weddingOrderPrefix } from "@/services/wedding-publication-orders";
 export const runtime = "nodejs";
@@ -15,6 +16,10 @@ export async function POST(request: Request) {
   const remoteId = payload?.data?.order?.order_id;
   if (typeof remoteId === "string" && remoteId.startsWith(weddingOrderPrefix)) {
    await reconcileWeddingPublication(remoteId.slice(weddingOrderPrefix.length));
+   return NextResponse.json({received:true});
+  }
+  if (typeof remoteId === "string" && remoteId.startsWith(MAILER_ORDER_PREFIX)) {
+   await reconcileMailerOrder(remoteId.slice(MAILER_ORDER_PREFIX.length));
    return NextResponse.json({received:true});
   }
   const id=typeof remoteId === "string" ? localOrderId(remoteId) : null;

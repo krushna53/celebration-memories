@@ -2,7 +2,7 @@ import "server-only";
 import type { Transaction } from "firebase-admin/firestore";
 
 import type { EmailProviderId } from "@/types/mailer-email-config";
-import { emailAllowance, emailLimitMessage, isMailerPlanId, mailerPlan, OWN_RESEND_MESSAGE, usageMonth, type MailerPlan, type MailerPlanId } from "@/lib/mailer/plans";
+import { currentPlan, emailAllowance, emailLimitMessage, isMailerPlanId, OWN_RESEND_MESSAGE, usageMonth, type MailerPlan, type MailerPlanId, type PlanRecord } from "@/lib/mailer/plans";
 import { todayIn } from "@/lib/mailer/automations";
 import { addToDay, healthOf, pauseMessage, recentDays, type SendingHealth } from "@/lib/mailer/sending-health";
 import { MailerError } from "@/features/mailer/repository/types";
@@ -11,7 +11,7 @@ import { healthRef } from "@/services/mailer/shared-health";
 
 /**
  * Which plan a company is on, and how many emails it has used this month:
- *   mailerTenants/{tenantId}/billing/plan        { plan, setBy, setAt }
+ *   mailerTenants/{tenantId}/billing/plan        { plan, paidUntil, setBy, setAt }
  *   mailerTenants/{tenantId}/usage/{YYYY-MM}     { emails }
  *
  * Emails are counted BEFORE they're sent (a reservation, in a transaction),
@@ -30,15 +30,20 @@ export function planLimitsOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return (env.MAILER_PLAN_LIMITS ?? "").trim().toLowerCase() === "on";
 }
 
-const planRef = (tenantId: string) => mailerTenantDoc(tenantId).collection("billing").doc("plan");
+export const planRef = (tenantId: string) => mailerTenantDoc(tenantId).collection("billing").doc("plan");
 const usageRef = (tenantId: string, month: string) => mailerTenantDoc(tenantId).collection("usage").doc(month);
 
 const countOf = (value: unknown) => (typeof value === "number" && value > 0 ? value : 0);
 
 export async function planOf(tenantId: string): Promise<MailerPlan> {
-  return mailerPlan((await planRef(tenantId).get()).get("plan"));
+  return currentPlan(await planRecord(tenantId), Date.now());
 }
 
+export async function planRecord(tenantId: string): Promise<PlanRecord | undefined> {
+  return (await planRef(tenantId).get()).data() as PlanRecord | undefined;
+}
+
+/** By the owner: no end date, and it replaces whatever was paid for. */
 export async function setPlan(tenantId: string, plan: unknown, setBy: string): Promise<MailerPlanId> {
   if (!isMailerPlanId(plan)) throw new MailerError("Pick a plan.");
   await planRef(tenantId).set({ plan, setBy, setAt: new Date().toISOString() });
@@ -79,7 +84,7 @@ export async function reserveEmailsIn(tx: Transaction, tenantId: string, wanted:
     if (!options.partial) throw new MailerError(message);
     return { tenantId, month, granted: 0, message };
   }
-  const plan = mailerPlan(planSnap!.get("plan"));
+  const plan = currentPlan(planSnap!.data(), Date.now());
   const used = countOf(usageSnap!.get("emails"));
   const limited = shared || planLimitsOn();
   const ownResendBlocked = limited && options.provider === "resend" && plan.resend !== "own";

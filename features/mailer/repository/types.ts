@@ -1,4 +1,4 @@
-import type { MailerPlanUsage } from "@/lib/mailer/plans";
+import type { MailerPlanId, MailerPlanUsage } from "@/lib/mailer/plans";
 import type { EraseResult, PersonExport } from "@/lib/mailer/privacy";
 import type {
   AutomationKind,
@@ -118,6 +118,10 @@ export interface MailerRepository {
 
   /** The company's plan and this month's usage (null in mock mode, which has no plan). */
   planUsage(): Promise<MailerPlanUsage | null>;
+  /** Live mode only: opens a payment for one month of a plan. */
+  startPlanCheckout(plan: MailerPlanId, phone: string): Promise<{ sessionId: string; environment: string }>;
+  /** Live mode only: whether a payment went through. */
+  checkPlanPayment(orderId: string): Promise<"pending" | "paid" | "review" | "expired">;
 
   /** Mock mode only: wipe everything and restore the demo data (brand included). */
   resetDemoData(): Promise<void>;

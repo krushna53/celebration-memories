@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { configuredBackendName } from "@/services/mailer-email-config/backend";
 import { appOrigin } from "@/services/mailer/live-call";
+import { remindEndingPlans } from "@/services/mailer/plan-orders";
 import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
 
 /**
@@ -17,6 +18,8 @@ import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
  * company's "Send at" time; an email that was already sent is never sent
  * again, so extra calls are harmless.
  *
+ * It also reminds companies whose paid plan is about to end.
+ *
  * Protected by CRON_SECRET like /api/cron/admin-notifications.
  */
 async function handle(req: Request) {
@@ -31,7 +34,9 @@ async function handle(req: Request) {
 
   try {
     const result = await runAutomationsForAllTenants(await appOrigin());
-    return NextResponse.json({ success: true, ...result });
+    // Quiet hours are the same as for the automatic emails.
+    const reminded = result.ran ? await remindEndingPlans() : 0;
+    return NextResponse.json({ success: true, ...result, reminded });
   } catch (err) {
     console.error("mailer-automations cron failed:", { name: (err as Error)?.name });
     return NextResponse.json({ success: false, error: "Job failed" }, { status: 500 });

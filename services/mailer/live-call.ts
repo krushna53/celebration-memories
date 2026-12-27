@@ -13,6 +13,7 @@ import {
   sendAutomationTestLive,
   sendCampaignLive,
 } from "@/services/mailer/live-mailer";
+import { checkPlanPayment, startPlanCheckout } from "@/services/mailer/plan-orders";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
 
 /**
@@ -45,6 +46,12 @@ export async function handleMailerCall(
     if (typeof method !== "string" || !Array.isArray(args)) throw new MailerError("That request isn't valid.");
     if (method === "sendCampaign") {
       return { success: true, data: await sendCampaignLive(tenantId, args[0], args[1] ?? null, await appOrigin()) };
+    }
+    if (method === "startPlanCheckout") {
+      return { success: true, data: await startPlanCheckout(tenantId, args[0], args[1], ctx.email ?? null) };
+    }
+    if (method === "checkPlanPayment") {
+      return { success: true, data: await checkPlanPayment(tenantId, args[0]) };
     }
     if (method === "requestLogoUpload") {
       return { success: true, data: await createMailerLogoUpload(tenantId, args[0]) };

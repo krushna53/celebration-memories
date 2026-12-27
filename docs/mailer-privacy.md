@@ -32,6 +32,8 @@ customers or legal advice.
 - **Blocked addresses** (`mailerSharedBlocked`): addresses that bounced or reported
   spam on shared sending, stored as a SHA-256 hash without saying whose contact they
   were. They stay when a person or company is deleted, so the block keeps working.
+- **Plan payments** (`mailerPlanOrders`) stay after an account is deleted, for the
+  accounts: company id, plan, amount and dates. The phone number is removed.
 - **Deleting an account** first deletes the company's Mailer data in Firestore,
   its email settings, social connections, shared-sending domain and images
   (`services/mailer/delete-company.ts`). If that fails, the account is kept.

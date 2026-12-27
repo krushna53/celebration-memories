@@ -5,7 +5,8 @@ import type { SendingTotals } from "@/lib/mailer/sending-health";
 /**
  * Event Mailer plans. Pure (no server imports), so the Plan page, the owner's
  * page and the server all read the same numbers. A plan is assigned by the
- * platform owner at /admin/mailer-plans — there is no checkout yet.
+ * platform owner at /admin/mailer-plans, or paid for a month at a time
+ * (services/mailer/plan-orders.ts).
  *
  * Free, Team and Business send through EveryMoment's shared Resend account;
  * Premium companies add their own Resend account (and pay Resend for it).
@@ -54,6 +55,64 @@ export function mailerPlan(id: unknown): MailerPlan {
   return MAILER_PLANS.find((p) => p.id === id) ?? MAILER_PLANS[0]!;
 }
 
+/** mailerTenants/{tenantId}/billing/plan */
+export interface PlanRecord {
+  plan: MailerPlanId;
+  /** Paid until then. Missing when the owner set the plan by hand: that has no end date. */
+  paidUntil?: string | null;
+  setBy?: string;
+  setAt?: string;
+  /** The paidUntil the company was already reminded about. */
+  remindedFor?: string;
+}
+
+/** A plan keeps working this long after its last paid day. */
+export const GRACE_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+/** The plan in force: a paid one falls back to Free after its last day and the grace days. */
+export function currentPlan(record: Partial<PlanRecord> | null | undefined, nowMs: number): MailerPlan {
+  if (record?.paidUntil && Date.parse(record.paidUntil) + GRACE_DAYS * DAY_MS < nowMs) return MAILER_PLANS[0]!;
+  return mailerPlan(record?.plan);
+}
+
+/** Same day next month, or that month's last day. */
+function addMonth(ms: number): number {
+  const d = new Date(ms);
+  const day = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  if (d.getUTCDate() !== day) d.setUTCDate(0);
+  return d.getTime();
+}
+
+/**
+ * How far one more month of `plan` reaches. The same plan is extended from
+ * its end; another plan starts now, and the days left on the old one are
+ * converted by price (10 days of ₹699 are 17.5 days of ₹399).
+ */
+export function paidUntilAfter(record: Partial<PlanRecord> | null | undefined, plan: MailerPlanId, nowMs: number): string {
+  const end = record?.paidUntil ? Date.parse(record.paidUntil) : 0;
+  if (end <= nowMs) return new Date(addMonth(nowMs)).toISOString();
+  if (record?.plan === plan) return new Date(addMonth(end)).toISOString();
+  const credit = (end - nowMs) * (mailerPlan(record?.plan).priceInr / mailerPlan(plan).priceInr);
+  return new Date(Math.round(addMonth(nowMs) + credit)).toISOString();
+}
+
+/** "5 January 2027", India time. */
+export function planEndsLabel(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: AUTOMATION_TIMEZONE, day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
+}
+
+export interface PlanPayment {
+  id: string;
+  plan: MailerPlanId;
+  amountInr: number;
+  /** "review": paid, but the owner has to decide what it's for. */
+  status: "paid" | "review";
+  paidAt: string;
+  paidUntil: string | null;
+}
+
 /** What the Plan page shows. */
 export interface MailerPlanUsage {
   plan: MailerPlanId;
@@ -64,6 +123,11 @@ export interface MailerPlanUsage {
   month: string;
   /** False while MAILER_PLAN_LIMITS is off: only shared sending is limited then. */
   limitsOn: boolean;
+  /** The last paid day; null on Free or when the owner set the plan. */
+  paidUntil: string | null;
+  /** Plans can be paid for online here. */
+  checkout: boolean;
+  payments: PlanPayment[];
   /** EveryMoment sending over the last 30 days; `paused` says why nothing goes out. */
   shared: SendingTotals & { paused: string | null };
 }
