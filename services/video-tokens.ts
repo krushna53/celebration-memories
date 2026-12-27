@@ -77,11 +77,16 @@ const LIMIT_COLUMN: Record<VideoKind, string> = {
   guest_reel: "guest_reel_render_limit",
 };
 
+/** Gives back videos that were started and never finished, so they can be made again. */
+export async function releaseStuckVideos(eventId: string): Promise<void> {
+  const { error } = await supabaseAdmin().rpc("release_stuck_videos", { p_event: eventId });
+  if (error) console.error("release_stuck_videos failed:", error.message);
+}
+
 /** What `adminId` can still render on this event. The database checks again when a render starts. */
 export async function videoAllowance(eventId: string, kind: VideoKind, adminId: string): Promise<VideoAllowance> {
   const db = supabaseAdmin();
-  const released = await db.rpc("release_stuck_videos", { p_event: eventId });
-  if (released.error) console.error("release_stuck_videos failed:", released.error.message);
+  await releaseStuckVideos(eventId);
 
   const [event, used, balance] = await Promise.all([
     db.from("events").select(LIMIT_COLUMN[kind]).eq("id", eventId).single<Record<string, number>>(),

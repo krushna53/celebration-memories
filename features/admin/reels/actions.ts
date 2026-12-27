@@ -6,7 +6,7 @@ import { requireAdminForEvent } from "@/services/admin-auth";
 import { getEventById } from "@/services/events";
 import { UploadValidationError } from "@/services/uploads";
 import { friendlyRenderError, tokensLabel } from "@/lib/video-tokens";
-import { startVideoCharge, videoAllowance } from "@/services/video-tokens";
+import { releaseStuckVideos, startVideoCharge, videoAllowance } from "@/services/video-tokens";
 import {
   clearReelScans,
   confirmEventPhoto,
@@ -208,6 +208,8 @@ export async function generateReelsAction(eventId: string, inviteeIds: string[])
       if (affordable === 0) {
         return { success: false, error: `This event's ${includedLimit} included reels are used. Buy tokens under Video Tokens to make more.` };
       }
+    } else {
+      await releaseStuckVideos(eventId);
     }
 
     const outcome: GenerateReelsOutcome = { queued: 0, skipped: [] };

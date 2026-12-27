@@ -43,14 +43,15 @@ const buy = async (a, n) => {
 before(async () => {
   d = new PGlite();
   await d.exec(`create role anon;create role authenticated;create role service_role;
-create table admins(id uuid primary key,role text);
-create table events(id uuid primary key,slideshow_video_generation_limit int default 1,video_editor_generation_limit int default 0,guest_reel_render_limit int default 0);
-create table slideshow_video_jobs(id uuid primary key default gen_random_uuid(),event_id uuid references events on delete cascade,status text default 'queued',error_message text,updated_at timestamptz default now());
+create schema auth;create table auth.users(id uuid primary key);
+create table admins(id uuid primary key references auth.users on delete cascade,role text);
+create table events(id uuid primary key,status text default 'active',slideshow_video_generation_limit int default 1,video_editor_generation_limit int default 0,guest_reel_render_limit int default 0);
+create table slideshow_video_jobs(id uuid primary key default gen_random_uuid(),admin_id uuid,event_id uuid references events on delete cascade,status text default 'queued',shotstack_render_id text,error_message text,updated_at timestamptz default now());
 create table video_edit_jobs(like slideshow_video_jobs including all);
 create table guest_reels(id uuid primary key default gen_random_uuid(),event_id uuid,status text default 'queued',error_message text,render_count int default 1,created_at timestamptz default now(),updated_at timestamptz default now());
 create table slideshow_video_generations(id uuid default gen_random_uuid(),event_id uuid,admin_id uuid,created_at timestamptz default now());
 create table video_edit_generations(like slideshow_video_generations including all);
-insert into admins values('${A}','client'),('${B}','client'),('${O}','owner');insert into events(id) values('${E}'),('${E2}');
+insert into auth.users values('${A}'),('${B}'),('${O}');insert into admins values('${A}','client'),('${B}','client'),('${O}','owner');insert into events(id) values('${E}'),('${E2}');
 insert into slideshow_video_generations(event_id,admin_id) values('${E}','${A}');insert into guest_reels(event_id,render_count,status) values('${E2}',3,'done');`);
   await d.exec(
     fs.readFileSync(
@@ -190,7 +191,13 @@ test("order paid once; deleted account goes to review; books balance", async () 
     "insert into video_token_orders(admin_id,tokens,amount_paise,environment) values($1,5,19900,'production') returning id",
     [B],
   );
+  // Losing dashboard access is reversible: the tokens and their history stay.
   await q("delete from admins where id=$1", [B]);
+  assert.equal(await bal(B), 5);
+  await q("insert into admins values($1,'client')", [B]);
+  assert.equal((await charge("slideshow", "back", E, B, 20)).balance, 4);
+  await q("delete from auth.users where id=$1", [B]);
+  assert.equal(await bal(B), 0);
   assert.equal(
     await one("select confirm_video_token_order($1)", [o]),
     "review",
@@ -205,4 +212,22 @@ test("order paid once; deleted account goes to review; books balance", async () 
     ),
     false,
   );
+});
+test("before sign-up: 3 videos per draft, however many jobs were created first", async () => {
+  const D = "00000000-0000-4000-8000-0000000000e3";
+  await q("insert into events(id,status) values($1,'draft')", [D]);
+  const claim = (id) => one("select claim_draft_slideshow($1)", [id]);
+  const jobs = [];
+  for (let i = 0; i < 6; i++) jobs.push(await job(D));
+  const got = [];
+  for (const id of jobs.slice(0, 5)) got.push(await claim(id));
+  assert.deepEqual(got, [true, true, true, false, false]);
+  await q("update slideshow_video_jobs set status='error' where id=$1", [jobs[0]]);
+  assert.equal(await claim(jobs[1]), false); // already sent
+  assert.equal(await claim(jobs[5]), true); // the failed one freed a place
+  assert.equal(await claim(await job(E)), false); // not a draft
+  // Claimed but never sent on: its place comes back.
+  await q("update slideshow_video_jobs set updated_at=now()-interval '16 minutes' where id=$1", [jobs[5]]);
+  await q("select release_stuck_videos($1)", [D]);
+  assert.equal(await one("select status from slideshow_video_jobs where id=$1", [jobs[5]]), "error");
 });

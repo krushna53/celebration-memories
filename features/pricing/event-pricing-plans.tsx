@@ -51,7 +51,7 @@ export function EventPricingPlans() {
 
     <section className="mt-10 rounded-2xl border border-navy-950/10 bg-white p-6" aria-labelledby="add-ons-heading">
       <h2 id="add-ons-heading" className="font-display text-xl text-navy-950">Add-ons</h2>
-      <p className="mt-1 text-sm text-navy-700">For the extras that cost us per use. Add them to any plan.</p>
+      <p className="mt-1 text-sm text-navy-700">For the extras that cost us per use. Add them to any plan. Every event includes some slideshow videos, edited videos and guest reels; after that, 1 video token makes up to 30 seconds, bought in your dashboard.</p>
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
         {ADD_ONS.map((addOn) => <div key={addOn.name} className="flex items-baseline justify-between gap-4 border-b border-navy-950/5 pb-2 text-sm">
           <dt className="text-navy-950">{addOn.name}</dt>

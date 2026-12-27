@@ -129,3 +129,15 @@ test('lengths, prices and wording agree between the site and the render function
   assert.equal(shared.editSeconds(edit({ start: 0, length: 'auto' })), null);
   for (const m of ['Shotstack rejected it: Payment Required', 'Bad image']) assert.equal(shared.friendlyRenderError(m), lib.friendlyRenderError(m));
 });
+
+test('the slideshow page works out the same length the renderer is charged for', () => {
+  const run = (file) => { const exports = {}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, { exports, console }); return exports; };
+  const { buildSlideshowEdit, MAX_SLIDES } = run('supabase/functions/generate-slideshow-video/edit.ts');
+  const { editSeconds } = run('supabase/functions/_shared/video-charge.ts');
+  for (let s = 1; s <= 6; s += 0.5) for (let n = 1; n <= MAX_SLIDES; n++) {
+    const slides = Array.from({ length: n }, () => ({ url: 'p', captionTitle: null, captionSubtitle: null }));
+    const edit = buildSlideshowEdit({ slides, secondsPerPhoto: s, audioUrl: null, showCaptions: false, theme: {} });
+    assert.equal(lib.slideshowSeconds(n, s), editSeconds(edit), `${n} photos at ${s}s`);
+  }
+  assert.equal(lib.videoTokensFor(lib.slideshowSeconds(26, 2)), 2);
+});

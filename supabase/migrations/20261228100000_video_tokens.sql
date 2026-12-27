@@ -9,8 +9,11 @@
 -- it back when the video fails, whichever code marks it failed.
 -- Balance = paid orders - charges with status 'charged'.
 
+-- Accounts are referenced through auth.users, not admins: removing someone's
+-- dashboard access deletes their admins row and can be undone, so what they
+-- paid for must survive it. Deleting the account itself removes the wallet.
 create table public.video_token_wallets (
-  admin_id uuid primary key references public.admins (id) on delete cascade,
+  admin_id uuid primary key references auth.users (id) on delete cascade,
   balance integer not null default 0 check (balance >= 0),
   updated_at timestamptz not null default now()
 );
@@ -18,7 +21,7 @@ create table public.video_token_wallets (
 create table public.video_token_orders (
   id uuid primary key default gen_random_uuid(),
   -- Kept for the accounts after the account is deleted.
-  admin_id uuid references public.admins (id) on delete set null,
+  admin_id uuid references auth.users (id) on delete set null,
   tokens integer not null check (tokens > 0),
   amount_paise integer not null check (amount_paise >= 100),
   currency text not null default 'INR',
@@ -36,7 +39,7 @@ create table public.video_charges (
   -- The job id; for guest reels "<reel id>:<render_count>", since a reel is re-rendered in place.
   ref text not null,
   event_id uuid references public.events (id) on delete set null,
-  admin_id uuid references public.admins (id) on delete set null,
+  admin_id uuid references auth.users (id) on delete set null,
   seconds numeric,
   -- 0 = one of the event's included videos.
   tokens integer not null default 0 check (tokens >= 0),
@@ -125,6 +128,27 @@ begin
   return jsonb_build_object('status', case when cost = 0 then 'free' else 'paid' end, 'tokens', cost, 'balance', bal);
 end $$;
 
+-- Lets a slideshow made before sign-up go to the renderer, at most 3 per draft
+-- event (DRAFT_SLIDESHOW_LIMIT in features/start/actions/slideshow.ts). It turns
+-- the job to 'rendering' itself, so jobs created in advance and sent all at once
+-- can't pass the limit; a job that turns to 'error' frees its place.
+create function public.claim_draft_slideshow(p_job uuid)
+returns boolean
+language plpgsql security invoker set search_path = ''
+as $$
+declare draft uuid;
+begin
+  select j.event_id into draft from public.slideshow_video_jobs j join public.events e on e.id = j.event_id
+    where j.id = p_job and j.admin_id is null and e.status = 'draft';
+  if draft is null then return false; end if;
+  perform pg_advisory_xact_lock(hashtextextended(draft::text || 'slideshow', 0));
+  if (select count(*) from public.slideshow_video_jobs where event_id = draft and status in ('rendering', 'done')) >= 3 then
+    return false;
+  end if;
+  update public.slideshow_video_jobs set status = 'rendering', updated_at = now() where id = p_job and status = 'queued';
+  return found;
+end $$;
+
 -- Gives a charge back, once.
 create function public.refund_video_charge(p_kind text, p_ref text, p_reason text)
 returns boolean
@@ -172,6 +196,7 @@ begin
     set status = 'error', error_message = 'This video didn''t finish, so nothing was used.', updated_at = now()
     where j.event_id = p_event and (
       (j.status = 'rendering' and j.updated_at < now() - interval '24 hours')
+      or (j.status = 'rendering' and j.shotstack_render_id is null and j.updated_at < now() - interval '15 minutes')
       or (j.status = 'queued' and exists (select 1 from public.video_charges c
         where c.kind = 'slideshow' and c.ref = j.id::text and c.status = 'charged' and c.created_at < now() - interval '15 minutes')));
   update public.guest_reels r
@@ -210,6 +235,6 @@ begin
 end $$;
 
 revoke all on function public.start_video_charge(text, text, uuid, uuid, numeric), public.refund_video_charge(text, text, text),
-  public.release_stuck_videos(uuid), public.confirm_video_token_order(uuid) from public, anon, authenticated;
+  public.release_stuck_videos(uuid), public.confirm_video_token_order(uuid), public.claim_draft_slideshow(uuid) from public, anon, authenticated;
 grant execute on function public.start_video_charge(text, text, uuid, uuid, numeric), public.refund_video_charge(text, text, text),
-  public.release_stuck_videos(uuid), public.confirm_video_token_order(uuid) to service_role;
+  public.release_stuck_videos(uuid), public.confirm_video_token_order(uuid), public.claim_draft_slideshow(uuid) to service_role;

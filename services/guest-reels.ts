@@ -701,13 +701,16 @@ export async function queueGuestReel(event: EventRecord, inviteeId: string, admi
 
   const { data: existing } = await client
     .from("guest_reels")
-    .select("id, render_count, result_path")
+    .select("id, render_count, status")
     .eq("invitee_id", inviteeId)
-    .maybeSingle<{ id: string; render_count: number; result_path: string | null }>();
+    .maybeSingle<{ id: string; render_count: number; status: ReelStatus }>();
+  // Resetting a reel that's on its way would lose that render and charge for it again.
+  const underway: QueueReelResult = { ok: false, reason: "already being made" };
+  if (existing?.status === "queued" || existing?.status === "rendering") return underway;
 
   const now = new Date().toISOString();
   if (existing) {
-    const { error } = await client
+    const { data: reset, error } = await client
       .from("guest_reels")
       .update({
         status: "queued",
@@ -720,8 +723,12 @@ export async function queueGuestReel(event: EventRecord, inviteeId: string, admi
         created_by: adminId,
         updated_at: now,
       })
-      .eq("id", existing.id);
+      .eq("id", existing.id)
+      .eq("render_count", existing.render_count)
+      .in("status", ["done", "error"])
+      .select("id");
     if (error) throw new Error(`Failed to queue reel: ${error.message}`);
+    if (!reset.length) return underway;
     // The old video stays visible until the new one replaces it (result_path is swapped by the Edge Function).
     return { ok: true, reelId: existing.id, chargeRef: `${existing.id}:${existing.render_count + 1}`, seconds: durationSeconds };
   }

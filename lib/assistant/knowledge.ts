@@ -4,6 +4,7 @@ import { ABOUT_SECTIONS, ALL_FAQS } from "@/features/seo/site-pages";
 import { CONSULTATION_PLANS, consultationPrice, type ConsultationPlanId } from "@/lib/consultations";
 import { FAQ_ENTRIES } from "@/lib/faq-content";
 import { MAILER_PLANS } from "@/lib/mailer/plans";
+import { VIDEO_TOKEN_PACKS } from "@/lib/video-tokens";
 import { editUnlockPriceLabel, weddingPublicationPriceLabel } from "@/lib/wedding-publication";
 
 /**
@@ -54,7 +55,8 @@ export function buildKnowledge(): Passage[] {
     ...ALL_FAQS.map((f): Passage => ({ title: f.q, text: f.a })),
     ...plans,
     ...organisers,
-    { title: "Add-ons", text: `${ADD_ONS.map((a) => `${a.name}: ${a.price}`).join(". ")}. Ask us to add them.` },
+    { title: "Add-ons", text: `${ADD_ONS.map((a) => `${a.name}: ${a.price}`).join(". ")}. Video tokens are bought in the host dashboard; ask us to add the others.` },
+    { title: "Extra slideshow videos, edited videos and guest reels: video tokens", text: `Every event includes some videos. After those, hosts use video tokens: 1 token makes up to 30 seconds of video. ${VIDEO_TOKEN_PACKS.map((p) => `${p.tokens} tokens cost ₹${p.priceInr.toLocaleString("en-IN")}`).join(", ")}. Buy them under Video Tokens in the host dashboard. They don't expire, and come back if a video fails.` },
     { title: "Wedding invitation design price", text: `Publishing a wedding design costs ${weddingPublicationPriceLabel}. You can customise and preview it before paying. Reopening editing after the included time costs ${editUnlockPriceLabel}.` },
     ...MAILER_PASSAGES(),
     ...calls,

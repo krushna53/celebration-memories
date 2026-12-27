@@ -263,6 +263,7 @@ export function ReelsManager({
       return;
     }
     const { queued, skipped } = result.data;
+    setSelected(new Set());
     setNotice({
       tone: skipped.length ? "warn" : "ok",
       text:

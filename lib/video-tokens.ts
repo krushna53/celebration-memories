@@ -26,6 +26,17 @@ export function videoTokensFor(seconds: number): number {
   return Math.max(1, Math.ceil((seconds - 5) / 30));
 }
 
+/**
+ * Exact length of a slideshow, as the renderer builds it (generate-slideshow-video/edit.ts):
+ * photos crossfade, so each one after the first adds less than its full time.
+ * Round it only for display; tokens are charged on the exact length.
+ */
+export function slideshowSeconds(photos: number, secondsPerPhoto: number): number {
+  if (photos < 1) return 0;
+  const step = secondsPerPhoto - Math.min(1, secondsPerPhoto / 3);
+  return Number(((photos - 1) * step).toFixed(2)) + secondsPerPhoto;
+}
+
 export const tokensLabel = (n: number) => `${n} token${n === 1 ? "" : "s"}`;
 
 export type VideoKind = "slideshow" | "video_edit" | "guest_reel";

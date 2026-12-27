@@ -81,7 +81,10 @@ export async function authorizeMedia(bucket: string, path: string, support = fal
   }
   const publishedJobs = bucket === "gallery" ? ["slideshow_video_jobs", "ai_video_jobs", "ai_image_jobs"] : bucket === "videos" ? ["guest_reels", "timeline_movie_jobs"] : [];
   for (const table of publishedJobs) {
-    const { data, error } = await db.from(table).select("id").eq("event_id", eventId).eq("result_path", path).eq("status", "done").limit(1);
+    let query = db.from(table).select("id").eq("event_id", eventId).eq("result_path", path);
+    // A guest's reel is re-made in place: result_path keeps the finished one while the next renders, or if it fails.
+    if (table !== "guest_reels") query = query.eq("status", "done");
+    const { data, error } = await query.limit(1);
     if (!error && data?.length) return { ttl: 60, eventId, support: false };
   }
   return null;

@@ -119,6 +119,14 @@ Deno.serve(async (req: Request) => {
   if (hostId) {
     const refused = await chargeForVideo(supabase, { kind: "slideshow", jobId, eventId, adminId: hostId, seconds: editSeconds(edit) });
     if (refused) return jsonResponse({ success: false, error: refused.error }, refused.status);
+  } else {
+    // Made before sign-up: free, but limited per draft event.
+    const { data: claimed, error: claimError } = await supabase.rpc("claim_draft_slideshow", { p_job: jobId });
+    if (claimError) {
+      console.error(`generate-slideshow-video: claim failed for job ${jobId}:`, claimError.message);
+      return jsonResponse({ success: false, error: "Couldn't start the video. Please try again." }, 500);
+    }
+    if (!claimed) return jsonResponse({ success: false, error: "You've used the free slideshow videos for this event. Create your account to make more." }, 429);
   }
 
   let shotstackId: string;

@@ -10,7 +10,9 @@ const ts = require('typescript');
 const world = { job: null, user: null, charge: null, calls: [], shotstack: null };
 const db = {
   auth: { getUser: async () => ({ data: { user: world.user }, error: null }) },
-  rpc: async (_, args) => (world.calls.push(['charge', args]), { data: world.charge, error: null }),
+  rpc: async (name, args) => name === 'claim_draft_slideshow'
+    ? (world.calls.push(['claim', args]), { data: world.claimed, error: null })
+    : (world.calls.push(['charge', args]), { data: world.charge, error: null }),
   from: (table) => {
     let patch = null;
     const q = {
@@ -51,7 +53,7 @@ const steps = () => world.calls.map((c) => c[0]);
 
 beforeEach(() => Object.assign(world, {
   job: { status: 'queued', event_id: 'e', admin_id: 'someone-else' }, user: { id: 'host' }, calls: [],
-  charge: { status: 'paid', tokens: 1 }, shotstack: { status: 201, body: { response: { id: 'r1' } } },
+  charge: { status: 'paid', tokens: 1 }, claimed: true, shotstack: { status: 201, body: { response: { id: 'r1' } } },
 }));
 
 test('charges the person who pressed the button, for the real length, before Shotstack', async () => {
@@ -80,11 +82,15 @@ test('when Shotstack refuses, the job turns to error, which refunds it, and the 
   assert.match(r.error, /Nothing was used/);
 });
 
-test('a draft without an account is not charged', async () => {
+test('a draft without an account is not charged, but is limited', async () => {
   world.user = null;
   world.job.admin_id = null;
   assert.equal((await start()).success, true);
-  assert.deepEqual(steps(), ['shotstack', 'status']);
+  assert.deepEqual(steps(), ['claim', 'shotstack', 'status']);
+  world.calls = [];
+  world.claimed = false;
+  assert.equal((await start()).status, 429);
+  assert.deepEqual(steps(), ['claim']);
 });
 
 test('the Video Editor charges for the saved edit', async () => {

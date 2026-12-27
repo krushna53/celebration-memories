@@ -10,7 +10,7 @@ import { useSlideshowVideoJob, type SlideshowFormat } from "@/hooks/use-slidesho
 import { requestSlideshowMusicUploadUrlAction, startSlideshowVideoAction } from "@/features/admin/slideshow/actions";
 import { confirmShareVideoUploadAction, type AdminActionResult } from "@/features/admin/event-settings/actions";
 import { canRenderVideo, VideoAllowanceNote } from "@/features/admin/video-tokens/video-allowance-note";
-import type { VideoAllowance } from "@/lib/video-tokens";
+import { slideshowSeconds, type VideoAllowance } from "@/lib/video-tokens";
 import type { SlideSource } from "@/types/content";
 
 /** See AiImageActions's doc comment — same override pattern for the self-serve wizard. */
@@ -106,10 +106,7 @@ export function SlideshowComposer({
     .map((id) => slides.find((p) => p.id === id))
     .filter((p): p is SlideSource => Boolean(p));
 
-  // Photos crossfade, so each one after the first adds less than its full time (same overlap as the renderer's edit.ts).
-  const totalSeconds = selectedIds.length
-    ? Math.round(secondsPerPhoto + (selectedIds.length - 1) * (secondsPerPhoto - Math.min(1, secondsPerPhoto / 3)))
-    : 0;
+  const totalSeconds = slideshowSeconds(selectedIds.length, secondsPerPhoto);
   const atLimit = !canRenderVideo(allowance, totalSeconds);
 
   function toggle(id: string) {
@@ -340,7 +337,7 @@ export function SlideshowComposer({
                 className="mt-2 w-full"
               />
               <p className="text-xs text-navy-700/50">
-                {secondsPerPhoto}s each · total ~{totalSeconds}s
+                {secondsPerPhoto}s each · total ~{Math.round(totalSeconds)}s
               </p>
             </div>
             <label className="flex items-center gap-2 text-sm text-navy-950">

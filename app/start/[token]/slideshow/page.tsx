@@ -6,7 +6,8 @@ import { getTemplateBySlug } from "@/lib/templates";
 import { listGalleryPhotos } from "@/services/gallery-photos";
 import { listMilestones } from "@/services/timeline";
 import { publicMediaUrl } from "@/services/uploads";
-import { getLatestCompletedSlideshowVideoJob } from "@/services/slideshow-video-jobs";
+import { releaseStuckVideos } from "@/services/video-tokens";
+import { getLatestCompletedSlideshowVideoJob, getRenderingSlideshowVideoJobId } from "@/services/slideshow-video-jobs";
 import { SlideshowComposer } from "@/features/admin/slideshow/slideshow-composer";
 import { WizardStepShell } from "@/features/start/wizard-step-shell";
 import { SkipStepLink } from "@/features/start/skip-step-link";
@@ -65,7 +66,11 @@ export default async function WizardSlideshowPage({ params }: { params: Promise<
     }));
   const slides = [...invitationSlide, ...gallerySlides, ...timelineSlides];
 
-  const latestJob = await getLatestCompletedSlideshowVideoJob(event.id);
+  await releaseStuckVideos(event.id);
+  const [latestJob, renderingJobId] = await Promise.all([
+    getLatestCompletedSlideshowVideoJob(event.id),
+    getRenderingSlideshowVideoJobId(event.id),
+  ]);
   const initialVideoUrl = latestJob ? publicMediaUrl("gallery", latestJob.resultPath) : null;
 
   return (
@@ -91,6 +96,7 @@ export default async function WizardSlideshowPage({ params }: { params: Promise<
           eventId={event.id}
           slides={slides}
           allowance={null}
+          renderingJobId={renderingJobId}
           theme={{
             primaryColor: template.primaryColor,
             secondaryColor: template.secondaryColor,

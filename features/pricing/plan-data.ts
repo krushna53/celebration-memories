@@ -1,3 +1,5 @@
+import { VIDEO_TOKEN_PACKS } from "@/lib/video-tokens";
+
 /** Event plan details for the pricing page and the website assistant. What checkout charges is in lib/event-plans.ts. */
 export const EVENT_PLAN_CARDS = [
   { name: "Free", price: "₹0", usd: "$0", guests: "50 guests", storage: "250 MB", team: "Owner only", plan: null },
@@ -43,8 +45,7 @@ export const ORGANISER_PLANS = [
 ];
 
 export const ADD_ONS = [
-  { name: "Personal attendee reels", price: "₹49 each · 100 for ₹3,999" },
-  { name: "Extra slideshow video renders", price: "₹199 each" },
+  ...VIDEO_TOKEN_PACKS.map((p) => ({ name: `${p.tokens} video tokens`, price: `₹${p.priceInr.toLocaleString("en-IN")}` })),
   { name: "AI host on the event site", price: "₹999 per event" },
   { name: "Extra storage", price: "₹99 per 10 GB / month" },
 ];
