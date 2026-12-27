@@ -1,8 +1,8 @@
 "use server";
 
-import { getCurrentAdmin } from "@/services/admin-auth";
 import type { MailerCallResult } from "@/features/mailer/repository/server-repository";
 import { handleMailerCall } from "@/services/mailer/live-call";
+import { mailerAccount } from "@/services/mailer/terms-gate";
 
 /**
  * Live-mode Event Mailer (NEXT_PUBLIC_MAILER_MODE=live). The company is
@@ -10,8 +10,7 @@ import { handleMailerCall } from "@/services/mailer/live-call";
  * Email Configuration and /admin/branding), never an id from the browser.
  */
 export async function mailerCallAction(method: string, args: unknown[]): Promise<MailerCallResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
-  return handleMailerCall(admin.id, method, args, { email: admin.email });
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
+  return handleMailerCall(account.admin.id, method, args, { email: account.admin.email });
 }

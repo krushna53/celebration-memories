@@ -11,8 +11,8 @@ export interface LegalAcceptance {
   version: string;
   /** When they agreed. */
   at: string;
-  /** Where: the sign-up form, Google sign-up, or the Event Mailer's own question. */
-  via: "email-signup" | "google-signup" | "mailer";
+  /** Where: the sign-up form, Google sign-up, the question after a Google sign-in, or the Event Mailer's own question. */
+  via: "email-signup" | "google-signup" | "google-signin" | "mailer";
 }
 
 interface UserLike {
@@ -27,6 +27,9 @@ const isVersion = (v: unknown): v is string => typeof v === "string" && /^\d{4}-
 export const SIGNUP_ACCEPTANCE = { terms_version: LEGAL_VERSION } as const;
 /** Added to /auth/callback by the Google sign-up buttons, which can't send account data. */
 export const GOOGLE_ACCEPTANCE_PARAM = `&terms=${LEGAL_VERSION}`;
+
+/** Added by the login page's Google button: ask anyone who hasn't agreed yet (app/accept-terms). */
+export const ASK_TERMS_PARAM = "&ask_terms=1";
 
 /** Every version this person agreed to, oldest first. */
 export function legalAcceptances(user: UserLike | null | undefined): LegalAcceptance[] {

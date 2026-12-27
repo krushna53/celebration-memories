@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, LogIn } from "lucide-react";
 
+import { ASK_TERMS_PARAM } from "@/lib/legal";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
 import { EmailAuthDisclosure } from "@/features/auth/email-auth-disclosure";
@@ -117,7 +118,7 @@ export function UnifiedLoginForm() {
       <div className="mt-6">
         <GoogleAuthButton
           label="Sign in with Google"
-          redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent("/login")}`}
+          redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent("/login")}${ASK_TERMS_PARAM}`}
         />
       </div>
       <EmailAuthDisclosure variant="dark" defaultOpen={justVerified}>

@@ -3,7 +3,7 @@
 import { leftOutOfPosts } from "@/lib/mailer/privacy";
 import type { MailerData } from "@/types/mailer";
 import type { CampaignSocialPost, SocialAccountView, SocialPost, SocialProvider, SocialSettings } from "@/lib/mailer/social";
-import { getCurrentAdmin } from "@/services/admin-auth";
+import { mailerAccount } from "@/services/mailer/terms-gate";
 import { getMailerMode } from "@/lib/mailer/mode";
 import { MailerError } from "@/features/mailer/repository/types";
 import { configuredBackendName } from "@/services/mailer-email-config/backend";
@@ -45,12 +45,12 @@ export type SocialResult<T> = { success: true; data: T } | { success: false; err
  * signed-in owner/client admin.
  */
 async function tenant(): Promise<string> {
-  const admin = await getCurrentAdmin();
-  if (!admin || (admin.role !== "owner" && admin.role !== "client")) throw new MailerError("Sign in with your company's admin account.");
+  const account = await mailerAccount();
+  if (!account.ok) throw new MailerError(account.error);
   if (getMailerMode() !== "live" || configuredBackendName() !== "firestore") {
     throw new MailerError("Social posts work in live mode only — they post to your real accounts.");
   }
-  return admin.id;
+  return account.admin.id;
 }
 
 async function mailerData(tenantId: string): Promise<MailerData> {

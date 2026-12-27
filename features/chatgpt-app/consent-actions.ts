@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 
 import { consentAppFor } from "@/features/mailer/mcp-oauth";
-import { isMailerAdmin } from "@/services/mailer/mcp-consent";
+import { mailerAdmin } from "@/services/mailer/mcp-consent";
+import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /**
@@ -30,8 +31,11 @@ export async function answerConnectionAction(authorizationId: string, allow: boo
   if (allow) {
     const app = consentAppFor(details.client.id, details.redirect_uri);
     if (!app) return { success: false, error: "EveryMoment only connects to ChatGPT and Claude. This request came from another app." };
-    if (app === "mailer" && !(await isMailerAdmin(user.id))) {
-      return { success: false, error: "This account isn't an Event Mailer admin. Sign in with your company's Mailer account." };
+    if (app === "mailer") {
+      const admin = await mailerAdmin(user.id);
+      if (!admin) return { success: false, error: "This account isn't an Event Mailer admin. Sign in with your company's Mailer account." };
+      const terms = await mailerTermsProblem(admin);
+      if (terms) return { success: false, error: terms };
     }
   }
 

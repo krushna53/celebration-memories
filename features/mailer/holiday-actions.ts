@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentAdmin } from "@/services/admin-auth";
+import { mailerAccount } from "@/services/mailer/terms-gate";
 import {
   cleanSaveInput,
   isCountryCode,
@@ -34,14 +34,12 @@ export type HolidayResult<T> = { success: true; data: T } | { success: false; er
  * admin (admins.id), never an id from the browser. The data lives in
  * Firestore under that company (services/company-holidays.ts).
  */
-async function company(): Promise<{ id: string; isOwner: boolean } | null> {
-  const admin = await getCurrentAdmin();
-  if (!admin || (admin.role !== "client" && admin.role !== "owner")) return null;
-  return { id: admin.id, isOwner: admin.role === "owner" };
-}
+type Company = { id: string; isOwner: boolean; error?: undefined } | { id?: undefined; isOwner: false; error: string };
 
-async function companyId(): Promise<string | null> {
-  return (await company())?.id ?? null;
+async function company(): Promise<Company> {
+  const account = await mailerAccount();
+  if (!account.ok) return { isOwner: false, error: account.error };
+  return { id: account.admin.id, isOwner: account.admin.role === "owner" };
 }
 
 function failure(err: unknown): { success: false; error: string; setupPending?: boolean } {
@@ -52,7 +50,7 @@ function failure(err: unknown): { success: false; error: string; setupPending?: 
 
 export async function loadHolidayCalendarAction(input: { year: number; countryCode: string; stateCode: string | null }): Promise<HolidayResult<HolidayCalendar>> {
   const who = await company();
-  if (!who) return { success: false, error: "Sign in with your company's admin account to manage the holiday calendar." };
+  if (who.error !== undefined) return { success: false, error: who.error };
   const id = who.id;
   const year = isValidYear(input?.year) ? input.year : new Date().getFullYear();
   const country = isCountryCode(input?.countryCode) ? input.countryCode : "IN";
@@ -65,8 +63,9 @@ export async function loadHolidayCalendarAction(input: { year: number; countryCo
 }
 
 export async function saveHolidayCalendarAction(input: { year: number; masterIds: string[]; custom: unknown[] }): Promise<HolidayResult<CompanyHoliday[]>> {
-  const id = await companyId();
-  if (!id) return { success: false, error: "Sign in with your company's admin account to manage the holiday calendar." };
+  const who = await company();
+  if (who.error !== undefined) return { success: false, error: who.error };
+  const id = who.id;
   const clean = cleanSaveInput(input);
   if (!clean.ok) return { success: false, error: clean.error };
   try {
@@ -93,7 +92,7 @@ export interface AiHolidaySearch {
  */
 export async function fetchHolidaysWithAiAction(input: { year: number; countryCode: string; stateCode: string | null; refresh?: boolean }): Promise<HolidayResult<AiHolidaySearch>> {
   const who = await company();
-  if (!who) return { success: false, error: "Sign in with your company's admin account to manage the holiday calendar." };
+  if (who.error !== undefined) return { success: false, error: who.error };
   if (!isValidYear(input?.year)) return { success: false, error: "Pick a calendar year." };
   const year = input.year;
   const country = isCountryCode(input?.countryCode) ? input.countryCode : "IN";
@@ -117,7 +116,7 @@ export async function fetchHolidaysWithAiAction(input: { year: number; countryCo
 /** Platform owner: adds reviewed AI suggestions to the predefined holiday list for every company. */
 export async function publishAiHolidaysAction(input: { countryCode: string; holidays: unknown[] }): Promise<HolidayResult<{ added: number }>> {
   const who = await company();
-  if (!who?.isOwner) return { success: false, error: "Only the platform owner can add holidays to the list for everyone." };
+  if (!who.isOwner) return { success: false, error: "Only the platform owner can add holidays to the list for everyone." };
   const country = isCountryCode(input?.countryCode) ? input.countryCode : "IN";
   if (!Array.isArray(input?.holidays) || input.holidays.length === 0 || input.holidays.length > 150) {
     return { success: false, error: "Pick the holidays to add." };
@@ -143,7 +142,7 @@ export async function publishAiHolidaysAction(input: { countryCode: string; holi
 /** Platform owner: removes holidays that were added with AI from the list for every company. */
 export async function removeListHolidaysAction(input: { ids: unknown[] }): Promise<HolidayResult<{ removed: number }>> {
   const who = await company();
-  if (!who?.isOwner) return { success: false, error: "Only the platform owner can remove holidays from the list." };
+  if (!who.isOwner) return { success: false, error: "Only the platform owner can remove holidays from the list." };
   const ids = Array.isArray(input?.ids) ? input.ids.filter(isHolidayId) : [];
   if (ids.length === 0 || ids.length > 500) return { success: false, error: "Pick the holidays to remove." };
   try {
@@ -159,7 +158,7 @@ export async function removeListHolidaysAction(input: { ids: unknown[] }): Promi
  * no signed-in company; Sundays are always treated as off anyway.
  */
 export async function companyHolidayDaysAction(input: { year: number }): Promise<HolidayResult<string[]>> {
-  const id = await companyId();
+  const { id } = await company();
   if (!id) return { success: true, data: [] };
   const year = isValidYear(input?.year) ? input.year : new Date().getFullYear();
   try {

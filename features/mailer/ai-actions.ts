@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentAdmin } from "@/services/admin-auth";
+import { mailerAccount } from "@/services/mailer/terms-gate";
 import { CAMPAIGN_KINDS, type CampaignKind } from "@/types/mailer";
 import { normalizeHex } from "@/lib/mailer/brand";
 import { AiEmailError, generateEmailFromPrompt, type GeneratedEmail } from "@/lib/mailer/ai-email";
@@ -35,9 +35,8 @@ export async function generateCelebrationCopyAction(input: {
   current?: string;
   emailTo?: EmailAudience;
 }): Promise<CelebrationCopyResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
 
   const platform: CopyPlatform = input?.platform === "instagram" || input?.platform === "email" ? input.platform : "linkedin";
   const tone: CopyTone = COPY_TONES.some((t) => t.tone === input?.tone) ? input.tone : "professional";
@@ -84,9 +83,8 @@ export async function generateCampaignSocialCopyAction(input: {
   current?: string;
   people?: KnownPerson[];
 }): Promise<CampaignCopyResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
   try {
     const data = await generateCampaignSocialCopy({
@@ -125,9 +123,8 @@ export async function generateEmailAction(input: {
   brand?: { primaryColor: string; secondaryColor: string; hasLogo: boolean } | null;
   people?: KnownPerson[];
 }): Promise<GenerateEmailResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
 
   const prompt = typeof input?.prompt === "string" ? input.prompt : "";
   const kind = CAMPAIGN_KINDS.some((k) => k.kind === input?.kind) ? input.kind : "announcement";

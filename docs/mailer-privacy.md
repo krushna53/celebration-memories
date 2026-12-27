@@ -53,8 +53,11 @@ Tests: `node --test tests/mailer-privacy.cjs`.
 ## Terms acceptance
 
 Every sign-up form has a required terms box. Who agreed, to which version, when and
-where is saved on the login (`app_metadata.legal_acceptances`, server-only). In live
-mode a company that hasn't agreed to the current version is asked before the Event
-Mailer opens. After changing `/terms` or `/privacy` in a way people should agree to
+where is saved on the login (`app_metadata.legal_acceptances`, server-only). A
+company that hasn't agreed to the current version is asked before the Event Mailer or
+Email Settings opens. Every Mailer server action, social connection and Claude
+connector tool checks too (`services/mailer/terms-gate.ts`); automatic emails already
+switched on keep going out. "Sign in with Google" on the login page asks once
+(`app/accept-terms`). After changing `/terms` or `/privacy` in a way people should agree to
 again, update `LEGAL_VERSION` in `lib/legal.ts`. The record is deleted with the login.
 Tests: `node --test tests/legal.cjs`.

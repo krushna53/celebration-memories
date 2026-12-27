@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { MailerError } from "@/features/mailer/repository/types";
 import { appOrigin } from "@/services/mailer/live-call";
+import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 import { authorizeUrl, isSocialProvider, socialConfigured } from "@/services/mailer/social-accounts";
 
 /**
@@ -31,6 +32,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   if (forCompany && forCompany !== admin.id) {
     return back("You're signed in to a different EveryMoment account than the one Claude uses. Sign out, sign in with that account, then open the link again.");
   }
+  const terms = await mailerTermsProblem(admin);
+  if (terms) return back(terms);
   if (!isSocialProvider(provider)) return back("Unknown network.");
   if (!(await socialConfigured(provider, admin.id))) return back(`${provider === "linkedin" ? "LinkedIn" : "Instagram"} isn't set up on the server yet.`);
 

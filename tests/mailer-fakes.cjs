@@ -130,4 +130,4 @@ function reset() {
   delete process.env.MAILER_PLAN_LIMITS;
 }
 
-module.exports = { load, stubs, mail, docs, db, reset };
+module.exports = { load, stubs, cache, mail, docs, db, reset };

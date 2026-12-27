@@ -1,7 +1,8 @@
 "use server";
 
 import type { EmailConfigInput, EmailConfigView, SharedDomainView } from "@/types/mailer-email-config";
-import { getCurrentAdmin, type CurrentAdmin } from "@/services/admin-auth";
+import type { CurrentAdmin } from "@/services/admin-auth";
+import { mailerAccount } from "@/services/mailer/terms-gate";
 import { EmailDeliveryError } from "@/services/mailer-email-config/transport";
 import {
   checkEmailConfigDomain,
@@ -28,10 +29,9 @@ import {
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 
 async function requireCompanyAdmin(): Promise<CurrentAdmin> {
-  const admin = await getCurrentAdmin();
-  if (!admin) throw new EmailConfigError("Please sign in again.");
-  if (admin.role !== "client" && admin.role !== "owner") throw new EmailConfigError("Only the company's admin account can manage email settings.");
-  return admin;
+  const account = await mailerAccount();
+  if (!account.ok) throw new EmailConfigError(account.error);
+  return account.admin;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

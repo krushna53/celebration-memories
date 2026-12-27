@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createFormOwnerAccount, getFormByDraftToken } from "@/services/custom-forms";
 import { SITE_URL } from "@/lib/constants";
-import { LEGAL_VERSION } from "@/lib/legal";
+import { hasAcceptedLatest, LEGAL_VERSION } from "@/lib/legal";
 import { isSignupRole } from "@/lib/signup-role";
 import { saveLegalAcceptance } from "@/services/legal-acceptance";
 import { ensureBusinessOwnerAccess, rememberSignupRole } from "@/services/signup-role";
@@ -100,7 +100,7 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   let failed = !code || !!url.searchParams.get("error");
-  const next = safeAuthNext(url.searchParams.get("next"));
+  let next = safeAuthNext(url.searchParams.get("next"));
   const linkEventId = url.searchParams.get("link_event_id");
   const isBusinessFlow = url.searchParams.get("business") === "1";
   const formToken = url.searchParams.get("form_token");
@@ -191,8 +191,10 @@ export async function GET(request: Request): Promise<Response> {
       const role = await rememberSignupRole(data.user, isSignupRole(requested) ? requested : null);
       if (role === "business_owner") await ensureBusinessOwnerAccess(data.user);
       // The sign-up form's ticked box: email sign-up saved it on the account, Google sign-up passes ?terms=.
-      // Without either (a plain Google sign-in) nothing is recorded.
-      await saveLegalAcceptance(data.user, url.searchParams.get("terms") === LEGAL_VERSION ? "google-signup" : null).catch(() => false);
+      // The login page's Google button has no box, so someone who hasn't agreed yet is asked first (?ask_terms=1).
+      const ticked = url.searchParams.get("terms") === LEGAL_VERSION;
+      await saveLegalAcceptance(data.user, ticked ? "google-signup" : null).catch(() => false);
+      if (url.searchParams.get("ask_terms") === "1" && !ticked && !hasAcceptedLatest(data.user)) next = `/accept-terms?next=${encodeURIComponent(next)}`;
     }
   }
 
