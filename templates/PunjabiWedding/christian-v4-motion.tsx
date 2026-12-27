@@ -73,9 +73,9 @@ export function ChristianEffects() {
     roots.forEach((root) => root.querySelectorAll(".reveal").forEach((el) => io.observe(el)));
 
     const cd = document.querySelector<HTMLElement>("[data-ce-countdown]");
-    const target = cd ? new Date(cd.dataset.ceCountdown || "").getTime() : NaN;
     const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
     const tick = () => {
+      const target = cd ? new Date(cd.dataset.ceCountdown || "").getTime() : NaN;
       if (!cd || Number.isNaN(target)) return;
       const t = Math.max(0, target - Date.now()) / 1000;
       const set = (unit: string, value: string) => { const el = cd.querySelector(`[data-unit="${unit}"]`); if (el) el.textContent = value; };
@@ -98,7 +98,7 @@ const CONFETTI = ["#FFFFFF", "#FBF3E6", "#EBD8CE", "#C9D3BE", "#AFC0DA", "#D8BE8
 type Bit = { id: number; style: CSSProperties };
 
 /** The ribbon-tied card: tap the bow, the ribbon slips off, the cover opens, confetti falls. */
-export function ChristianIntro({ couple, names, monogram, dateMark }: { couple: string; names: string; monogram: string; dateMark: string }) {
+export function ChristianIntro({ words, couple, names, monogram, dateMark }: { words: { invited: string; request: string; faith: string; hint: string; skip: string }; couple: string; names: string; monogram: string; dateMark: string }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "done" | "gone">("idle");
   const [bits, setBits] = useState<Bit[]>([]);
 
@@ -137,20 +137,20 @@ export function ChristianIntro({ couple, names, monogram, dateMark }: { couple: 
   return (
     <>
       {phase !== "gone" && (
-        <div className={`intro${phase === "opening" || phase === "done" ? " opening" : ""}${phase === "done" ? " done" : ""}`} role="dialog" aria-label="Wedding invitation">
+        <div className={`intro${phase === "opening" || phase === "done" ? " opening" : ""}${phase === "done" ? " done" : ""}`} role="dialog" aria-label="Wedding invitation" data-edit-section="opening">
           <div className="stage">
             <div className="book">
               <div className="page">
-                <p className="cap">You are invited</p>
+                <p className="cap">{words.invited}</p>
                 <div className="script">{couple}</div>
-                <p>request the pleasure of your company</p>
+                <p>{words.request}</p>
               </div>
               <div className="cover">
                 <div className="front">
-                  <div className="mono"><svg viewBox="0 0 120 120" data-wreath="" aria-hidden="true" /><span>{monogram}</span></div>
-                  {dateMark && <small>{dateMark}</small>}
+                  <div className="mono"><svg viewBox="0 0 120 120" data-wreath="" aria-hidden="true" /><span data-edit="@names" data-edit-at="below">{monogram}</span></div>
+                  {dateMark && <small data-edit="startAt">{dateMark}</small>}
                 </div>
-                <div className="back"><span className="script">Two hearts, one faith</span></div>
+                <div className="back"><span className="script">{words.faith}</span></div>
               </div>
               <div className="ribbon v" /><div className="ribbon h" />
               <button type="button" className="bow" onClick={() => enter()} aria-label="Untie the ribbon">
@@ -167,10 +167,10 @@ export function ChristianIntro({ couple, names, monogram, dateMark }: { couple: 
             </div>
           </div>
           <div className="intro-txt">
-            <div className="script">{names}</div>
-            <span className="cap">Tap the bow to open</span>
+            <div className="script" data-edit="@names">{names}</div>
+            <span className="cap" data-edit="wOpenHint">{words.hint}</span>
           </div>
-          <button type="button" className="skip" onClick={() => enter(true)}>SKIP INTRO</button>
+          <button type="button" className="skip" data-edit="wSkip" data-edit-at="left" onClick={() => enter(true)}>{words.skip}</button>
         </div>
       )}
       {bits.length > 0 && <div className="confetti" aria-hidden="true">{bits.map((b) => <i key={b.id} style={b.style} />)}</div>}

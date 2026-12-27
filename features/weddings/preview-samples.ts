@@ -1,7 +1,7 @@
 import type { PreviewCeremony } from "@/lib/wedding-content";
 
 /**
- * Culture-matched sample details for the regional designs in /designs/wedding.
+ * Culture-matched sample details for the regional designs in /weddings/designs.
  * The demo event in the database is a Punjabi wedding (Simran & Arjun); these
  * override its names, venues and ceremonies only on the preview page, so a
  * Christian or Maharashtrian design never shows an Anand Karaj in Patiala.

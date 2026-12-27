@@ -68,7 +68,7 @@ export function FallingPetals() {
 }
 
 /** The wedding hashtag, copied with one tap so guests can tag their photos. */
-export function CopyHashtag({ hashtag, className }: { hashtag: string; className?: string }) {
+export function CopyHashtag({ hashtag, className, hint = "Tap to copy" }: { hashtag: string; className?: string; /** The small line beside it. */ hint?: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -86,10 +86,10 @@ export function CopyHashtag({ hashtag, className }: { hashtag: string; className
     window.setTimeout(() => setCopied(false), 2000);
   }
   return (
-    <button type="button" className={className ?? styles.hashtagButton} onClick={copy} aria-label={`Copy ${hashtag}`}>
+    <button type="button" data-edit="hashtag wCopy" className={className ?? styles.hashtagButton} onClick={copy} aria-label={`Copy ${hashtag}`}>
       <span>{hashtag}</span>
       {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-      <span className={styles.hashtagHint} role="status">{copied ? "Copied" : "Tap to copy"}</span>
+      <span className={styles.hashtagHint} role="status">{copied ? "Copied" : hint}</span>
     </button>
   );
 }
@@ -131,6 +131,7 @@ function PetalShower({ art, spin, gentle }: { art: string[]; /** Embroidered mot
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const phone = window.innerWidth < 640;
     let nextId = 0;
+    setPetals([]);
     const make = (delay: number): Petal => {
       const far = Math.random() < .35;
       return {

@@ -62,8 +62,13 @@ export interface RegionalWeddingData {
   /** RSVP replies go to this WhatsApp number */
   whatsapp?: string | null;
   couplePhoto?: string;
+  venuePhoto?: string;
+  /** Instead of the design's own invocation line. */
+  blessing?: string;
   story?: { src: string; caption?: string }[];
   music?: boolean;
+  /** The couple's own words; an empty one keeps the design's. */
+  words?: { sonOf: string; daughterOf: string; muhurat: string; blessing: string; families: string; seal: string };
 }
 
 /** The project's wedding data in the shape of reference/configs/*.json, for build(). */
@@ -94,22 +99,27 @@ export function weddingToInviteConfig(data: RegionalWeddingData): InviteConfig {
   if (main) main.main = true;
   else events.push({ name: "Wedding", date: mainDate, time: muhurat, main: true });
 
+  const { words } = data, families = words?.families || data.families?.trim().replace(/^The /, "the ");
+  const child = (of: string | undefined, fallback: string, names?: string) => names?.trim() ? `${of ?? fallback} ${names.trim()}`.trim() : "";
   return {
     groom, bride,
-    groom_line: data.groomParents?.trim() ? `son of ${data.groomParents.trim()}` : "",
-    bride_line: data.brideParents?.trim() ? `daughter of ${data.brideParents.trim()}` : "",
-    ...(data.families?.trim() ? { families: data.families.trim().replace(/^The /, "the ") } : {}),
+    groom_line: child(words?.sonOf, "son of", data.groomParents),
+    bride_line: child(words?.daughterOf, "daughter of", data.brideParents),
+    ...(families ? { families } : {}),
     // Only one step before the card opens: tap the seal, then the doors open by themselves.
     opening: "doors",
     muhurat,
-    muhurat_label: theme.muhurat_label,
+    muhurat_label: words?.muhurat || theme.muhurat_label,
     ...ENGLISH_TEXT[theme.id],
+    ...(words?.blessing ? { blessing: words.blessing } : {}),
+    ...(words?.seal ? { initials: words.seal } : {}),
+    ...(data.blessing ? { invocation: data.blessing } : {}),
     venue: { name: venueName, address: data.venueAddress?.trim() || "", ...(data.mapsUrl && /^https?:\/\//i.test(data.mapsUrl) ? { maps: data.mapsUrl } : {}) },
     events,
     theme: theme.id,
     music: data.music ?? true,
     rsvp: { whatsapp: data.whatsapp ?? "" },
-    photos: { ...(data.couplePhoto ? { couple: data.couplePhoto } : {}), ...(data.story?.length ? { story: data.story } : {}) },
+    photos: { ...(data.couplePhoto ? { couple: data.couplePhoto } : {}), ...(data.venuePhoto ? { venue: data.venuePhoto } : {}), ...(data.story?.length ? { story: data.story } : {}) },
     utc_offset: utcOffset(data.startAt, data.timezone),
   };
 }

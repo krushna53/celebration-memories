@@ -85,9 +85,9 @@ export function RajasthaniEffects() {
     roots.forEach((root) => root.querySelectorAll(".reveal").forEach((el) => io.observe(el)));
 
     const cd = document.querySelector<HTMLElement>("[data-rr-countdown]");
-    const target = cd ? new Date(cd.dataset.rrCountdown || "").getTime() : NaN;
     const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
     const tick = () => {
+      const target = cd ? new Date(cd.dataset.rrCountdown || "").getTime() : NaN;
       if (!cd || Number.isNaN(target)) return;
       const t = Math.max(0, target - Date.now()) / 1000;
       const set = (unit: string, value: string) => { const el = cd.querySelector(`[data-unit="${unit}"]`); if (el) el.textContent = value; };
@@ -110,7 +110,7 @@ const PETAL_COLOURS = ["#B8304A", "#D9475E", "#E8A33D", "#F2C14E", "#F1DA9A", "#
 type Petal = { id: number; style: CSSProperties };
 
 /** The palace gate: tap the seal, the doors swing open into light, petals fall, the page appears. */
-export function RajasthaniIntro({ invocation, welcome, names, monogram }: { invocation: string; welcome: string; names: string; monogram: [string, string] }) {
+export function RajasthaniIntro({ invocation, welcome, hint, skip, names, monogram }: { invocation: string; welcome: string; hint: string; skip: string; names: string; monogram: [string, string] }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "done" | "gone">("idle");
   const [petals, setPetals] = useState<Petal[]>([]);
 
@@ -151,9 +151,9 @@ export function RajasthaniIntro({ invocation, welcome, names, monogram }: { invo
   return (
     <>
       {phase !== "gone" && (
-        <div className={`intro${phase === "opening" || phase === "done" ? " opening" : ""}${phase === "done" ? " done" : ""}`} role="dialog" aria-label="Wedding invitation">
+        <div className={`intro${phase === "opening" || phase === "done" ? " opening" : ""}${phase === "done" ? " done" : ""}`} role="dialog" aria-label="Wedding invitation" data-edit-section="opening">
           <div className="toran"><ul /></div>
-          <p className="i-shri hi">{invocation}</p>
+          <p className="i-shri hi" data-edit="blessing">{invocation}</p>
           <div className="flash" />
           <div className="stage">
             <div className="gatewrap" data-arch='{"a":0.62,"n":10,"fill":"none","clip":".gate","double":true}'>
@@ -164,11 +164,11 @@ export function RajasthaniIntro({ invocation, welcome, names, monogram }: { invo
             <div className="diya l"><b /></div><div className="diya r"><b /></div>
           </div>
           <div className="intro-txt">
-            <div className="hi">{welcome}</div>
-            <p>{names}</p>
-            <button type="button" className="gbtn" onClick={() => enter()}>TAP THE SEAL TO OPEN</button>
+            <div className="hi" data-edit="wWelcomeCall">{welcome}</div>
+            <p data-edit="@names">{names}</p>
+            <button type="button" className="gbtn" data-edit="wOpenHint" onClick={() => enter()}>{hint}</button>
           </div>
-          <button type="button" className="skip" onClick={() => enter(true)}>SKIP INTRO</button>
+          <button type="button" className="skip" data-edit="wSkip" data-edit-at="left" onClick={() => enter(true)}>{skip}</button>
         </div>
       )}
       {petals.length > 0 && <div className="petals" aria-hidden="true">{petals.map((p) => <i key={p.id} style={p.style} />)}</div>}
@@ -177,7 +177,7 @@ export function RajasthaniIntro({ invocation, welcome, names, monogram }: { invo
 }
 
 /** The hashtag: tap to copy it. */
-export function RajasthaniTag({ hashtag }: { hashtag: string }) {
+export function RajasthaniTag({ hashtag, hint }: { hashtag: string; /** The small line under it. */ hint: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try { await navigator.clipboard.writeText(hashtag); } catch { /* the text stays visible to copy by hand */ }
@@ -185,8 +185,8 @@ export function RajasthaniTag({ hashtag }: { hashtag: string }) {
     window.setTimeout(() => setCopied(false), 1500);
   }
   return (
-    <button type="button" className="tag" onClick={copy} aria-label={`Copy ${hashtag}`}>
-      {hashtag}<small role="status">{copied ? "COPIED" : "TAP TO COPY"}</small>
+    <button type="button" className="tag" data-edit="hashtag wCopy" onClick={copy} aria-label={`Copy ${hashtag}`}>
+      {hashtag}<small role="status">{copied ? "COPIED" : hint}</small>
     </button>
   );
 }

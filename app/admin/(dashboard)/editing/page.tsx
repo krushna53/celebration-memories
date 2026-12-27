@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
 import { EditingList } from "@/features/admin/editing/editing-list";
+import { sealUsage } from "@/features/sacred-garden/lib/envelope-video-service.mjs";
+import { envelopeStores } from "@/features/sacred-garden/lib/stores.mjs";
 import { editUnlockPriceLabel } from "@/lib/wedding-publication";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { getEditWindowSettings, listEditWindowEvents } from "@/services/event-edit-window";
@@ -11,6 +13,9 @@ export default async function AdminEditingPage() {
   const admin = await getCurrentAdmin();
   if (admin?.role !== "owner") redirect("/admin");
   const [events, settings] = await Promise.all([listEditWindowEvents(), getEditWindowSettings()]);
+  const websites = events.filter((event) => event.website && event.paidWedding);
+  const { store } = websites.length ? await envelopeStores() : { store: null };
+  const seals = Object.fromEntries(await Promise.all(websites.map(async ({ id }) => [id, await sealUsage(store, id).catch(() => null)] as const)));
 
   return (
     <div>
@@ -20,7 +25,7 @@ export default async function AdminEditingPage() {
         After that, page content is frozen until they pay {editUnlockPriceLabel}, or you give them more time here.
         Guests, RSVPs, invites and memories are never frozen. Events live before this existed have unlimited editing.
       </p>
-      <div className="mt-6"><EditingList events={events} settings={settings} unlockPrice={editUnlockPriceLabel} /></div>
+      <div className="mt-6"><EditingList events={events} settings={settings} seals={seals} unlockPrice={editUnlockPriceLabel} /></div>
     </div>
   );
 }

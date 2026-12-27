@@ -3,6 +3,8 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { EventSections } from "@/features/event-landing/event-sections";
 import { formDefaults, SAMPLE_SITES } from "@/features/sacred-garden/lib/invitation-form";
 import { resolveDesignMedia } from "@/features/sacred-garden/lib/design";
+import { otherDesign } from "@/features/sacred-garden/lib/website-designs";
+import WebsiteDesign from "@/features/sacred-garden/WebsiteDesign";
 import SacredGardenEvent from "./SacredGardenEvent";
 import { EditDesignButton } from "./edit-design-button";
 import { TemplateThemeWrapper } from "@/templates/shared/template-theme-wrapper";
@@ -21,7 +23,8 @@ function localDateTime(iso: string, timeZone: string): string {
 /**
  * Sacred Garden (moved from krushna-53-invitations): its own full page, not the shared section stack.
  * The couple ("Kabir & Aditi"), date, venue and dress code come from the event; everything else from the design the
- * couple made on /wedding-websites/create (events.design_config), else the design's sample text.
+ * couple made on /weddings/websites/create (events.design_config), else the design's sample text.
+ * A website made there in another design (its `showcase` field: Royal Elephant, Curtain Card) shows that page instead.
  */
 export default function SacredGarden({ event, displayData, galleryPhotos, milestones }: BirthdayTemplateProps) {
   const rawName = event?.honoreeName ?? displayData.honoreeName;
@@ -43,6 +46,7 @@ export default function SacredGarden({ event, displayData, galleryPhotos, milest
   };
   const letters = `${form.groom[0]} & ${form.bride[0]}`.toUpperCase();
   const film = form.envelopeFilm && form.envelopeLetters === letters ? form.envelopeFilm : FILMS[letters];
+  const other = otherDesign(form.showcase);
   // the site's own header and footer, like every template; sample events get the usual "Create your own" strip
   return (
     <SiteShell honoreeName={`${form.groom} & ${form.bride}`} transparentUntilScroll>
@@ -57,12 +61,12 @@ export default function SacredGarden({ event, displayData, galleryPhotos, milest
         milestones={milestones}
         omitSections={["countdown", "invitation", "eventDetails", "gallery"]}
         rsvpInHero
-        renderHero={(_relive, { rsvpSlot }) => (
-          <SacredGardenEvent
-            form={film ? { ...form, envelopeFilm: film, envelopeLetters: letters } : form}
-            rsvp={<TemplateThemeWrapper theme={gardenSiteTheme(form)}>{rsvpSlot}</TemplateThemeWrapper>}
-          />
-        )}
+        renderHero={(_relive, { rsvpSlot }) => {
+          const rsvp = <TemplateThemeWrapper theme={gardenSiteTheme({ ...form, ...other?.site })}>{rsvpSlot}</TemplateThemeWrapper>;
+          return other
+            ? <WebsiteDesign form={form} rsvp={rsvp} />
+            : <SacredGardenEvent form={film ? { ...form, envelopeFilm: film, envelopeLetters: letters } : form} rsvp={rsvp} />;
+        }}
       />
       {event ? <EditDesignButton eventId={event.id} /> : null}
     </SiteShell>

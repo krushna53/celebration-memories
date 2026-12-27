@@ -9,7 +9,7 @@ import { SampleEventsGrid } from "@/features/platform/sample-events-grid";
 import { CopyMessage } from "@/features/seo/copy-message";
 import { getLandingPage, LANDING_PAGES, type LandingPageContent } from "@/features/seo/landing-pages";
 import { StartBuildingButton } from "@/features/start/start-building-button";
-import { weddingDesignsHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+import { weddingDesignsHref, weddingInvitationsHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { buildBreadcrumbJsonLd, buildFaqJsonLd, JsonLd } from "@/lib/structured-data";
 
@@ -137,7 +137,7 @@ function StartCta({ start }: { start: LandingPageContent["start"] }) {
   if (start.kind === "event") return <StartBuildingButton size="lg">{start.label}</StartBuildingButton>;
   return (
     <Button asChild size="lg">
-      <Link href="/wedding-websites/create">{start.label}</Link>
+      <Link href={`${weddingInvitationsHref}/websites/create`}>{start.label}</Link>
     </Button>
   );
 }

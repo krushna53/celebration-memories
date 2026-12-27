@@ -1,7 +1,7 @@
 "use client";
 import { Artboard, El } from "./Artboard";
 import g from "./garden.module.css";
-import { SG_ART } from "./assets";
+import { useArt } from "./art";
 import SgHashtag from "./SgHashtag";
 import s from "./SgSchedule.module.css";
 
@@ -20,9 +20,10 @@ function dotYs(items, dayOf) {
  * Order of the day on a torn-paper panel: times left, events right, a line of small diamonds,
  * and a rose that walks down the line as the guest scrolls. items: [{ time, title, location?, note?, day?, labelShift? }]
  * labelShift: nudge one event name up or down (px), e.g. when it wraps onto two lines.
- * hashtag: the couple's hashtag, under the last event ("Dance with us, post with …").
+ * hashtag: the couple's hashtag, under the last event, after hashtagLead.
  */
-export default function SgSchedule({ id = "sg-schedule", title = "Schedule of Events", items = [], rose = SG_ART.rose, hashtag }) {
+export default function SgSchedule({ id = "sg-schedule", title = "Schedule of Events", items = [], hashtag, hashtagLead = "Dance with us, post with" }) {
+  const art = useArt();
   const dayOf = items.some((item) => item.day) ? (item) => item.day || "" : (item, i) => fixedDay(i);
   const ys = dotYs(items, dayOf);
   const dotY = (i) => ys[i] ?? FIRST;
@@ -36,8 +37,8 @@ export default function SgSchedule({ id = "sg-schedule", title = "Schedule of Ev
   const fade = (i) => ({ style: "fadein", dur: 1.5, delay: [0, 0.1, 0.1, 0.3, 0.4][i] ?? 0.4 });
 
   return <Artboard id={id} height={height} mHeight={height} label="Schedule">
-    <El x={-147} y={-20} w={744} h={346}><img className={g.stretch} src={SG_ART.paperTop} alt="" /></El>
-    <El x={-147} y={321} w={744} h={height - 311}><img className={g.stretch} src={SG_ART.paperBottom} alt="" /></El>
+    <El x={-147} y={-20} w={744} h={346}><img className={g.stretch} src={art.paperTop} alt="" /></El>
+    <El x={-147} y={321} w={744} h={height - 311}><img className={g.stretch} src={art.paperBottom} alt="" /></El>
     <El x={-55} y={45} w={560} h={64}><h2 className={`${g.text} ${g.title}`}>{title}</h2></El>
     <ol className={s.list}>
       {items.map((item, i) => <li key={i}>
@@ -49,10 +50,10 @@ export default function SgSchedule({ id = "sg-schedule", title = "Schedule of Ev
         <El x={221} y={dotY(i)} w={8} h={8} m={{ x: 220 }}><i className={s.dot} /></El>
       </li>)}
     </ol>
-    {hashtag && <El x={45} y={last + 55} w={360} h={56} appear={{ style: "fadein", dur: 1.5 }}><SgHashtag tag={hashtag} lead="Dance with us, post with" /></El>}
+    {hashtag && <El x={45} y={last + 55} w={360} h={56} appear={{ style: "fadein", dur: 1.5 }}><SgHashtag tag={hashtag} lead={hashtagLead} /></El>}
     {segments.map(({ from, to }, k) => <El key={k} x={224} y={from} w={2} h={Math.max(0, to - from)} m={{ x: 223 }} className={s.line} />)}
-    <El x={198} y={185} w={55} h={50} m={{ x: 197 }} z={8} steps={walk}><img src={rose} alt="" /></El>
-    <El x={350} y={56} w={78} h={41} m={{ x: 342 }} appear={{ style: "fadeinright", dur: 2, dist: 40 }}><img src={SG_ART.flourishRight} alt="" /></El>
-    <El x={21} y={56} w={79} h={41} m={{ x: 31 }} appear={{ style: "fadeinleft", dur: 2, dist: 40 }}><img src={SG_ART.flourishLeft} alt="" /></El>
+    <El x={198} y={185} w={55} h={50} m={{ x: 197 }} z={8} steps={walk}><img src={art.rose} alt="" /></El>
+    <El x={350} y={56} w={78} h={41} m={{ x: 342 }} appear={{ style: "fadeinright", dur: 2, dist: 40 }}><img src={art.flourishRight} alt="" /></El>
+    <El x={21} y={56} w={79} h={41} m={{ x: 31 }} appear={{ style: "fadeinleft", dur: 2, dist: 40 }}><img src={art.flourishLeft} alt="" /></El>
   </Artboard>;
 }

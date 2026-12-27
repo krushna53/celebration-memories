@@ -21,7 +21,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { otherDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 import { SiteShell } from "@/components/layout/site-shell";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -173,7 +173,8 @@ const FEATURE_GROUPS = [
  * exist on it.
  */
 export const PLATFORM_NAV_LINKS = [
-  { label: "Weddings", href: weddingDesignsHref, isNew: true },
+  // the EveryMoment Wedding home page
+  { label: "Weddings", href: weddingInvitationsHref, isNew: true },
   { label: "Birthdays & Events", href: otherDesignsHref },
   { label: "Corporate Events", href: "/corporate" },
   { label: "Email Campaigns", href: "/email-campaigns", isNew: true },

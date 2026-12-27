@@ -55,3 +55,6 @@ ios/App/App.xcodeproj/project.xcworkspace/xcuserdata
 
 # AI wedding video jobs saved on a local machine (Netlify uses Blobs)
 .local-ai-video/
+
+# Invitation studio data saved on a local machine (Netlify uses Blobs)
+.local-invite-studio/

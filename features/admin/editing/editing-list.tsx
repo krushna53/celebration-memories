@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { ExternalLink, Loader2, UserPlus } from "lucide-react";
 
 import {
-  clearWeddingNameChangeAction, extendEventEditingAction, freezeEventEditingAction, saveEditWindowSettingsAction, setEventFreeUntilAction,
+  addWebsiteSealAction, clearWeddingNameChangeAction, extendEventEditingAction, freezeEventEditingAction, saveEditWindowSettingsAction, setEventFreeUntilAction,
 } from "@/features/admin/editing/actions";
 import { formatEventDate, formatEventTime } from "@/lib/timezone";
 import type { EditWindowEvent, EditWindowSettings } from "@/services/event-edit-window";
@@ -17,7 +17,7 @@ const field = "rounded-lg border border-navy-950/15 px-3 py-2 text-sm";
  * Owner-only (app/admin/(dashboard)/editing): how long customers may edit their published event pages for free,
  * a free period for everyone, and per-event dates. Once a window closes, editing costs the unlock fee.
  */
-export function EditingList({ events, settings, unlockPrice }: { events: EditWindowEvent[]; settings: EditWindowSettings; unlockPrice: string }) {
+export function EditingList({ events, settings, seals, unlockPrice }: { events: EditWindowEvent[]; settings: EditWindowSettings; seals: Record<string, { used: number; allowed: number } | null>; unlockPrice: string }) {
   const [form, setForm] = useState({ ...settings, freeFrom: settings.freeFrom ?? "", freeUntil: settings.freeUntil ?? "" });
   const [dates, setDates] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -85,6 +85,11 @@ export function EditingList({ events, settings, unlockPrice }: { events: EditWin
                       <div className="text-xs text-navy-700/60">{item.hostEmail ?? "No host yet"}{item.guidedWedding ? " · wedding design" : ""}</div>
                       {item.guidedWedding && live && <Link href={`/admin/members?event=${item.id}&add=1`}
                         className={`${button} mt-1.5 inline-flex items-center gap-1`}><UserPlus size={13} aria-hidden="true" /> Add user</Link>}
+                      {seals[item.id] && <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-navy-700/80">
+                        Wax seals used: {seals[item.id]!.used} of {seals[item.id]!.allowed}
+                        <button type="button" className={button} disabled={busy === `seal-${item.id}`}
+                          onClick={() => run(`seal-${item.id}`, () => addWebsiteSealAction(item.id), `One more seal for ${item.title}.`)}>+1 seal</button>
+                      </div>}
                       {item.namesChangedAt && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-700">
                         Both names changed after publishing
                         <button type="button" className={button} disabled={busy === `ok-${item.id}`}

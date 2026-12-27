@@ -39,7 +39,7 @@ export async function GET(): Promise<Response> {
 
 - [Homepage](${SITE_URL}/) — what the platform is and how it works
 ${LANDING_PAGES.map((page) => `- [${page.linkLabel}](${SITE_URL}/${page.slug}) — ${page.description}`).join("\n")}
-- [Wedding invitation designs](${SITE_URL}/designs/wedding) — the wedding design gallery
+- [Wedding invitation designs](${SITE_URL}/weddings/designs) — the wedding design gallery
 - [Sample wedding websites](${SITE_URL}/wedding/webpages) — working samples with fictional couples
 - [Browse public events](${SITE_URL}/events) — live example event sites
 - [Pricing](${SITE_URL}/pricing) — plans for hosts

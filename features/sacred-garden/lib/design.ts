@@ -5,10 +5,12 @@ import { DEFAULT_EVENT_TIMEZONE, utcIsoToZonedInputValue } from "@/lib/timezone"
 import type { EventRecord } from "@/types/event";
 import { publicMediaUrl } from "@/services/uploads";
 import { FORM_GROUPS, formDefaults, sampleDefaults } from "@/features/sacred-garden/lib/invitation-form";
+import { isChanged, PAGE_PARTS } from "@/features/sacred-garden/lib/page-parts";
 
 /**
  * The Sacred Garden create-page design as it is kept on the event
- * (events.design_config): one string per form field. Pictures, video and
+ * (events.design_config): one string per form field, plus the words and pictures the couple changed on
+ * the page itself (lib/page-parts.js; what is not there is the design's own). Pictures, video and
  * music the couple uploaded live in Storage and are stored as
  * "media:<bucket>/<path>" refs, turned into signed links only when shown.
  */
@@ -29,6 +31,8 @@ const SPECS: Map<string, FieldSpec> = new Map(
 // set by the create page itself, not typed by the couple
 SPECS.set("envelopeFilm", { type: "url" });
 SPECS.set("envelopeLetters", { type: "text" });
+const PARTS = new Map(Object.values(PAGE_PARTS).flat().map((part) => [part.key, part as { type: string; value: string }]));
+for (const [key, { type }] of PARTS) SPECS.set(key, { type });
 
 /** A site path ("/invite-art/…") or an https link — never data:, javascript: or a protocol-relative "//". */
 const isLink = (value: string) => /^https:\/\/[^\s]+$/i.test(value) || /^\/(?!\/)[^\s]*$/.test(value);
@@ -51,7 +55,8 @@ export function cleanDesign(input: unknown, eventId: string): Design {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid website data.");
   const design: Design = {};
   for (const [key, spec] of SPECS) {
-    const raw = (input as Record<string, unknown>)[key];
+    const raw = (input as Record<string, unknown>)[key], part = PARTS.get(key);
+    if (part && (typeof raw !== "string" || !isChanged(part, raw.trim()))) continue;
     const value = typeof raw === "string" ? raw.trim() : String((formDefaults as Record<string, unknown>)[key] ?? "");
     if (value.length > MAX_TEXT) throw new Error(`"${key}" is too long.`);
     if (spec.type === "select" && !spec.choices?.includes(value)) throw new Error(`Pick one of the choices for "${key}".`);

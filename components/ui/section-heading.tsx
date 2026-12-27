@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 interface SectionHeadingProps {
-  eyebrow?: string;
-  title: string;
+  eyebrow?: ReactNode;
+  title: ReactNode;
   description?: string;
   align?: "center" | "left";
   /** "light" = dark text for light backgrounds, "dark" = light text for dark/navy backgrounds. */

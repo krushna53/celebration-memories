@@ -16,6 +16,8 @@ const HIDDEN_ON_EXACT = ["/"];
 const HIDDEN_ON_PREFIXES = [
   "/events/",
   "/wedding/",
+  "/weddings/websites/wedding-",
+  "/weddings/websites/create/frame",
   "/invite/",
   "/event-day/",
   "/games/",
@@ -50,7 +52,7 @@ export function ConciergeHelpBanner() {
   // Template previews render the full guest site, whose own fixed menu sits under this bar
   if (pathname.includes("/preview/")) return null;
   // A design's preview fills the whole screen and would cover the bar (its checkout page keeps it)
-  if (/^\/designs\/wedding\/[^/]+$/.test(pathname)) return null;
+  if (/^\/weddings\/designs\/[^/]+$/.test(pathname)) return null;
   return <ConciergeHelpBar pathname={pathname} />;
 }
 
