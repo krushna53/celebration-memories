@@ -8,13 +8,14 @@ import { getReelSettings, listReelGuests, listReelPool, listReelReferences } fro
 import { ReelsManager } from "@/features/admin/reels/reels-manager";
 import { NoEventState } from "@/features/admin/components/no-event-state";
 import { getSegmentCopy } from "@/lib/event-segment";
+import { videoAllowance } from "@/services/video-tokens";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Guest Reels — personalised 9:16 videos for each guest, of the photos
- * they're in with the guest of honour. Owner + client hosts (client
- * renders are capped per event, events.guest_reel_render_limit). See
+ * they're in with the guest of honour. Owner + client hosts (hosts
+ * use the event's included reels, then video tokens). See
  * services/guest-reels.ts for the full flow.
  */
 export default async function AdminReelsPage() {
@@ -24,6 +25,7 @@ export default async function AdminReelsPage() {
   const event = admin ? await resolveAdminEvent(admin) : null;
   if (!event) return <NoEventState />;
 
+  const allowance = admin?.role === "client" ? await videoAllowance(event.id, "guest_reel", admin.id) : null;
   const [settings, guests, pool, references] = await Promise.all([
     getReelSettings(event.id),
     listReelGuests(event.id),
@@ -45,11 +47,11 @@ export default async function AdminReelsPage() {
           hostedBy={event.hostedBy}
           eventEnded={Date.parse(event.endAt) < Date.now()}
           siteUrl={SITE_URL}
-          isOwner={admin?.role === "owner"}
           settings={settings}
           guests={guests}
           pool={pool}
           references={references}
+          allowance={allowance}
         />
       </div>
     </div>

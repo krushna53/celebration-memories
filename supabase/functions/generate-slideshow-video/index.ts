@@ -1,4 +1,5 @@
-import { isEventClient } from "../_shared/event-member.ts";
+import { eventClientId, isDraftJob } from "../_shared/event-member.ts";
+import { chargeForVideo, editSeconds, friendlyRenderError } from "../_shared/video-charge.ts";
 // Supabase Edge Function — submits a Slideshow Video render request to
 // Shotstack (https://shotstack.io), an external video-editing API.
 //
@@ -12,8 +13,10 @@ import { isEventClient } from "../_shared/event-member.ts";
 //
 // The `slideshow_video_jobs` row is created up front by the Next.js
 // Server Action (startSlideshowVideoAction in
-// features/admin/slideshow/actions.ts) — that's where the per-event
-// quota check for client-role admins happens. This function picks up
+// features/admin/slideshow/actions.ts). Included videos and tokens are
+// taken here (chargeForVideo), because only this function knows how long
+// the video really is. Drafts without an account have their own cap in
+// features/start/actions/slideshow.ts. This function picks up
 // that job by id, builds the Shotstack JSON timeline from the photos/
 // captions/audio the browser sends, submits it, and records the
 // resulting Shotstack render id on the job row.
@@ -21,24 +24,11 @@ import { isEventClient } from "../_shared/event-member.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-interface SlideInput {
-  url: string;
-  captionTitle: string | null;
-  captionSubtitle: string | null;
-}
+import { buildSlideshowEdit, MAX_SLIDES, type SlideshowEditInput } from "./edit.ts";
 
-interface RequestBody {
+interface RequestBody extends SlideshowEditInput {
   jobId: string;
   eventId: string;
-  slides: SlideInput[];
-  secondsPerPhoto: number;
-  audioUrl: string | null;
-  showCaptions: boolean;
-  theme: {
-    primaryColor: string;
-    secondaryColor: string;
-    fontFamily: string;
-  };
 }
 
 const corsHeaders: Record<string, string> = {
@@ -53,30 +43,6 @@ function jsonResponse(body: unknown, status: number): Response {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
-
-/** Minimal HTML-escaping for admin-entered timeline text before it's interpolated into Shotstack's `html` asset field. */
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/** "#c9a227" -> "rgba(201,162,39,alpha)" — Shotstack's HTML asset `background` accepts rgba() for a translucent caption bar. */
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace("#", "");
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-  const r = parseInt(full.slice(0, 2), 16) || 0;
-  const g = parseInt(full.slice(2, 4), 16) || 0;
-  const b = parseInt(full.slice(4, 6), 16) || 0;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-const WIDTH = 1280;
-const HEIGHT = 720;
-const EFFECTS = ["zoomIn", "slideLeft", "slideRight", "zoomOut", "slideUp", "slideDown"];
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -93,9 +59,13 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ success: false, error: "Invalid request body" }, 400);
   }
 
-  const { jobId, eventId, slides, secondsPerPhoto, audioUrl, showCaptions, theme } = body;
+  const { jobId, eventId, slides, secondsPerPhoto, audioUrl, showCaptions, theme, format } = body;
   if (!jobId || !eventId || !Array.isArray(slides) || slides.length === 0) {
     return jsonResponse({ success: false, error: "Missing jobId, eventId, or slides" }, 400);
+  }
+
+  if (slides.length > MAX_SLIDES) {
+    return jsonResponse({ success: false, error: `Please choose ${MAX_SLIDES} photos or fewer.` }, 400);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -115,9 +85,9 @@ Deno.serve(async (req: Request) => {
 
   const { data: job, error: lookupError } = await supabase
     .from("slideshow_video_jobs")
-    .select("status, event_id")
+    .select("status, event_id, admin_id")
     .eq("id", jobId)
-    .maybeSingle<{ status: string; event_id: string }>();
+    .maybeSingle<{ status: string; event_id: string; admin_id: string | null }>();
 
   if (lookupError) {
     console.error(`generate-slideshow-video: lookup failed for job ${jobId}:`, lookupError.message);
@@ -126,7 +96,8 @@ Deno.serve(async (req: Request) => {
   if (!job) {
     return jsonResponse({ success: false, error: "Job not found" }, 404);
   }
-  if (!await isEventClient(req, job.event_id)) return jsonResponse({ success: false, error: "Event team access required" }, 403);
+  const hostId = await eventClientId(req, job.event_id);
+  if (!hostId && !await isDraftJob(job)) return jsonResponse({ success: false, error: "Event team access required" }, 403);
   if (job.event_id !== eventId) {
     return jsonResponse({ success: false, error: "Job/event mismatch" }, 400);
   }
@@ -140,68 +111,15 @@ Deno.serve(async (req: Request) => {
       .from("slideshow_video_jobs")
       .update({ status: "error", error_message: message.slice(0, 2000), updated_at: new Date().toISOString() })
       .eq("id", jobId);
-    return jsonResponse({ success: false, error: message }, 502);
+    return jsonResponse({ success: false, error: friendlyRenderError(message) }, 502);
   }
 
-  // Each clip starts slightly before the previous one ends so the fade
-  // transitions actually crossfade rather than cut — same timing trick
-  // Shotstack's own image-slideshow example uses.
-  const seconds = Math.max(1, secondsPerPhoto || 3);
-  const overlap = Math.min(1, seconds / 3);
+  const edit = buildSlideshowEdit({ slides, secondsPerPhoto, audioUrl, showCaptions, theme, format });
 
-  const imageClips = slides.map((slide, i) => ({
-    asset: { type: "image", src: slide.url },
-    start: Number((i * (seconds - overlap)).toFixed(2)),
-    length: seconds,
-    effect: EFFECTS[i % EFFECTS.length],
-    transition: { in: "fade", out: "fade" },
-  }));
-
-  const captionClips = showCaptions
-    ? slides
-        .map((slide, i) => {
-          if (!slide.captionTitle) return null;
-          const html = [
-            `<p class="title">${escapeHtml(slide.captionTitle)}</p>`,
-            slide.captionSubtitle ? `<p class="sub">${escapeHtml(slide.captionSubtitle)}</p>` : "",
-          ].join("");
-          const css = [
-            `.title{font-family:'${theme.fontFamily}',serif;color:${theme.primaryColor};font-size:34px;font-weight:600;margin:0;}`,
-            `.sub{font-family:'${theme.fontFamily}',serif;color:#ffffff;font-size:19px;font-weight:400;margin:4px 0 0;opacity:0.9;}`,
-          ].join(" ");
-          const clipStart = Number((i * (seconds - overlap)).toFixed(2));
-          return {
-            asset: {
-              type: "html",
-              html,
-              css,
-              width: WIDTH,
-              height: 160,
-              background: hexToRgba(theme.secondaryColor, 0.55),
-              position: "bottom",
-            },
-            start: clipStart,
-            length: seconds,
-            position: "bottom",
-            offset: { y: 0.04 },
-          };
-        })
-        .filter((c): c is NonNullable<typeof c> => c !== null)
-    : [];
-
-  const tracks: unknown[] = [];
-  if (captionClips.length > 0) tracks.push({ clips: captionClips });
-  tracks.push({ clips: imageClips });
-
-  const timeline: Record<string, unknown> = { tracks };
-  if (audioUrl) {
-    timeline.soundtrack = { src: audioUrl, effect: "fadeInFadeOut" };
+  if (hostId) {
+    const refused = await chargeForVideo(supabase, { kind: "slideshow", jobId, eventId, adminId: hostId, seconds: editSeconds(edit) });
+    if (refused) return jsonResponse({ success: false, error: refused.error }, refused.status);
   }
-
-  const edit = {
-    timeline,
-    output: { format: "mp4", size: { width: WIDTH, height: HEIGHT } },
-  };
 
   let shotstackId: string;
   try {

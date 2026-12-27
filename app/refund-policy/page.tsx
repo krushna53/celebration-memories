@@ -26,6 +26,10 @@ const SECTIONS: { title: string; body: string }[] = [
     body: "An Event Mailer plan is paid one month at a time and doesn't renew by itself, so there's nothing to cancel: simply don't pay for another month. You can ask for a full refund within 7 days of paying if you haven't sent any emails since that payment. Your account then moves to the Free plan, and your contacts and campaigns are kept.",
   },
   {
+    title: "Video tokens",
+    body: "Video tokens are bought once and don't expire. If a video fails to render, its tokens go back to your balance by themselves. You can ask for a full refund of a token pack within 7 days of paying if you haven't used any tokens since that payment.",
+  },
+  {
     title: "Promo codes and free access",
     body: "Access granted through a promo code (e.g., a launch offer) was not paid for, so there's nothing to refund if that code is later withdrawn or expires.",
   },

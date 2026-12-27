@@ -295,9 +295,12 @@ export async function saveVideoEditDraft(params: {
       .from("video_edit_jobs")
       .update({ title: params.title, edit_json: params.editJson, updated_at: new Date().toISOString() })
       .eq("id", params.jobId)
+      .eq("event_id", params.eventId)
       .eq("status", "draft");
     if (error) throw new Error(`Failed to save draft: ${error.message}`);
-    return params.jobId;
+    // After a failed render the edit carries on as a new draft, so it can be rendered again.
+    const { data: job } = await supabaseAdmin().from("video_edit_jobs").select("status").eq("id", params.jobId).eq("event_id", params.eventId).maybeSingle<{ status: string }>();
+    if (job?.status !== "error") return params.jobId;
   }
 
   const { data, error } = await supabaseAdmin()
@@ -427,26 +430,4 @@ export async function setVideoEditJobLiveOnBigScreen(eventId: string, jobId: str
     .update({ highlight_reel_path: job.result_path })
     .eq("id", eventId);
   if (eventError) throw new Error(`Failed to update Big Screen video: ${eventError.message}`);
-}
-
-// ---------------------------------------------------------------------------
-// Quota — mirrors services/slideshow-video-generations.ts exactly, just for
-// this feature's own generations table + events.video_editor_generation_limit.
-// ---------------------------------------------------------------------------
-
-export async function countVideoEditGenerations(eventId: string): Promise<number> {
-  const { count, error } = await supabaseAdmin()
-    .from("video_edit_generations")
-    .select("id", { count: "exact", head: true })
-    .eq("event_id", eventId);
-
-  if (error) throw new Error(`Failed to count video edit generations: ${error.message}`);
-  return count ?? 0;
-}
-
-export async function recordVideoEditGeneration(eventId: string, adminId: string): Promise<void> {
-  const { error } = await supabaseAdmin()
-    .from("video_edit_generations")
-    .insert({ event_id: eventId, admin_id: adminId });
-  if (error) throw new Error(`Failed to record video edit generation: ${error.message}`);
 }

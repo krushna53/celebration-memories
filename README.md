@@ -859,6 +859,11 @@ event — the owner is exempt. Raise or lower it per event with:
 update events set slideshow_video_generation_limit = 15 where slug = 'your-event-slug';
 ```
 
+After the included videos, hosts pay with video tokens (`/admin/video-tokens`,
+Cashfree). Prices are in `lib/video-tokens.ts`. Release order for the first
+deploy: migration `20261228100000_video_tokens.sql`, then the Edge Functions
+`generate-slideshow-video` and `render-video-edit`, then the website.
+
 **How generation actually runs:** this used to render entirely in the
 browser via `<canvas>` + `MediaRecorder` (free, but WebM-only,
 download-only, no text overlays). It now renders server-side through

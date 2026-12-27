@@ -3,6 +3,7 @@ import "server-only";
 
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { friendlyRenderError } from "@/lib/video-tokens";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { signedMediaPath } from "@/lib/media-url";
 import { SITE_URL } from "@/lib/constants";
@@ -91,34 +92,26 @@ export interface ReelSettings {
   honoreePhotoUrl: string | null;
   honoreeConsentAt: string | null;
   music: ReelMusicKey;
-  renderLimit: number;
-  rendersUsed: number;
 }
 
 export async function getReelSettings(eventId: string): Promise<ReelSettings> {
   const client = supabaseAdmin();
-  const [{ data, error }, rendersUsed] = await Promise.all([
-    client
-      .from("events")
-      .select("guest_reels_enabled, reel_honoree_photo_path, reel_honoree_consent_at, reel_music, guest_reel_render_limit")
-      .eq("id", eventId)
-      .maybeSingle<{
-        guest_reels_enabled: boolean;
-        reel_honoree_photo_path: string | null;
-        reel_honoree_consent_at: string | null;
-        reel_music: string;
-        guest_reel_render_limit: number;
-      }>(),
-    countReelRenders(eventId),
-  ]);
+  const { data, error } = await client
+    .from("events")
+    .select("guest_reels_enabled, reel_honoree_photo_path, reel_honoree_consent_at, reel_music")
+    .eq("id", eventId)
+    .maybeSingle<{
+      guest_reels_enabled: boolean;
+      reel_honoree_photo_path: string | null;
+      reel_honoree_consent_at: string | null;
+      reel_music: string;
+    }>();
   if (error) throw new Error(`Failed to load reel settings: ${error.message}`);
   return {
     enabled: data?.guest_reels_enabled ?? false,
     honoreePhotoUrl: data?.reel_honoree_photo_path ? signedMediaPath("photos", data.reel_honoree_photo_path) : null,
     honoreeConsentAt: data?.reel_honoree_consent_at ?? null,
     music: resolveReelMusic(data?.reel_music),
-    renderLimit: data?.guest_reel_render_limit ?? 60,
-    rendersUsed,
   };
 }
 
@@ -580,21 +573,12 @@ export async function listReelGuests(eventId: string): Promise<ReelGuest[]> {
             status: reel.status,
             videoUrl: reel.result_path ? signedMediaPath("videos", reel.result_path) : null,
             shareToken: reel.share_token,
-            error: reel.error_message,
+            error: reel.error_message && friendlyRenderError(reel.error_message),
             photoCount: reel.photo_count,
           }
         : null,
     };
   });
-}
-
-export async function countReelRenders(eventId: string): Promise<number> {
-  const { data } = await supabaseAdmin()
-    .from("guest_reels")
-    .select("render_count")
-    .eq("event_id", eventId)
-    .returns<{ render_count: number }[]>();
-  return (data ?? []).reduce((sum, r) => sum + r.render_count, 0);
 }
 
 /** Template accent for names/rules; very dark accents (e.g. Minimal White's near-black) fall back to gold so text stays visible on the dark outro. */
@@ -606,7 +590,7 @@ function reelTheme(templateSlug: string) {
   return { accent: luminance < 0.25 || Number.isNaN(luminance) ? "#d4af37" : template.primaryColor, dark: "#0f1424" };
 }
 
-export type QueueReelResult = { ok: true; reelId: string } | { ok: false; reason: string };
+export type QueueReelResult = { ok: true; reelId: string; chargeRef: string; seconds: number } | { ok: false; reason: string };
 
 /**
  * Builds the guest's reel edit from their face matches and stores it on
@@ -739,7 +723,7 @@ export async function queueGuestReel(event: EventRecord, inviteeId: string, admi
       .eq("id", existing.id);
     if (error) throw new Error(`Failed to queue reel: ${error.message}`);
     // The old video stays visible until the new one replaces it (result_path is swapped by the Edge Function).
-    return { ok: true, reelId: existing.id };
+    return { ok: true, reelId: existing.id, chargeRef: `${existing.id}:${existing.render_count + 1}`, seconds: durationSeconds };
   }
 
   const { data: created, error } = await client
@@ -757,7 +741,15 @@ export async function queueGuestReel(event: EventRecord, inviteeId: string, admi
     .select("id")
     .single<{ id: string }>();
   if (error || !created) throw new Error(`Failed to queue reel: ${error?.message}`);
-  return { ok: true, reelId: created.id };
+  return { ok: true, reelId: created.id, chargeRef: `${created.id}:1`, seconds: durationSeconds };
+}
+
+/** Marks a queued reel as not made. The guest's previous reel, if any, stays available. */
+export async function failGuestReel(reelId: string, message: string): Promise<void> {
+  const { error } = await supabaseAdmin().from("guest_reels")
+    .update({ status: "error", error_message: message, updated_at: new Date().toISOString() })
+    .eq("id", reelId).eq("status", "queued");
+  if (error) throw new Error(`Failed to update reel: ${error.message}`);
 }
 
 /** Asks the Edge Function to submit (action "submit") or check (action "status") a reel render. */

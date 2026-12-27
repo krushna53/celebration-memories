@@ -37,6 +37,7 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
   "/admin/reels",
   "/admin/life-story",
   "/admin/video-editor",
+  "/admin/video-tokens",
   "/admin/domain-search",
   "/admin/payment-settings-request",
   "/admin/rsvp-payments",

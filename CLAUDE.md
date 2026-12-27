@@ -412,6 +412,20 @@ events are indexable; published `/wedding/<slug>` sites, seeded demo vendors
 and empty directory pages are noindex; unknown root URLs are real 404s. Never
 claim Guest Reels or vertical video there. Plan: `docs/seo-plan.md`.
 
+### Video tokens (added 2026-12-27)
+
+Shotstack videos (Slideshow, Video Editor, Guest Reels) use the event's
+included ones first (`events.*_limit`), then tokens from the wallet of the
+host who starts the render: 1 per 30 s, packs in `lib/video-tokens.ts`, bought
+at `/admin/video-tokens` through Cashfree (`services/video-tokens.ts`, order
+prefix `vtoken_`). Charging is one SQL function, `start_video_charge()`, called
+right before Shotstack; a trigger refunds any job that turns to `error`, so
+never refund in code. `video_charges` has a row for every render, free ones
+included. Tokens don't pay Shotstack: the owner still tops that account up, and
+sales pause for a day after Shotstack answers "Payment Required". Life Story
+films and account-free drafts keep their own caps. Tests:
+`tests/video-tokens*.cjs`, `tests/video-render-functions.cjs`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a

@@ -1,20 +1,18 @@
 "use server";
 
 import { requireAdminForEvent } from "@/services/admin-auth";
-import { getEventById } from "@/services/events";
 import { createSlideshowVideoJob } from "@/services/slideshow-video-jobs";
-import { countSlideshowVideoGenerations } from "@/services/slideshow-video-generations";
 import { createSignedSlideshowMusicUpload, UploadValidationError } from "@/services/uploads";
 
 export type StartSlideshowVideoResult =
-  | { success: true; jobId: string; remaining: number | null }
+  | { success: true; jobId: string }
   | { success: false; error: string };
 
 /**
- * Available to both owner and client roles — but client accounts are
- * capped per event (events.slideshow_video_generation_limit, default 3;
- * owner is exempt) since this calls Shotstack's paid, per-minute-billed
- * rendering API. See services/slideshow-video-generations.ts.
+ * The event's included videos (events.slideshow_video_generation_limit) and
+ * then the host's video tokens pay for renders. Both are taken by the
+ * generate-slideshow-video Edge Function, which knows the real length —
+ * see services/video-tokens.ts.
  *
  * This ONLY creates a queued job row — the actual render is submitted to
  * Shotstack by the generate-slideshow-video Edge Function, called
@@ -38,33 +36,9 @@ export async function startSlideshowVideoAction(eventId: string): Promise<StartS
     return { success: false, error: err instanceof Error ? err.message : "Not authorized." };
   }
 
-  let remaining: number | null = null;
-
-  if (admin.role === "client") {
-    // Re-fetch by the eventId the caller passed (this event, not
-    // necessarily the flagship EVENT_SLUG one) — mirrors
-    // generateAiImageAction's pattern. This used to look up
-    // getEventBySlug(EVENT_SLUG) unconditionally, which meant a client
-    // scoped to any other event got the flagship event's limit checked
-    // instead of their own — same class of bug as the resolveAdminEvent
-    // fix (lib/admin-event.ts), just for a quota check rather than data
-    // access.
-    const event = await getEventById(eventId);
-    const limit = event?.slideshowVideoGenerationLimit ?? 3;
-    const used = await countSlideshowVideoGenerations(eventId);
-
-    if (used >= limit) {
-      return {
-        success: false,
-        error: `You've reached the Slideshow Video limit for this event (${limit}). Contact your site admin to raise it.`,
-      };
-    }
-    remaining = limit - used - 1;
-  }
-
   try {
     const jobId = await createSlideshowVideoJob({ eventId, adminId: admin.id });
-    return { success: true, jobId, remaining };
+    return { success: true, jobId };
   } catch (err) {
     console.error("startSlideshowVideoAction: failed to create job row:", err);
     return { success: false, error: "Something went wrong starting the render. Please try again." };

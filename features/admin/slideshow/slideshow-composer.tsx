@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Check, Download, Film, ImagePlus, Loader2, Music, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { useSlideshowVideoJob } from "@/hooks/use-slideshow-video-job";
+import { useSlideshowVideoJob, type SlideshowFormat } from "@/hooks/use-slideshow-video-job";
 import { requestSlideshowMusicUploadUrlAction, startSlideshowVideoAction } from "@/features/admin/slideshow/actions";
 import { confirmShareVideoUploadAction, type AdminActionResult } from "@/features/admin/event-settings/actions";
+import { canRenderVideo, VideoAllowanceNote } from "@/features/admin/video-tokens/video-allowance-note";
+import type { VideoAllowance } from "@/lib/video-tokens";
 import type { SlideSource } from "@/types/content";
 
 /** See AiImageActions's doc comment — same override pattern for the self-serve wizard. */
@@ -26,14 +29,38 @@ const DEFAULT_ACTIONS: SlideshowActions = {
 interface SlideshowComposerProps {
   eventId: string;
   slides: SlideSource[];
-  /** Non-null only for client-role admins — owner has no cap. */
-  quota: { used: number; limit: number } | null;
+  /** Included videos and tokens left; null for drafts without an account and the platform owner. */
+  allowance: VideoAllowance | null;
   theme: { primaryColor: string; secondaryColor: string; fontFamily: string };
   actions?: SlideshowActions;
   /** See ai-image-generator.tsx's matching prop for why the wizard needs this. */
   anonAuthKey?: string;
   /** See useSlideshowVideoJob's matching parameter. */
   initialVideoUrl?: string | null;
+  renderingJobId?: string | null;
+}
+
+/** Off until a real vertical render has been checked; the renderer already supports it. Publish /wedding-reel-maker with it. */
+const VERTICAL_ENABLED = false;
+
+const FORMATS: { value: SlideshowFormat; label: string; hint: string; shape: string }[] = [
+  { value: "landscape", label: "Landscape (16:9)", hint: "TV, big screen, YouTube", shape: "h-5 w-9" },
+  { value: "vertical", label: "Vertical (9:16)", hint: "Reels, WhatsApp Status", shape: "h-9 w-5" },
+];
+
+/** Width / height of a photo the page has already loaded; null if it can't be read, which the renderer handles. */
+function measureAspect(url: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const giveUp = setTimeout(() => resolve(null), 8000);
+    const finish = (aspect: number | null) => {
+      clearTimeout(giveUp);
+      resolve(aspect);
+    };
+    img.onload = () => finish(img.naturalHeight ? img.naturalWidth / img.naturalHeight : null);
+    img.onerror = () => finish(null);
+    img.src = url;
+  });
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -44,14 +71,16 @@ const STATUS_LABEL: Record<string, string> = {
 export function SlideshowComposer({
   eventId,
   slides,
-  quota,
+  allowance,
   theme,
   actions = DEFAULT_ACTIONS,
   anonAuthKey,
   initialVideoUrl = null,
+  renderingJobId = null,
 }: SlideshowComposerProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>(slides.slice(0, 8).map((p) => p.id));
   const [secondsPerPhoto, setSecondsPerPhoto] = useState(3);
+  const [format, setFormat] = useState<SlideshowFormat>("landscape");
   const [showCaptions, setShowCaptions] = useState(true);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioUploading, setAudioUploading] = useState(false);
@@ -59,22 +88,29 @@ export function SlideshowComposer({
   const [savedAsPreview, setSavedAsPreview] = useState(false);
   const audioInputRef = useRef<HTMLInputElement>(null);
 
-  const { status, error, videoUrl, remaining, generate, cancel, reset } = useSlideshowVideoJob(
+  const { status, error, videoUrl, generate, cancel, reset } = useSlideshowVideoJob(
     actions.start,
     anonAuthKey,
     initialVideoUrl,
+    renderingJobId,
   );
+
+  // Rendering, finishing and failing all change what's left.
+  const router = useRouter();
+  const hasAllowance = allowance !== null;
+  useEffect(() => {
+    if (hasAllowance && (status === "processing" || status === "done" || status === "error")) router.refresh();
+  }, [status, hasAllowance, router]);
 
   const selectedSlides = selectedIds
     .map((id) => slides.find((p) => p.id === id))
     .filter((p): p is SlideSource => Boolean(p));
 
-  // remaining comes from the hook once a render has actually been
-  // started (the Server Action computes it at job-creation time — same
-  // optimistic-decrement convention AI Image uses); falls back to the
-  // page's server-rendered quota beforehand.
-  const remainingCount = remaining ?? (quota ? quota.limit - quota.used : null);
-  const atLimit = remainingCount !== null && remainingCount <= 0;
+  // Photos crossfade, so each one after the first adds less than its full time (same overlap as the renderer's edit.ts).
+  const totalSeconds = selectedIds.length
+    ? Math.round(secondsPerPhoto + (selectedIds.length - 1) * (secondsPerPhoto - Math.min(1, secondsPerPhoto / 3)))
+    : 0;
+  const atLimit = !canRenderVideo(allowance, totalSeconds);
 
   function toggle(id: string) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -125,16 +161,20 @@ export function SlideshowComposer({
       setAudioUploading(false);
     }
 
+    const aspects = format === "vertical" ? await Promise.all(selectedSlides.map((s) => measureAspect(s.url))) : [];
+
     await generate({
       eventId,
-      slides: selectedSlides.map((s) => ({
+      slides: selectedSlides.map((s, i) => ({
         url: s.url,
         captionTitle: s.captionTitle,
         captionSubtitle: s.captionSubtitle,
+        aspect: aspects[i] ?? null,
       })),
       secondsPerPhoto,
       audioUrl,
       showCaptions,
+      format,
       theme,
     });
   }
@@ -250,8 +290,42 @@ export function SlideshowComposer({
         </section>
 
         <section className="rounded-xl border border-navy-950/10 bg-white p-4">
-          <h2 className="font-display text-lg text-navy-950">2. Timing, captions &amp; music</h2>
+          <h2 className="font-display text-lg text-navy-950">2. {VERTICAL_ENABLED ? "Shape, timing" : "Timing"}, captions &amp; music</h2>
           <div className="mt-3 grid gap-4">
+            {VERTICAL_ENABLED ? (
+            <fieldset>
+              <legend className="text-xs font-medium uppercase tracking-[0.15em] text-navy-700/70">Video shape</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {FORMATS.map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-navy-950/15 px-3 py-2 has-[:checked]:bg-gold-500/10 has-[:checked]:ring-2 has-[:checked]:ring-navy-950 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy-950"
+                  >
+                    <input
+                      type="radio"
+                      name="slideshow-format"
+                      value={option.value}
+                      checked={format === option.value}
+                      onChange={() => setFormat(option.value)}
+                      className="sr-only"
+                    />
+                    <span className="flex w-9 shrink-0 justify-center" aria-hidden="true">
+                      <span className={`rounded-sm bg-navy-950/50 ${option.shape}`} />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-medium text-navy-950">{option.label}</span>
+                      <span className="block text-xs text-navy-700/70">{option.hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {format === "vertical" ? (
+                <p className="mt-2 text-xs text-navy-700/70">
+                  Upright photos fill the screen. Wide photos are shown whole, on a blurred background.
+                </p>
+              ) : null}
+            </fieldset>
+            ) : null}
             <div>
               <label className="text-xs font-medium uppercase tracking-[0.15em] text-navy-700/70">
                 Seconds per photo
@@ -266,7 +340,7 @@ export function SlideshowComposer({
                 className="mt-2 w-full"
               />
               <p className="text-xs text-navy-700/50">
-                {secondsPerPhoto}s each · total ~{Math.round(selectedIds.length * secondsPerPhoto)}s
+                {secondsPerPhoto}s each · total ~{totalSeconds}s
               </p>
             </div>
             <label className="flex items-center gap-2 text-sm text-navy-950">
@@ -336,17 +410,10 @@ export function SlideshowComposer({
         </Button>
         {busy && status === "processing" ? (
           <button type="button" onClick={cancel} className="text-left text-xs text-navy-700/50 underline underline-offset-2">
-            Cancel
+            Stop waiting (the video keeps rendering)
           </button>
         ) : null}
-        {atLimit ? (
-          <p className="text-sm text-amber-700">
-            You&rsquo;ve used all {quota?.limit} Slideshow Video renders for this event. Contact
-            your site admin to raise the limit.
-          </p>
-        ) : remainingCount !== null ? (
-          <p className="text-xs text-navy-700/50">{remainingCount} render{remainingCount === 1 ? "" : "s"} remaining.</p>
-        ) : null}
+        {allowance ? <VideoAllowanceNote allowance={allowance} seconds={totalSeconds} /> : null}
         {/*
           Surfaced here too (not just up by the audio picker) — if the
           background-music re-upload fails, handleGenerate returns
@@ -367,9 +434,14 @@ export function SlideshowComposer({
       <div>
         <section className="sticky top-6 rounded-xl border border-navy-950/10 bg-white p-4">
           <h2 className="font-display text-lg text-navy-950">Preview</h2>
-          <div className="mt-3 flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-navy-950">
+          {/* A finished video keeps its own shape, whatever is selected on the left. */}
+          <div
+            className={`mt-3 flex items-center justify-center overflow-hidden rounded-lg bg-navy-950 ${
+              videoUrl ? "min-h-48" : format === "vertical" ? "mx-auto aspect-[9/16] max-h-[60vh]" : "aspect-video"
+            }`}
+          >
             {videoUrl ? (
-              <video src={videoUrl} controls className="h-full w-full object-contain" />
+              <video src={videoUrl} controls playsInline className="max-h-[70vh] w-full object-contain" />
             ) : (
               <p className="px-4 text-center text-sm text-white/40">
                 {busy ? "Rendering..." : "Your video will appear here once generated."}

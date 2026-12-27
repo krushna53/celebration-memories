@@ -19,6 +19,8 @@ import {
 import { cn } from "@/lib/utils";
 import { compressImage } from "@/lib/image-compression";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import type { VideoAllowance } from "@/lib/video-tokens";
+import { VideoAllowanceNote } from "@/features/admin/video-tokens/video-allowance-note";
 import { REEL_MUSIC, type ReelMusicKey } from "@/lib/reel-music";
 import { Button } from "@/components/ui/button";
 import { ConsentPhotoPicker } from "@/features/reels/consent-photo-picker";
@@ -46,7 +48,8 @@ interface ReelsManagerProps {
   hostedBy: string;
   eventEnded: boolean;
   siteUrl: string;
-  isOwner: boolean;
+  /** Included reels and tokens left; null for the platform owner. */
+  allowance: VideoAllowance | null;
   settings: ReelSettings;
   guests: ReelGuest[];
   pool: PoolPhoto[];
@@ -86,7 +89,7 @@ export function ReelsManager({
   hostedBy,
   eventEnded,
   siteUrl,
-  isOwner,
+  allowance,
   settings,
   guests: initialGuests,
   pool,
@@ -266,6 +269,7 @@ export function ReelsManager({
         `${queued} reel${queued === 1 ? "" : "s"} rendering — usually 1–3 minutes each.` +
         (skipped.length ? ` Skipped: ${skipped.map((s) => `${s.name} (${s.reason})`).join("; ")}.` : ""),
     });
+    router.refresh();
     const refreshed = await pollReelsAction(eventId);
     if (refreshed.success) setGuests(refreshed.data);
   }
@@ -523,8 +527,7 @@ export function ReelsManager({
       <Step n={6} title="Create & send reels" done={doneCount > 0}>
         <p className="mb-3 text-sm text-navy-700/70">
           Each guest gets a 9:16 video (ready for Instagram Reels and WhatsApp Status): {honoreeName}, then the photos they&apos;re
-          in together, then a thank-you from {hostedBy}.{" "}
-          {isOwner ? "" : `${Math.max(0, settings.renderLimit - settings.rendersUsed)} of ${settings.renderLimit} renders left.`}
+          in together, then a thank-you from {hostedBy}.
         </p>
         {found.length === 0 ? (
           <p className="rounded-lg border border-dashed border-navy-950/15 py-6 text-center text-sm text-navy-700/50">
@@ -593,6 +596,7 @@ export function ReelsManager({
                 {generating ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} />}
                 {generating ? "Starting…" : `Create ${selected.size} reel${selected.size === 1 ? "" : "s"}`}
               </Button>
+              {allowance ? <VideoAllowanceNote allowance={allowance} seconds={null} /> : null}
               <span className="text-xs text-navy-700/55">Re-creating a reel replaces the old one; the guest&apos;s link stays the same.</span>
             </div>
           </>
