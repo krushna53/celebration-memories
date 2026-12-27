@@ -76,7 +76,7 @@ export const STORY_VIDEOS = [
   {
     id: "story-4",
     title: "A beautiful journey",
-    couple: "Aanchal & Kunal",
+    couple: "Rhea & Nikhil",
     src: "/videos/stories/story-4.mp4",
     poster: "/videos/stories/story-4.jpg",
     duration: 24,

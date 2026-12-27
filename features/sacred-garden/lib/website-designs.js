@@ -27,8 +27,8 @@ const OTHER_DESIGNS = {
     label: "Curtain Card",
     site: { colorAccent: "#a8763a", colorText: "#3f3a2e", colorBackground: "#fbf6ea", fontBody: "Cormorant Garamond" },
     sample: {
-      blessing: "॥ श्री गणेशाय नमः ॥", groom: "Kunal", bride: "Aanchal", date: "2027-11-23T18:30",
-      groomParents: "S/O Mrs. Kavita & Mr. Rajesh Sharma", brideParents: "D/O Mrs. Anjali & Mr. Vikram Mehta",
+      blessing: "॥ श्री गणेशाय नमः ॥", groom: "Nikhil", bride: "Rhea", date: "2027-11-23T18:30",
+      groomParents: "S/O Mrs. Seema & Mr. Ashok Bansal", brideParents: "D/O Mrs. Latha & Mr. Mohan Nair",
       program: [
         "Sunday, 21st Nov", "10am | Haldi | Poolside Lawns | Wear yellow and come ready to get messy!", "4pm | Mehndi | Garden Courtyard | An afternoon of henna, music and chai.",
         "Monday, 22nd Nov", "7:30pm | Sangeet | Grand Ballroom | Dance the night away with both families.",

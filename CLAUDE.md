@@ -403,7 +403,7 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   `/templates` there) and plans `/pricing`, reels `/reels`, `/reels/create`, AI reels
   `/reels/ai`, love-story reels `/create/story`, `/reels/stories[/<id>]`, demos
   `/websites`, `/websites/demo`, `/websites/demo-garden`, and the samples `/websites/wedding-kabir-aditi`
-  (the `demo-wedding-kabir-aditi` event), `/websites/wedding-kaushik-ankita`, `/websites/wedding-kunal-aanchal`,
+  (the `demo-wedding-kabir-aditi` event), `/websites/wedding-kaushik-ankita`, `/websites/wedding-nikhil-rhea`,
   Sacred Garden maker `/websites/create`, `/journey-demo`, guest view `/preview`, `/faq`
   (all with the `/weddings` prefix). The old URLs (`/wedding-invitations/*`, `/designs/wedding/*`,
   `/cards`, `/reels/create`, `/wedding-websites/*`…) 308-redirect there (next.config.ts).

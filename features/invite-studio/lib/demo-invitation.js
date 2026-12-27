@@ -5,9 +5,9 @@ const venueQuery = "The Leela Palace Udaipur";
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 export const demoInvitation = {
-  groom: "Kunal",
-  bride: "Aanchal",
-  monogram: "K & A",
+  groom: "Nikhil",
+  bride: "Rhea",
+  monogram: "N & R",
   blessing: "॥ श्री गणेशाय नमः ॥",
   message: "We're getting married",
   date: "2026-11-23T18:30:00+05:30",
@@ -19,8 +19,8 @@ export const demoInvitation = {
   welcome: {
     message: "With the blessings of our elders and the love of our families, we joyfully invite you to celebrate the beginning of our forever. Your presence will make our day complete.",
     families: [
-      { role: "The Groom", name: "Kunal", parents: "Son of Mrs. Kavita & Mr. Rajesh Sharma" },
-      { role: "The Bride", name: "Aanchal", parents: "Daughter of Mrs. Anjali & Mr. Vikram Mehta" },
+      { role: "The Groom", name: "Nikhil", parents: "Son of Mrs. Seema & Mr. Ashok Bansal" },
+      { role: "The Bride", name: "Rhea", parents: "Daughter of Mrs. Latha & Mr. Mohan Nair" },
     ],
   },
 
@@ -73,7 +73,7 @@ export const demoInvitation = {
 
   guestInfo: [
     { icon: "car", title: "Transportation", text: "Shuttles run from Udaipur Airport and the railway station every hour on 21–24 Nov. Share your arrival time in the RSVP.", link: { href: mapsUrl("Maharana Pratap Airport Udaipur"), label: "Airport on the map" } },
-    { icon: "bed", title: "Accommodation", text: "Rooms are reserved for our guests at The Leela Palace. Mention ‘Kunal & Aanchal wedding’ when you book." },
+    { icon: "bed", title: "Accommodation", text: "Rooms are reserved for our guests at The Leela Palace. Mention ‘Nikhil & Rhea wedding’ when you book." },
     { icon: "gift", title: "Gifts", text: "Your blessings are the greatest gift. If you wish to give something, a contribution to our first home is warmly appreciated." },
   ],
 
@@ -84,11 +84,11 @@ export const demoInvitation = {
 
   closing: {
     message: "Your love, laughter and blessings mean the world to us. We can't wait to celebrate with you.",
-    hashtag: "#KunalWedsAanchal",
+    hashtag: "#NikhilWedsRhea",
     image: "/art/couples/couple-tamil-jasmine.webp",
     contacts: [
-      { label: "Groom's family", name: "Rajesh Sharma", phone: "+91 98765 43210" },
-      { label: "Bride's family", name: "Vikram Mehta", phone: "+91 91234 56789" },
+      { label: "Groom's family", name: "Ashok Bansal", phone: "+91 98765 43210" },
+      { label: "Bride's family", name: "Mohan Nair", phone: "+91 91234 56789" },
     ],
   },
 };

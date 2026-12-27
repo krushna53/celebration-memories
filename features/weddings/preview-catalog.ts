@@ -58,7 +58,7 @@ export const weddingWebsiteCatalog: readonly WeddingWebsiteDesign[] = [
   { slug: "royal-elephant", label: "Royal Elephant", description: "A wine-red folded card that opens onto a palace mandap.",
     href: `${WI}/websites/wedding-kaushik-ankita`, image: "/invites/royal-elephant/card.webp" },
   { slug: "curtain-card", label: "Curtain Card", description: "Silk curtains that part for a mountain sunset love story.",
-    href: `${WI}/websites/wedding-kunal-aanchal`, image: "/invites/curtain-card/card.webp" },
+    href: `${WI}/websites/wedding-nikhil-rhea`, image: "/invites/curtain-card/card.webp" },
 ];
 
 /** The website maker, in this design. */
