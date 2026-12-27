@@ -38,7 +38,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "Event Mailer: plans and payment",
-    body: `A paid Event Mailer plan lasts one month from each payment and doesn't renew by itself. Paying again for the same plan adds a month. Choosing another plan starts it straight away, with the unused days converted by price. If you don't pay again within ${GRACE_DAYS} days after a plan ends, you move to the Free plan; your contacts and campaigns are kept. Each plan has limits on contacts and emails, shown on the Plan & usage page.`,
+    body: `A paid Event Mailer plan lasts one month from each payment. It only renews by itself if you turn on automatic payments: you then allow Cashfree, our payment provider, to take the monthly price shown when you turned them on, by UPI Autopay or card, until you turn them off under Plan & usage. Turning them off, or changing to a plan set by us, doesn't end the days you've already paid for. Paying again for the same plan adds a month. Choosing another plan starts it straight away, with the unused days converted by price. If you don't pay again within ${GRACE_DAYS} days after a plan ends, you move to the Free plan; your contacts and campaigns are kept. Each plan has limits on contacts and emails, shown on the Plan & usage page.`,
   },
   {
     title: "Event Mailer: who you may email",

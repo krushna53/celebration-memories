@@ -6,6 +6,7 @@ import { MailerError } from "@/features/mailer/repository/types";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { requireOwner } from "@/services/admin-auth";
 import { findMailerAccount } from "@/services/mailer/plan-admin";
+import { stopAutopay } from "@/services/mailer/plan-autopay";
 import { setPlan } from "@/services/mailer/plan-usage";
 import { setSharedPause, unblockAddress } from "@/services/mailer/shared-health";
 
@@ -47,6 +48,8 @@ export async function setMailerPlanAction(email: string, plan: string): Promise<
     const tenantId = await findMailerAccount(email);
     if (!tenantId) return { success: false, error: "No host account uses that email." };
     await setPlan(tenantId, plan, owner.id);
+    // Otherwise the company would go on paying for the plan it had. A plan from here has no end date.
+    await stopAutopay(tenantId);
     revalidatePath("/admin/mailer-plans");
     return { success: true };
   } catch (err) {

@@ -48,6 +48,10 @@ export class SupabaseMailerRepository implements MailerRepository {
   planUsage = async () => notReady();
   startPlanCheckout = async () => notReady();
   checkPlanPayment = async () => notReady();
+  startAutopay = async () => notReady();
+  checkAutopay = async () => notReady();
+  stopAutopay = async () => notReady();
+  planTransactions = async () => notReady();
   uploadLogo = async () => notReady();
   resetDemoData = async () => notReady();
 }
