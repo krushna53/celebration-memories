@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { getCategoryBySlug, getCityBySlug } from "@/services/marketplace-categories";
+import { listPublicDirectoryPaths } from "@/services/marketplace-listings";
 import { SITE_NAME } from "@/lib/constants";
 
 /**
@@ -23,10 +24,12 @@ export async function buildMarketplaceDirectoryMetadata(
   subcategorySlug?: string,
 ): Promise<Metadata> {
   try {
-    const [category, subcategory, city] = await Promise.all([
+    const path = [categorySlug, citySlug, subcategorySlug].filter(Boolean).join("/");
+    const [category, subcategory, city, populatedPaths] = await Promise.all([
       getCategoryBySlug(categorySlug),
       subcategorySlug ? getCategoryBySlug(subcategorySlug) : Promise.resolve(null),
       citySlug ? getCityBySlug(citySlug) : Promise.resolve(null),
+      listPublicDirectoryPaths(),
     ]);
 
     if (!(subcategorySlug ? subcategory : category)) return { title: `Page not found | ${SITE_NAME}`, robots: { index: false } };
@@ -45,6 +48,8 @@ export async function buildMarketplaceDirectoryMetadata(
     return {
       title,
       description,
+      // An empty directory page has nothing for a searcher: keep it out until a vendor joins.
+      robots: populatedPaths.includes(path) ? undefined : { index: false, follow: true },
       openGraph: { title, description, type: "website" },
       twitter: { card: "summary", title, description },
     };

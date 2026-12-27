@@ -14,8 +14,8 @@ import CreateInvitation from "./CreateInvitation";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Create your wedding website | EveryMoment",
-  description: "Fill in your details on the left and see your wedding website take shape on the right.",
+  title: "Create Your Wedding Website with Live Preview | EveryMoment",
+  description: "Add your names, functions, venue and photos and watch your wedding website take shape as you type. No account needed to start.",
 };
 
 /**

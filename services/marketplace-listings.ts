@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getCategoryBySlug, getCategoryById } from "@/services/marketplace-categories";
 import type {
@@ -634,6 +636,62 @@ export interface PublicListingSlug {
  * `status = 'approved' AND is_paused = false` visibility rule rather
  * than reusing either existing function.
  */
+/**
+ * The fictional vendors from scripts/seed-marketplace-demo.mjs. They still show
+ * in the directory, but are kept out of search: they aren't real businesses.
+ */
+const DEMO_LISTING_SLUGS = new Set([
+  "aarav-mehta-photography",
+  "kavya-studios-films",
+  "sunrise-banquets-mumbai",
+  "dj-rohan-live",
+  "magic-by-kabir",
+]);
+
+export function isDemoListing(slug: string): boolean {
+  return DEMO_LISTING_SLUGS.has(slug);
+}
+
+/**
+ * Directory pages (without the leading slash: "photographers",
+ * "photographers/mumbai", "photographers/mumbai/wedding-photographers") that
+ * have at least one real listing — the only ones worth indexing. Follows
+ * searchListings: a listing under a subcategory also counts for its parent.
+ */
+export const listPublicDirectoryPaths = cache(async function listPublicDirectoryPaths(): Promise<string[]> {
+  const db = supabaseAdmin();
+  const { data, error } = await db.from("business_profiles").select("id, slug, city_id").eq("status", "approved").eq("is_paused", false);
+  if (error) throw new Error(`Failed to load directory listings: ${error.message}`);
+  const listings = ((data as { id: string; slug: string; city_id: string | null }[] | null) ?? []).filter((l) => !isDemoListing(l.slug));
+  if (listings.length === 0) return [];
+
+  const [links, categories, cities] = await Promise.all([
+    db.from("business_categories").select("business_id, category_id").in("business_id", listings.map((l) => l.id)),
+    db.from("marketplace_categories").select("id, slug, parent_id").eq("is_active", true),
+    db.from("marketplace_cities").select("id, slug"),
+  ]);
+  const failed = links.error ?? categories.error ?? cities.error;
+  if (failed) throw new Error(`Failed to load directory pages: ${failed.message}`);
+  const categoryById = new Map(((categories.data ?? []) as { id: string; slug: string; parent_id: string | null }[]).map((c) => [c.id, c]));
+  const citySlugById = new Map(((cities.data ?? []) as { id: string; slug: string }[]).map((c) => [c.id, c.slug]));
+  const listingById = new Map(listings.map((l) => [l.id, l]));
+
+  const paths = new Set<string>();
+  for (const link of (links.data ?? []) as { business_id: string; category_id: string }[]) {
+    const category = categoryById.get(link.category_id);
+    if (!category) continue;
+    const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
+    const top = parent ?? category;
+    const cityId = listingById.get(link.business_id)?.city_id;
+    const city = cityId ? citySlugById.get(cityId) : undefined;
+    paths.add(top.slug);
+    if (!city) continue;
+    paths.add(`${top.slug}/${city}`);
+    if (parent) paths.add(`${top.slug}/${city}/${category.slug}`);
+  }
+  return [...paths];
+});
+
 export async function listAllPublicListingSlugs(): Promise<PublicListingSlug[]> {
   const { data, error } = await supabaseAdmin()
     .from("business_profiles")
@@ -641,7 +699,7 @@ export async function listAllPublicListingSlugs(): Promise<PublicListingSlug[]> 
     .eq("status", "approved")
     .eq("is_paused", false);
   if (error) throw new Error(`Failed to load public listings: ${error.message}`);
-  return (data as { slug: string; updated_at: string }[] | null ?? []).map((row) => ({
+  return (data as { slug: string; updated_at: string }[] | null ?? []).filter((row) => !isDemoListing(row.slug)).map((row) => ({
     slug: row.slug,
     updatedAt: row.updated_at,
   }));

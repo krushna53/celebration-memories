@@ -174,16 +174,21 @@ const FEATURE_GROUPS = [
  */
 export const PLATFORM_NAV_LINKS = [
   // the EveryMoment Wedding home page
-  { label: "Weddings", href: weddingInvitationsHref },
-  // birthday, reunion, workshop: everything but weddings
-  { label: "Sample Events", href: otherDesignsHref },
-  { label: "Corporate", href: "/corporate" },
-  { label: "AI Image Tool", href: "/ai-invitation-image" },
-  { label: "Build RSVP / Form", href: "/forms/new" },
-  { label: "Discover", href: "/discover" },
-  { label: "Templates", href: "/templates/submit" },
-  { label: "Who Can Do What", href: "/roles" },
-  { label: "Contact", href: "/contact" },
+  { label: "Weddings", href: weddingInvitationsHref, isNew: true },
+  { label: "Birthdays & Events", href: otherDesignsHref },
+  { label: "Corporate Events", href: "/corporate" },
+  { label: "Email Campaigns", href: "/email-campaigns", isNew: true },
+  {
+    label: "Free Tools",
+    href: "/ai-invitation-image",
+    children: [
+      { label: "AI Invitation Maker", href: "/ai-invitation-image" },
+      { label: "RSVP Form Builder", href: "/forms/new" },
+    ],
+  },
+  { label: "Find Vendors", href: "/discover" },
+  { label: "Pricing", href: "/pricing" },
+  // Submit a Template, Who Can Do What and Contact are in the footer.
 ] as const;
 
 /**
@@ -204,6 +209,9 @@ export async function PlatformMarketingContent() {
           <Reveal>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">
               EveryMoment
+              <span className="mt-3 block text-2xl leading-snug sm:text-3xl lg:text-4xl">
+                Digital invitations, wedding websites &amp; RSVP
+              </span>
             </h1>
             <p className="mt-3 font-display text-xl italic text-gold-300 sm:text-2xl">
               Every Moment Matters.

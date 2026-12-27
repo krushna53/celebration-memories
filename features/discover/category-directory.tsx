@@ -32,13 +32,13 @@ export async function CategoryDirectory({
   const activeCategorySlug = subcategorySlug ?? categorySlug;
   const category = await getCategoryBySlug(activeCategorySlug);
 
-  if (!category) {
-    // These routes catch every address no other page has, so this is usually a mistyped link: the site's 404 page.
-    notFound();
-  }
+  // These routes catch every unknown address on the site (/anything), so an
+  // unknown category or city must be a real 404, not an "empty" 200 page.
+  if (!category) notFound();
 
   const [allCategories, allCities] = await Promise.all([listAllCategories(), listAllCities()]);
   const topLevel = category.parentId ? allCategories.find((c) => c.id === category.parentId) : category;
+  if (citySlug && !allCities.some((c) => c.slug === citySlug)) notFound();
   const siblings = allCategories.filter((c) => c.parentId === topLevel?.id);
 
   const page = Number(searchParams.page) || 1;

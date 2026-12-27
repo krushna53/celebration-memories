@@ -47,6 +47,7 @@ export function buildOrganizationJsonLd(): JsonLdObject {
     description:
       "A premium, mobile-first digital invitation and guest-memory platform for birthdays, weddings, anniversaries, retirements, baby showers, and corporate events — unique guest links, live RSVP, and a shared wall of photos, videos, and messages.",
     logo: `${SITE_URL}/icon-512.png`,
+    sameAs: ["https://www.instagram.com/everymoment.in/"],
   };
 }
 
@@ -61,6 +62,22 @@ export function buildWebsiteJsonLd(): JsonLdObject {
       target: `${SITE_URL}/discover?q={search_term_string}`,
       "query-input": "required name=search_term_string",
     },
+  };
+}
+
+export function buildFaqJsonLd(faqs: readonly { q: string; a: string }[]): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+  };
+}
+
+export function buildBreadcrumbJsonLd(items: readonly { name: string; url: string }[]): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map(({ name, url }, index) => ({ "@type": "ListItem", position: index + 1, name, item: url })),
   };
 }
 

@@ -2,34 +2,34 @@ import type { MetadataRoute } from "next";
 
 import { SITE_URL } from "@/lib/constants";
 import { listPublicEvents } from "@/services/events";
-import { listAllPublicListingSlugs } from "@/services/marketplace-listings";
-import { listAllCategories, listAllCities } from "@/services/marketplace-categories";
+import { listAllPublicListingSlugs, listPublicDirectoryPaths } from "@/services/marketplace-listings";
+import { LANDING_PAGES } from "@/features/seo/landing-pages";
+import { SHOWCASE_SITES } from "@/features/wedding-showcase/showcase-sites";
+import { weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 
 /**
- * Static routes + every public event + the whole Marketplace directory
- * (listings, categories, category/city, category/city/subcategory),
- * generated at request time (not cached at build time) so newly
- * approved events/listings/categories show up without a redeploy.
- * Private events and unapproved/paused listings are deliberately
- * excluded — see listPublicEvents() and listAllPublicListingSlugs()'s
- * doc comments for the exact visibility rules each mirrors.
- *
- * Category/city combinations are generated from whatever's actually
- * seeded in marketplace_categories/marketplace_cities (small numbers
- * today — 5 top-level categories, ~43 subcategories, 4 cities — so the
- * full cross-product is a few hundred URLs, well within a sitemap's
- * practical size). If this directory grows into many more cities, the
- * category+city+subcategory tier (the deepest, least-trafficked pages)
- * is the one to drop first or cap, rather than the category/category+city
- * tiers.
+ * Static routes, the search landing pages, the wedding samples, every public
+ * event, and the vendor listings and directory pages that have real content —
+ * generated at request time, so newly approved events and listings show up
+ * without a redeploy. Private events, unapproved/paused listings and empty
+ * directory pages are deliberately left out.
  */
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: "daily", priority: 1 },
+    ...LANDING_PAGES.map((page) => ({ url: `${SITE_URL}/${page.slug}`, changeFrequency: "monthly" as const, priority: 0.9 })),
+    { url: `${SITE_URL}${weddingDesignsHref}`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${SITE_URL}/wedding/webpages`, changeFrequency: "weekly", priority: 0.8 },
+    ...SHOWCASE_SITES.map((site) => ({ url: `${SITE_URL}/wedding/webpages/${site.slug}`, changeFrequency: "monthly" as const, priority: 0.5 })),
+    { url: `${SITE_URL}${weddingInvitationsHref}/websites/create`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/ai-invitation-image`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/events`, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/discover`, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/pricing`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/corporate`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/email-campaigns`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/designs/others`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/business`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/roles`, changeFrequency: "monthly", priority: 0.4 },
@@ -68,39 +68,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("sitemap failed to load public listings:", err);
   }
 
-  const marketplaceRoutes: MetadataRoute.Sitemap = [];
+  // Only directory pages with a real vendor on them. Listing every category/city
+  // combination put ~200 empty pages in front of the pages that matter.
+  let marketplaceRoutes: MetadataRoute.Sitemap = [];
   try {
-    const [categories, cities] = await Promise.all([listAllCategories(), listAllCities()]);
-    const topCategories = categories.filter((c) => c.parentId === null);
-    const subcategoriesByParent = new Map<string, typeof categories>();
-    for (const c of categories) {
-      if (!c.parentId) continue;
-      const list = subcategoriesByParent.get(c.parentId) ?? [];
-      list.push(c);
-      subcategoriesByParent.set(c.parentId, list);
-    }
-
-    for (const category of topCategories) {
-      marketplaceRoutes.push({ url: `${SITE_URL}/${category.slug}`, changeFrequency: "weekly", priority: 0.5 });
-
-      for (const city of cities) {
-        marketplaceRoutes.push({
-          url: `${SITE_URL}/${category.slug}/${city.slug}`,
-          changeFrequency: "weekly",
-          priority: 0.5,
-        });
-
-        for (const sub of subcategoriesByParent.get(category.id) ?? []) {
-          marketplaceRoutes.push({
-            url: `${SITE_URL}/${category.slug}/${city.slug}/${sub.slug}`,
-            changeFrequency: "weekly",
-            priority: 0.4,
-          });
-        }
-      }
-    }
+    marketplaceRoutes = (await listPublicDirectoryPaths()).map((path) => ({
+      url: `${SITE_URL}/${path}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.5,
+    }));
   } catch (err) {
-    console.error("sitemap failed to load marketplace categories/cities:", err);
+    console.error("sitemap failed to load marketplace directory pages:", err);
   }
 
   return [...staticRoutes, ...eventRoutes, ...listingRoutes, ...marketplaceRoutes];

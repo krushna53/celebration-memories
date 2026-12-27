@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 
 import { ACTIVE_EVENT, NAV_LINKS, SITE_NAME } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,82 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 interface NavLink {
   label: string;
   href: string;
+  /** Shows a small "New" badge beside the link. */
+  isNew?: boolean;
+  /** Makes this a dropdown of these links on desktop, and a small group in the mobile menu. */
+  children?: readonly { label: string; href: string }[];
+}
+
+const desktopLinkClass = "whitespace-nowrap text-sm tracking-wide text-ivory-100/85 transition-luxury duration-300 hover:text-gold-300";
+const mobileLinkClass = "flex min-h-12 w-full items-center py-3 text-base text-ivory-100/90 hover:text-gold-300 active:text-gold-300";
+
+/** Opens on click or tap; closes on Escape, a click elsewhere, tabbing away, or following a link. */
+function NavDropdown({ label, links }: { label: string; links: readonly { label: string; href: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  return (
+    <div
+      ref={root}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        setOpen(false);
+        button.current?.focus();
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(desktopLinkClass, "flex items-center gap-1")}
+      >
+        {label}
+        <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform duration-300", open && "rotate-180")} />
+      </button>
+      <ul
+        id={panelId}
+        hidden={!open}
+        className="absolute left-0 top-full mt-3 min-w-52 rounded-xl border border-ivory-100/15 bg-navy-950 p-2 shadow-xl"
+      >
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              onClick={() => setOpen(false)}
+              className={cn(desktopLinkClass, "block rounded-lg px-3 py-2.5 hover:bg-ivory-100/5")}
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function NewBadge({ className }: { className?: string }) {
+  return (
+    <span className={cn("rounded-full bg-gold-300 px-1.5 text-[0.625rem] font-semibold uppercase leading-4 tracking-wide text-navy-950", className)}>
+      New
+    </span>
+  );
 }
 
 interface NavbarProps {
@@ -204,12 +280,15 @@ export function Navbar({
           <ul className={cn("shrink-0 items-center", longNav ? "gap-3 min-[1340px]:gap-3.5" : "gap-6", desktopOnly)}>
             {visibleLinks.map((link) => (
               <li key={link.href}>
-                <Link
-                  href={resolveHref(link.href)}
-                  className={cn("whitespace-nowrap text-sm text-ivory-100/85 transition-luxury duration-300 hover:text-gold-300", !longNav && "tracking-wide")}
-                >
-                  {link.label}
-                </Link>
+                {link.children ? (
+                  <NavDropdown label={link.label} links={link.children} />
+                ) : (
+                  <Link href={resolveHref(link.href)} className={cn(desktopLinkClass, longNav && "tracking-normal", link.isNew && "relative")}>
+                    {link.label}
+                    {/* above the label, so it takes no room in the row */}
+                    {link.isNew ? <>{" "}<NewBadge className="absolute -top-4 right-0" /></> : null}
+                  </Link>
+                )}
               </li>
             ))}
             {showLogin ? (
@@ -254,13 +333,25 @@ export function Navbar({
           <ul className="flex flex-col divide-y divide-ivory-100/10 bg-navy-950/95 px-4 pb-4 sm:px-6 sm:pb-6">
             {visibleLinks.map((link) => (
               <li key={link.href}>
-                <Link
-                  href={resolveHref(link.href)}
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-12 w-full items-center py-3 text-base text-ivory-100/90 hover:text-gold-300 active:text-gold-300"
-                >
-                  {link.label}
-                </Link>
+                {link.children ? (
+                  <div className="py-3">
+                    <p className="text-xs uppercase tracking-[0.2em] text-ivory-100/60">{link.label}</p>
+                    <ul className="pl-3">
+                      {link.children.map((child) => (
+                        <li key={child.href}>
+                          <Link href={child.href} onClick={() => setOpen(false)} className={mobileLinkClass}>
+                            {child.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <Link href={resolveHref(link.href)} onClick={() => setOpen(false)} className={mobileLinkClass}>
+                    {link.label}
+                    {link.isNew ? <>{" "}<NewBadge className="ml-2" /></> : null}
+                  </Link>
+                )}
               </li>
             ))}
             {showLogin ? (

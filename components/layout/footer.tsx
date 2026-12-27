@@ -1,3 +1,4 @@
+import { LANDING_PAGES } from "@/features/seo/landing-pages";
 import { otherDesignsHref, weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 import Link from "next/link";
 import { Heart } from "lucide-react";
@@ -36,6 +37,7 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
   {
     heading: "Explore",
     links: [
+      ...LANDING_PAGES.map((page) => ({ href: `/${page.slug}`, label: page.linkLabel })),
       { href: "/guide", label: "Visitor Guide" },
       { href: "/roles", label: "Who Can Do What" },
     ],
@@ -47,6 +49,7 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
       { href: weddingDesignsHref, label: "Wedding Designs" },
       { href: otherDesignsHref, label: "Sample Events" },
       { href: weddingInvitationsHref, label: "Wedding Invitations & Reels" },
+      { href: "/email-campaigns", label: "Email Campaigns" },
       { href: "/", label: "Build Your Own Celebration Site" },
       { href: "/templates/submit", label: "Submit a Template" },
     ],
