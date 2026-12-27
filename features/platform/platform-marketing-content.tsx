@@ -205,9 +205,10 @@ export async function PlatformMarketingContent() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin transparentUntilScroll>
       <div className="bg-navy-950 pb-24 pt-32 text-ivory-50 sm:pt-40">
         <div className="mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-          <Reveal>
+          {/* Not in <Reveal>: that hides the text until JavaScript has loaded, and this is the first thing people see. */}
+          <div>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">
-              EveryMoment
+              EveryMoment{" "}
               <span className="mt-3 block text-2xl leading-snug sm:text-3xl lg:text-4xl">
                 Digital invitations, wedding websites &amp; RSVP
               </span>
@@ -243,7 +244,7 @@ export async function PlatformMarketingContent() {
                 Try the free AI Image tool
               </Link>
             </p>
-          </Reveal>
+          </div>
         </div>
       </div>
 

@@ -69,7 +69,7 @@ export default function VisitorGuidePage() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
       <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="For Guests"
             title="What You Can Do Here"
             description="A quick walkthrough of everything available from your invitation link."

@@ -152,7 +152,7 @@ function WeddingDesigns() {
           <li key={design.slug}>
             <Link href={`${weddingDesignsHref}/${design.slug}`} className="group block overflow-hidden rounded-2xl border border-navy-950/10 bg-white">
               <Image
-                src={`/punjabi-wedding/${design.image}`}
+                src={`/punjabi-wedding/${design.cardImage ?? design.image}`}
                 alt={`${design.label} wedding invitation artwork`}
                 width={768}
                 height={512}

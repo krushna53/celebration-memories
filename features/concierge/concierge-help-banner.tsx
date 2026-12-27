@@ -39,19 +39,20 @@ export function ConciergeHelpBanner() {
 }
 
 function ConciergeHelpBar({ pathname }: { pathname: string }) {
-  const [visible, setVisible] = useState(false);
+  // Rendered from the start: appearing after hydration pushed every page down 92px (layout shift 0.11).
+  const [visible, setVisible] = useState(true);
   const [countryCode, setCountryCode] = useState("+91");
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const phoneRef = useRef<HTMLInputElement>(null);
 
-  // Check dismiss state after hydration
+  // Hide it again for someone who already closed it in this visit
   useEffect(() => {
     try {
-      if (!sessionStorage.getItem(DISMISS_KEY)) setVisible(true);
+      if (sessionStorage.getItem(DISMISS_KEY)) setVisible(false);
     } catch {
-      setVisible(true);
+      /* Storage is blocked: keep showing it. */
     }
   }, []);
 

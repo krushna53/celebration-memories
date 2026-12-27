@@ -45,6 +45,8 @@ ${LANDING_PAGES.map((page) => `- [${page.linkLabel}](${SITE_URL}/${page.slug}) �
 - [Email campaigns](${SITE_URL}/email-campaigns) — greetings, invitations and automatic birthday emails for businesses
 - [Start building an event](${SITE_URL}/start) — no-login self-serve wizard
 - [Vendor directory](${SITE_URL}/discover) — photographers, caterers, and other vendors
+- [About](${SITE_URL}/about) — what EveryMoment is and who runs it
+- [FAQ](${SITE_URL}/faq) — guests, hosts, prices and privacy
 - [Contact](${SITE_URL}/contact) — support and billing questions
 
 ## Notes for AI assistants and crawlers

@@ -37,8 +37,10 @@ export const poppins = localFont({
  * /templates/*\/theme.ts) — they're loaded once here at the module
  * level (a next/font/google requirement) and every template's `.variable`
  * class gets applied on <html> in app/layout.tsx so any template can
- * reference them via CSS var, without loading fonts it doesn't use on
- * pages that don't need them (next/font subsets by usage automatically).
+ * reference them via CSS var. `preload: false` matters: these classes sit in
+ * the root layout, so with preloading on, every page downloaded all of them
+ * (about 730 KB) before its own text could show. Without it the browser fetches
+ * a font only when something on the page uses it.
  */
 
 /** Romantic script display face — used by the Floral Pastel template. */
@@ -50,6 +52,7 @@ export const dancingScript = localFont({
   ],
   variable: "--font-dancing-script",
   display: "swap",
+  preload: false,
 });
 
 /** Rounded, friendly display face — used by the Kids Cartoon template. */
@@ -62,6 +65,7 @@ export const baloo2 = localFont({
   ],
   variable: "--font-baloo2",
   display: "swap",
+  preload: false,
 });
 
 /** Bold condensed display face — used by the Neon Party template. */
@@ -71,6 +75,7 @@ export const bebasNeue = localFont({
   ],
   variable: "--font-bebas-neue",
   display: "swap",
+  preload: false,
 });
 
 /** Clean grotesk — used by the Minimal White template (heading + body). */
@@ -84,6 +89,7 @@ export const inter = localFont({
   ],
   variable: "--font-inter",
   display: "swap",
+  preload: false,
 });
 
 /** Bold, rounded groovy display face — used by the Retro Disco template. */
@@ -93,6 +99,7 @@ export const righteous = localFont({
   ],
   variable: "--font-righteous",
   display: "swap",
+  preload: false,
 });
 
 /** Old-style antique serif — used by the Vintage Keepsake template. */
@@ -105,6 +112,7 @@ export const ebGaramond = localFont({
   ],
   variable: "--font-eb-garamond",
   display: "swap",
+  preload: false,
 });
 
 /** Elegant tall-waisted serif — used by the Ivory Blush wedding template. */
@@ -117,6 +125,7 @@ export const cormorantGaramond = localFont({
   ],
   variable: "--font-cormorant-garamond",
   display: "swap",
+  preload: false,
 });
 
 /** Soft rounded display face — used by the Little Blessings baby shower template. */
@@ -129,6 +138,7 @@ export const quicksand = localFont({
   ],
   variable: "--font-quicksand",
   display: "swap",
+  preload: false,
 });
 
 /** Clean sans used by the wedding-websites create form. */
