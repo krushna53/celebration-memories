@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { MAILER_PLANS, mailerPlan, type MailerPlanUsage } from "@/lib/mailer/plans";
+import { MAX_BOUNCE_RATE } from "@/lib/mailer/sending-health";
 import { cn } from "@/lib/utils";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { Card, ErrorText, primaryButton } from "@/features/mailer/components/ui";
@@ -25,6 +26,26 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         <div className={cn("h-full rounded-full", percent >= 90 ? "bg-red-500" : "bg-gold-500")} style={{ width: `${percent}%` }} />
       </div>
     </div>
+  );
+}
+
+/** Shared sending's last 30 days; nothing for companies that don't use it. */
+function SharedHealth({ shared }: { shared: MailerPlanUsage["shared"] }) {
+  if (!shared.paused && shared.sent === 0) return null;
+  const rate = (count: number) => `${((count / Math.max(1, shared.sent)) * 100).toFixed(1)}%`;
+  return (
+    <Card className={cn(shared.paused && "border-red-200 bg-red-50")}>
+      <h2 className="font-medium text-navy-950">EveryMoment sending{shared.paused ? " is paused" : ""}</h2>
+      {shared.paused ? (
+        <p role="alert" className="mt-1 text-sm text-red-800">
+          {shared.paused}
+        </p>
+      ) : null}
+      <p className="mt-2 text-sm text-navy-700/75">
+        Last 30 days: {n(shared.sent)} sent, {n(shared.bounced)} bounced ({rate(shared.bounced)}), {n(shared.complained)} marked as spam.
+      </p>
+      <p className="mt-1 text-xs text-navy-700/60">Sending pauses at {MAX_BOUNCE_RATE * 100}% bounces or repeated spam reports. Bounced addresses go on your do-not-email list.</p>
+    </Card>
   );
 }
 
@@ -58,6 +79,7 @@ export function PlanView() {
   const plan = mailerPlan(usage.plan);
   return (
     <div className="space-y-5">
+      <SharedHealth shared={usage.shared} />
       <Card>
         <h2 className="font-medium text-navy-950">{plan.label} plan</h2>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">

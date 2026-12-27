@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 
 import type { MailerCompany } from "@/services/mailer/plan-admin";
 import { MAILER_PLANS, mailerPlan } from "@/lib/mailer/plans";
-import { setMailerPlanAction } from "@/features/admin/mailer-plans/actions";
-import { Card, ErrorText, Field, inputClasses, primaryButton } from "@/features/mailer/components/ui";
+import { setMailerPlanAction, setSharedPauseAction, unblockAddressAction } from "@/features/admin/mailer-plans/actions";
+import { Card, ErrorText, Field, inputClasses, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 
 const n = (value: number) => value.toLocaleString("en-IN");
 
@@ -23,21 +23,30 @@ function PlanSelect({ id, value, onChange, disabled, label }: { id?: string; val
 
 export function MailerPlansManager({ companies }: { companies: MailerCompany[] }) {
   const [email, setEmail] = useState("");
+  const [blocked, setBlocked] = useState("");
   const [plan, setPlan] = useState<string>("team");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  function save(forEmail: string, nextPlan: string) {
+  function act(run: () => Promise<{ success: true } | { success: false; error: string }>, done: string, after?: () => void) {
     setError(null);
     setMessage(null);
     start(async () => {
-      const result = await setMailerPlanAction(forEmail, nextPlan);
+      const result = await run();
       if (result.success) {
-        setMessage(`${forEmail} is on ${mailerPlan(nextPlan).label}.`);
-        setEmail("");
+        setMessage(done);
+        after?.();
       } else setError(result.error);
     });
+  }
+
+  const save = (forEmail: string, nextPlan: string) => act(() => setMailerPlanAction(forEmail, nextPlan), `${forEmail} is on ${mailerPlan(nextPlan).label}.`, () => setEmail(""));
+
+  function togglePause(c: MailerCompany) {
+    const resume = Boolean(c.paused);
+    if (resume && !window.confirm(`Resume sending for ${c.email}? Check first that they cleaned their list: too many bounces can stop sending for every company.`)) return;
+    act(() => setSharedPauseAction(c.email, !resume), resume ? `${c.email} can send again.` : `${c.email} is paused.`);
   }
 
   return (
@@ -69,7 +78,7 @@ export function MailerPlansManager({ companies }: { companies: MailerCompany[] }
         {companies.length === 0 ? <p className="text-sm text-navy-700/60">No company uses the Mailer yet.</p> : null}
         <ul className="divide-y divide-navy-950/[0.07]">
           {companies.map((c) => (
-            <li key={c.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_160px_200px] sm:items-center">
+            <li key={c.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_200px_200px_96px] sm:items-center">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-navy-950">{c.name ?? c.email}</p>
                 <p className="truncate text-xs text-navy-700/60">
@@ -77,13 +86,44 @@ export function MailerPlansManager({ companies }: { companies: MailerCompany[] }
                   {c.assigned ? "" : " · no plan assigned, treated as Free"}
                 </p>
               </div>
-              <p className="text-sm text-navy-700/75">
-                {n(c.emails)} of {n(mailerPlan(c.plan).emailsPerMonth)} emails
-              </p>
+              <div className="text-sm text-navy-700/75">
+                <p>
+                  {n(c.emails)} of {n(mailerPlan(c.plan).emailsPerMonth)} emails
+                </p>
+                {c.shared.sent > 0 || c.paused ? (
+                  <p className={c.paused ? "text-xs font-medium text-red-700" : "text-xs text-navy-700/60"}>
+                    {c.paused ? `Paused (${c.paused.reason === "manual" ? "by you" : c.paused.reason === "bounces" ? "bounces" : "spam reports"}) · ` : ""}
+                    {n(c.shared.bounced)} bounced, {n(c.shared.complained)} spam of {n(c.shared.sent)} in 30 days
+                  </p>
+                ) : null}
+              </div>
               <PlanSelect label={`Plan for ${c.email}`} value={c.plan} disabled={pending} onChange={(v) => save(c.email, v)} />
+              <button type="button" disabled={pending} onClick={() => togglePause(c)} className={secondaryButton} aria-label={`${c.paused ? "Resume" : "Pause"} sending for ${c.email}`}>
+                {c.paused ? "Resume" : "Pause"}
+              </button>
             </li>
           ))}
         </ul>
+      </Card>
+      <Card>
+        <h2 className="font-medium text-navy-950">Unblock an address</h2>
+        <p className="mt-1 text-sm text-navy-700/70">
+          For an address that bounced but works again. Also remove it from the suppression list in Resend, then ask the company to subscribe the contact again.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            act(() => unblockAddressAction(blocked), `${blocked.trim()} is unblocked.`, () => setBlocked(""));
+          }}
+          className="mt-3 flex max-w-md flex-wrap items-end gap-2"
+        >
+          <Field label="Email address" htmlFor="mp-unblock" className="min-w-[200px] flex-1">
+            <input id="mp-unblock" type="email" required className={inputClasses} value={blocked} onChange={(e) => setBlocked(e.target.value)} />
+          </Field>
+          <button type="submit" disabled={pending} className={secondaryButton}>
+            Unblock
+          </button>
+        </form>
       </Card>
     </div>
   );

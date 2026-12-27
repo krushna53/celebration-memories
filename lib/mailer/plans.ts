@@ -1,5 +1,6 @@
 import type { EmailProviderId } from "@/types/mailer-email-config";
 import { AUTOMATION_TIMEZONE } from "@/lib/mailer/automations";
+import type { SendingTotals } from "@/lib/mailer/sending-health";
 
 /**
  * Event Mailer plans. Pure (no server imports), so the Plan page, the owner's
@@ -63,6 +64,8 @@ export interface MailerPlanUsage {
   month: string;
   /** False while MAILER_PLAN_LIMITS is off: only shared sending is limited then. */
   limitsOn: boolean;
+  /** EveryMoment sending over the last 30 days; `paused` says why nothing goes out. */
+  shared: SendingTotals & { paused: string | null };
 }
 
 /** The month emails are counted in ("2026-12"), India time. */

@@ -76,6 +76,8 @@ export interface MailerOptOut {
   /** Lower-cased and trimmed. */
   email: string;
   at: string;
+  /** Set when nobody clicked unsubscribe: emails bounced, or they were marked as spam. */
+  reason?: "bounced" | "complaint";
 }
 
 export interface MailerContact {

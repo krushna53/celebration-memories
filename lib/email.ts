@@ -489,3 +489,20 @@ export async function sendClientEventInvitation(to: string, eventTitle: string, 
     return false;
   }
 }
+
+/**
+ * Tells a company and the platform owner that its Event Mailer sending was
+ * paused (services/mailer/delivery-events.ts). Goes through the platform's
+ * own Resend account, not the shared Mailer one.
+ */
+export async function sendMailerPausedNotification(input: { companyEmail: string | null; message: string }): Promise<void> {
+  const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "krushnawebworks@gmail.com";
+  if (input.companyEmail) {
+    await sendEmail({ to: input.companyEmail, subject: `Event Mailer sending is paused — ${SITE_NAME}`, html: `<p>${escapeHtml(input.message)}</p>` });
+  }
+  await sendEmail({
+    to: adminEmail,
+    subject: `Event Mailer paused ${input.companyEmail ?? "a company"}`,
+    html: `<p><strong>${escapeHtml(input.companyEmail ?? "Unknown account")}</strong> was told:</p><p>${escapeHtml(input.message)}</p><p>Review it in /admin/mailer-plans.</p>`,
+  });
+}

@@ -3,8 +3,11 @@ import type { Transaction } from "firebase-admin/firestore";
 
 import type { EmailProviderId } from "@/types/mailer-email-config";
 import { emailAllowance, emailLimitMessage, isMailerPlanId, mailerPlan, OWN_RESEND_MESSAGE, usageMonth, type MailerPlan, type MailerPlanId } from "@/lib/mailer/plans";
+import { todayIn } from "@/lib/mailer/automations";
+import { addToDay, healthOf, pauseMessage, recentDays, type SendingHealth } from "@/lib/mailer/sending-health";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
+import { healthRef } from "@/services/mailer/shared-health";
 
 /**
  * Which plan a company is on, and how many emails it has used this month:
@@ -13,7 +16,9 @@ import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
  *
  * Emails are counted BEFORE they're sent (a reservation, in a transaction),
  * so two sends at once can't both use the last of the allowance; ones that
- * fail are given back afterwards. If a send dies halfway, its reservation
+ * fail are given back afterwards. Shared emails are also counted per day for
+ * the bounce rate (services/mailer/shared-health.ts), and a paused company
+ * gets none. If a send dies halfway, its reservation
  * stays counted — the safe direction, since shared emails cost us money.
  *
  * Shared sending is always limited. Sending through a company's own account
@@ -47,6 +52,8 @@ export async function emailsUsed(tenantId: string, month = usageMonth(Date.now()
 export interface Reservation {
   tenantId: string;
   month: string;
+  /** Shared sending: the day these were counted in for the bounce rate. */
+  sharedDay?: string | null;
   /** How many emails may be sent (less than asked only with `partial`). */
   granted: number;
   /** Why some weren't granted. */
@@ -64,17 +71,30 @@ interface ReserveOptions {
 export async function reserveEmailsIn(tx: Transaction, tenantId: string, wanted: number, options: ReserveOptions): Promise<Reservation> {
   const month = usageMonth(Date.now());
   const ref = usageRef(tenantId, month);
-  const [planSnap, usageSnap] = await tx.getAll(planRef(tenantId), ref);
+  const shared = options.provider === "shared";
+  const [planSnap, usageSnap, healthSnap] = await tx.getAll(planRef(tenantId), ref, healthRef(tenantId));
+  const health = healthOf(healthSnap!.data());
+  if (shared && health.paused) {
+    const message = pauseMessage(health.paused);
+    if (!options.partial) throw new MailerError(message);
+    return { tenantId, month, granted: 0, message };
+  }
   const plan = mailerPlan(planSnap!.get("plan"));
   const used = countOf(usageSnap!.get("emails"));
-  const limited = options.provider === "shared" || planLimitsOn();
+  const limited = shared || planLimitsOn();
   const ownResendBlocked = limited && options.provider === "resend" && plan.resend !== "own";
   const left = !limited ? wanted : ownResendBlocked ? 0 : Math.max(0, emailAllowance(plan, options.provider) - used);
   const message = wanted <= left ? null : ownResendBlocked ? OWN_RESEND_MESSAGE : emailLimitMessage(plan, options.provider, used, wanted);
   if (message && !options.partial) throw new MailerError(message);
   const granted = Math.min(wanted, left);
   if (granted > 0) tx.set(ref, { emails: used + granted, updatedAt: new Date().toISOString() });
-  return { tenantId, month, granted, message };
+  const sharedDay = shared && granted > 0 ? todayIn(Date.now()) : null;
+  if (sharedDay) {
+    const days = recentDays(health.days, sharedDay);
+    addToDay(days, sharedDay, { sent: granted });
+    tx.set(healthRef(tenantId), { days, paused: null } satisfies SendingHealth);
+  }
+  return { tenantId, month, granted, message, sharedDay };
 }
 
 export function reserveEmails(tenantId: string, wanted: number, options: ReserveOptions): Promise<Reservation> {
@@ -82,12 +102,18 @@ export function reserveEmails(tenantId: string, wanted: number, options: Reserve
 }
 
 /** Gives back emails that were counted but not sent. Never throws — a lost refund mustn't break a send that worked. */
-export async function releaseEmails(reservation: Pick<Reservation, "tenantId" | "month">, unsent: number): Promise<void> {
+export async function releaseEmails(reservation: Pick<Reservation, "tenantId" | "month" | "sharedDay">, unsent: number): Promise<void> {
   if (unsent <= 0) return;
   const ref = usageRef(reservation.tenantId, reservation.month);
   try {
     await mailerFirestore().runTransaction(async (tx) => {
-      const used = countOf((await tx.get(ref)).get("emails"));
+      const [snap, healthSnap] = await tx.getAll(ref, healthRef(reservation.tenantId));
+      const used = countOf(snap!.get("emails"));
+      if (reservation.sharedDay && healthSnap!.exists) {
+        const health = healthOf(healthSnap!.data());
+        if (health.days[reservation.sharedDay]) addToDay(health.days, reservation.sharedDay, { sent: -unsent });
+        tx.set(healthRef(reservation.tenantId), health);
+      }
       tx.set(ref, { emails: Math.max(0, used - unsent), updatedAt: new Date().toISOString() });
     });
   } catch (err) {

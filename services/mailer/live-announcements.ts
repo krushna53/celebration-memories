@@ -164,8 +164,8 @@ async function deliver(transport: EmailTransport, emails: OutgoingEmail[], idemp
   if (transport.sendBatch) {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        const { messageIds } = await transport.sendBatch(emails, { idempotencyKey });
-        return messageIds.map((messageId) => ({ messageId, error: null }));
+        const { messageIds, errors } = await transport.sendBatch(emails, { idempotencyKey });
+        return messageIds.map((messageId, i) => ({ messageId, error: errors?.[i] ?? null }));
       } catch (err) {
         const retryable = err instanceof EmailDeliveryError && err.safe.retryable;
         if (retryable && attempt < MAX_ATTEMPTS) {

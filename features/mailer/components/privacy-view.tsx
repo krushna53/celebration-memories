@@ -101,7 +101,7 @@ export function PrivacyView() {
           Do-not-email list <span className="font-sans text-sm text-navy-700/55">({optOuts.length})</span>
         </h2>
         <p className="mt-1 text-sm text-navy-700/70">
-          Everyone who unsubscribed. They stay here even if you delete them, and importing them again won&rsquo;t email them. To start again when someone asks, add or edit them in Contacts.
+          Everyone who unsubscribed, plus addresses that bounced or marked an email as spam. They stay here even if you delete them, and importing them again won&rsquo;t email them. To start again when someone asks, add or edit them in Contacts.
         </p>
         <form onSubmit={block} className="mt-4 flex max-w-md flex-wrap items-end gap-2">
           <Field label="Add an address" htmlFor="p-block" className="min-w-[200px] flex-1">
@@ -123,7 +123,9 @@ export function PrivacyView() {
               {shown.slice(0, limit).map((o) => (
                 <li key={o.email} className="flex flex-wrap justify-between gap-x-4 px-3 py-2 text-sm">
                   <span className="text-navy-950 [overflow-wrap:anywhere]">{o.email}</span>
-                  <span className="text-navy-700/60">since {day(o.at)}</span>
+                  <span className="text-navy-700/60">
+                    {o.reason === "bounced" ? "bounced" : o.reason === "complaint" ? "marked as spam" : "since"} {day(o.at)}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -15,8 +15,12 @@ The numbers live in `lib/mailer/plans.ts`.
    plan limits how many domains it holds, and each company uses one.
 2. Set `MAILER_SHARED_RESEND_API_KEY` on the server. The Mailer must be in live
    mode with `MAILER_EMAIL_CONFIG_STORE=firestore`.
-3. Assign plans at `/admin/mailer-plans`. A company without one is treated as Free.
-4. Then set `MAILER_PLAN_LIMITS=on`. Until then only shared sending is limited.
+3. In that Resend account, open Webhooks and add `https://<your site>/api/webhooks/resend-mailer`
+   for `email.bounced`, `email.complained` and `email.suppressed`. Put its signing
+   secret in `MAILER_SHARED_RESEND_WEBHOOK_SECRET`. Without it nothing below under
+   "Bounces" happens.
+4. Assign plans at `/admin/mailer-plans`. A company without one is treated as Free.
+5. Then set `MAILER_PLAN_LIMITS=on`. Until then only shared sending is limited.
 
 ## How it works
 
@@ -31,10 +35,29 @@ The numbers live in `lib/mailer/plans.ts`.
 - **Premium:** shared sending is capped at 3,000 emails a month for every plan,
   so a Premium company can keep going until its own Resend account is ready.
 
+## Bounces and spam reports
+
+Resend may stop the whole account above 4% bounces or 0.08% spam complaints, so:
+
+- **Blocked addresses:** a permanent bounce, a spam report, or an address on Resend's
+  own suppression list is blocked for every company on shared sending
+  (`mailerSharedBlocked`, stored as a hash). It also goes on that company's
+  do-not-email list, and the campaign shows the bounce. Temporary bounces are ignored.
+- **Paused companies:** over 30 days, a company is paused at 4% bounces (at least 5) or
+  0.08% spam reports (at least 2). Nothing more goes out through shared sending,
+  including the rest of a running campaign (checked every 10 seconds). The company
+  and you get an email. Companies on their own email account are never paused.
+- **Resuming:** `/admin/mailer-plans`, once the list is cleaned. Counting starts afresh.
+  You can also pause a company or unblock an address there.
+- **Limits:** the limits are per company, so many companies just under them, or several
+  bad lists at once, can still push the account over. Watch Resend's Metrics page.
+
+Rules: `lib/mailer/sending-health.ts`. Webhook: `services/mailer/delivery-events.ts`.
+Tests: `node --test tests/mailer-bounces.cjs`.
+
 ## Not built yet
 
 - Checkout: collect payment yourself, then assign the plan.
-- Bounce and complaint handling. All shared companies share one reputation, so
-  watch the Resend dashboard and move or stop a company with a bad list.
+- Delivered and clicked numbers for live campaigns; only bounces are reported.
 - A campaign still reaches at most 300 people, and a company's data must fit in one
   Firestore document (900 KB). Fix both before selling Premium.

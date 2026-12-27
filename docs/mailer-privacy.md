@@ -29,6 +29,9 @@ customers or legal advice.
 - **OpenAI** gets placeholders instead of contacts' names, email addresses and
   phone numbers (`lib/mailer/ai-names.ts`); the real ones are put back on our
   server.
+- **Blocked addresses** (`mailerSharedBlocked`): addresses that bounced or reported
+  spam on shared sending, stored as a SHA-256 hash without saying whose contact they
+  were. They stay when a person or company is deleted, so the block keeps working.
 - **Deleting an account** first deletes the company's Mailer data in Firestore,
   its email settings, social connections, shared-sending domain and images
   (`services/mailer/delete-company.ts`). If that fails, the account is kept.

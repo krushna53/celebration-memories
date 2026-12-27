@@ -204,8 +204,10 @@ export class LocalStorageMailerRepository implements MailerRepository {
     if (!input.subscribed) addOptOut(data, email, this.now());
     else if (isOptedOut(data, email)) {
       if (!input.resubscribe) throw new MailerError(`${email} is on your do-not-email list. Only subscribe them again if they asked you to.`);
+      // An address that bounced works again: that says nothing about permission.
+      const bounced = data.optOuts?.find((o) => o.email === email)?.reason === "bounced";
       removeOptOut(data, email);
-      permission = cleanPermission({ basis: "consent", source: "Asked to get emails again" }, this.now());
+      if (!bounced) permission = cleanPermission({ basis: "consent", source: "Asked to get emails again" }, this.now());
     }
     return {
       firstName: cleanText(input.firstName, 80),

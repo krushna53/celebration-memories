@@ -269,12 +269,15 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
         ? "Another contact already uses this email."
         : null;
 
-  const optedOut = (data.optOuts ?? []).some((o) => o.email === email);
+  const optOut = (data.optOuts ?? []).find((o) => o.email === email);
+  const optedOut = Boolean(optOut);
+  // The address failed; the person never asked us to stop.
+  const bounced = optOut?.reason === "bounced";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     // Someone who asked to come back gets that recorded instead. Older contacts can be edited without a record.
-    const wantsPermission = !(optedOut && form.subscribed) && (!contact || permissionTouched);
+    const wantsPermission = !(optedOut && !bounced && form.subscribed) && (!contact || permissionTouched);
     const problem = wantsPermission ? permissionProblem(permission) : null;
     if (problem) return setError(problem);
     setSaving(true);
@@ -376,9 +379,14 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
         {optedOut && form.subscribed ? (
           <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
             <input type="checkbox" checked={form.resubscribe ?? false} onChange={(e) => set("resubscribe", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-gold-500)]" />
-            This address opted out. I confirm they asked to get emails again.
+            {bounced
+              ? "Emails to this address bounced. I checked it and it works again."
+              : optOut?.reason === "complaint"
+                ? "This person marked an email as spam. I confirm they asked to get emails again."
+                : "This address opted out. I confirm they asked to get emails again."}
           </label>
-        ) : (
+        ) : null}
+        {optedOut && !bounced && form.subscribed ? null : (
           <div className="sm:col-span-2">
             <PermissionFields idPrefix="f-perm" value={permission} onChange={(v) => { setPermission(v); setPermissionTouched(true); }} />
           </div>

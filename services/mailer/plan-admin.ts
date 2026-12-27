@@ -2,6 +2,8 @@ import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { mailerPlan, usageMonth, type MailerPlanId } from "@/lib/mailer/plans";
+import { totalsOf, type SendingPause, type SendingTotals } from "@/lib/mailer/sending-health";
+import { sendingHealth } from "@/services/mailer/shared-health";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 
 /** The owner's list of Mailer companies: every account with Mailer data, email settings or a plan. */
@@ -14,6 +16,9 @@ export interface MailerCompany {
   /** False = no plan assigned yet (treated as Free). */
   assigned: boolean;
   emails: number;
+  /** EveryMoment sending, last 30 days. */
+  shared: SendingTotals;
+  paused: SendingPause | null;
 }
 
 export async function listMailerCompanies(): Promise<MailerCompany[]> {
@@ -32,12 +37,12 @@ export async function listMailerCompanies(): Promise<MailerCompany[]> {
   const companies = await Promise.all(
     known.map(async (ref) => {
       const doc = mailerTenantDoc(ref.id);
-      const [plan, usage] = await Promise.all([doc.collection("billing").doc("plan").get(), doc.collection("usage").doc(month).get()]);
+      const [plan, usage, health] = await Promise.all([doc.collection("billing").doc("plan").get(), doc.collection("usage").doc(month).get(), sendingHealth(ref.id)]);
       const account = accounts.get(ref.id)!;
-      return { id: ref.id, email: account.email, name: account.name, plan: mailerPlan(plan.get("plan")).id, assigned: plan.exists, emails: Number(usage.get("emails") ?? 0) };
+      return { id: ref.id, email: account.email, name: account.name, plan: mailerPlan(plan.get("plan")).id, assigned: plan.exists, emails: Number(usage.get("emails") ?? 0), shared: totalsOf(health.days), paused: health.paused };
     }),
   );
-  return companies.sort((a, b) => a.email.localeCompare(b.email));
+  return companies.sort((a, b) => Number(Boolean(b.paused)) - Number(Boolean(a.paused)) || a.email.localeCompare(b.email));
 }
 
 /** The host account with this email (only accounts that can use the Mailer). */

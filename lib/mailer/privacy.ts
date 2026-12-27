@@ -1,4 +1,4 @@
-import type { AutomationLogEntry, ContactPermission, MailerContact, MailerData } from "@/types/mailer";
+import type { AutomationLogEntry, ContactPermission, MailerContact, MailerData, MailerOptOut } from "@/types/mailer";
 import { PERMISSION_BASES } from "@/types/mailer";
 import { celebrantsOn, joinNames } from "@/lib/mailer/announcements";
 import { isValidCalendarDate, todayIn } from "@/lib/mailer/automations";
@@ -29,6 +29,8 @@ export interface PersonExport {
   publicPostsAgreedAt: string | null;
   /** When this address was put on the do-not-email list, if it is. */
   doNotEmailSince: string | null;
+  /** "bounced" or "complaint" when they didn't unsubscribe themselves. */
+  doNotEmailReason: string | null;
   campaigns: { name: string; subject: string; sentAt: string | null; simulated: boolean; sentTo: string; status: string; history: { type: string; at: string }[] }[];
   automaticEmails: { type: string; occasionDate: string; status: string; at: string; role: "recipient" | "celebrated" }[];
   /** Live mode only. */
@@ -42,10 +44,16 @@ export function isOptedOut(data: MailerData, email: string): boolean {
   return (data.optOuts ?? []).some((o) => o.email === e);
 }
 
-export function addOptOut(data: MailerData, email: string, at: string): void {
+export function addOptOut(data: MailerData, email: string, at: string, reason?: MailerOptOut["reason"]): void {
   const e = normalizeEmail(email);
-  if (!e || isOptedOut(data, e)) return;
-  data.optOuts = [...(data.optOuts ?? []), { email: e, at }];
+  if (!e) return;
+  const existing = (data.optOuts ?? []).find((o) => o.email === e);
+  if (existing) {
+    // A spam report outranks a bounce: coming back then takes the person's own request.
+    if (reason === "complaint" && existing.reason === "bounced") existing.reason = reason;
+    return;
+  }
+  data.optOuts = [...(data.optOuts ?? []), { email: e, at, ...(reason ? { reason } : {}) }];
 }
 
 export function removeOptOut(data: MailerData, email: string): void {
@@ -213,6 +221,7 @@ export function exportPersonFrom(data: MailerData, person: PersonKeys, now: stri
     permission: contact?.permission ?? null,
     publicPostsAgreedAt: contact?.publicPostsAgreedAt ?? null,
     doNotEmailSince: (data.optOuts ?? []).find((o) => o.email === person.email)?.at ?? null,
+    doNotEmailReason: (data.optOuts ?? []).find((o) => o.email === person.email)?.reason ?? null,
     campaigns: data.campaigns.flatMap((c) =>
       c.recipients
         .filter((r) => person.ids.has(r.contactId) || person.emails.has(r.email))

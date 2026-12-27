@@ -45,7 +45,9 @@ import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/s
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
 import { planLimitsOn, planOf, emailsUsed, releaseEmails, reserveEmails, reserveEmailsIn, type Reservation } from "@/services/mailer/plan-usage";
 import { contactLimitMessage, usageMonth, type MailerPlanUsage } from "@/lib/mailer/plans";
-import { addOptOut, erasePersonFrom, expireOldData, exportPersonFrom, findPerson, retentionCutoff, type EraseResult, type PersonExport } from "@/lib/mailer/privacy";
+import { addOptOut, erasePersonFrom, expireOldData, exportPersonFrom, findPerson, retentionCutoff, syncOptOuts, type EraseResult, type PersonExport } from "@/lib/mailer/privacy";
+import { pauseMessage, totalsOf } from "@/lib/mailer/sending-health";
+import { sendingHealth } from "@/services/mailer/shared-health";
 import { erasePersonFromLogs, expireLogs, exportPersonFromLogs } from "@/services/mailer/person-data";
 import { ownLogoPath, removeMailerLogo } from "@/services/mailer/brand-logo";
 import { brandOf, cleanBrandInput } from "@/lib/mailer/brand";
@@ -225,8 +227,8 @@ async function exportPersonLive(tenantId: string, email: unknown): Promise<Perso
 async function planUsageLive(tenantId: string): Promise<MailerPlanUsage> {
   return guard(async () => {
     const month = usageMonth(Date.now());
-    const [plan, emails, data] = await Promise.all([planOf(tenantId), emailsUsed(tenantId, month), announcementDeps.readData(tenantId)]);
-    return { plan: plan.id, contacts: data?.contacts.length ?? 0, emails, month, limitsOn: planLimitsOn() };
+    const [plan, emails, data, health] = await Promise.all([planOf(tenantId), emailsUsed(tenantId, month), announcementDeps.readData(tenantId), sendingHealth(tenantId)]);
+    return { plan: plan.id, contacts: data?.contacts.length ?? 0, emails, month, limitsOn: planLimitsOn(), shared: { ...totalsOf(health.days), paused: health.paused ? pauseMessage(health.paused) : null } };
   });
 }
 
@@ -321,7 +323,10 @@ async function saveProgress(tenantId: string, campaignId: string, outcomes: Map<
       if (!campaign) return null; // deleted while sending
       for (const r of campaign.recipients) {
         const outcome = outcomes.get(r.contactId);
-        if (outcome) Object.assign(r, outcome);
+        if (!outcome) continue;
+        // A bounce can be reported while the campaign is still sending: keep it.
+        if (r.status === "bounced") r.providerMessageId = outcome.providerMessageId;
+        else Object.assign(r, outcome);
       }
       if (done && campaign.delivery) {
         campaign.delivery.state = "done";
@@ -757,6 +762,32 @@ export async function describeUnsubscribe(token: unknown): Promise<{ maskedEmail
   } catch {
     return null;
   }
+}
+
+/**
+ * A shared email to `email` bounced for good or was marked as spam
+ * (services/mailer/delivery-events.ts): it goes on the do-not-email list, and
+ * the campaign it belonged to shows the bounce.
+ */
+export async function markUndeliverableLive(tenantId: string, problem: { email: string; emailId: string; reason: "bounced" | "complaint" }): Promise<void> {
+  await withMailerData(
+    tenantId,
+    (data) => {
+      const at = new Date().toISOString();
+      addOptOut(data, problem.email, at, problem.reason);
+      syncOptOuts(data);
+      if (problem.reason !== "bounced") return;
+      for (const c of data.campaigns) {
+        for (const r of c.recipients) {
+          // Until progress is saved, a running campaign doesn't know its email ids yet.
+          const same = r.providerMessageId === problem.emailId || (!r.providerMessageId && r.status === "queued" && r.email === problem.email && c.delivery?.state === "sending");
+          if (!same || r.status === "bounced") continue;
+          Object.assign(r, { status: "bounced", error: "Bounced: this address doesn't accept email.", events: [...r.events, { type: "bounced", at }] });
+        }
+      }
+    },
+    { create: false },
+  );
 }
 
 /** Marks the contact unsubscribed. Returns false when the link is invalid or the contact is gone. */

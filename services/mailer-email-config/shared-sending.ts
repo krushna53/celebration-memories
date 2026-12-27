@@ -9,6 +9,8 @@ import { configuredBackendName, EmailConfigError } from "@/services/mailer-email
 import { createResendTransport } from "@/services/mailer-email-config/resend-transport";
 import { EmailDeliveryError, type EmailTransport } from "@/services/mailer-email-config/transport";
 import { mailerFirestore } from "@/services/mailer-firestore";
+import { BLOCKED_MESSAGE, pauseMessage } from "@/lib/mailer/sending-health";
+import { blockReasons, sendingHealth } from "@/services/mailer/shared-health";
 
 /**
  * Shared sending: companies without their own email provider send through
@@ -167,16 +169,32 @@ function notAllowed(message: string, retryable = false): EmailDeliveryError {
   return new EmailDeliveryError({ kind: "sender_rejected", message, responseCode: null, retryable });
 }
 
-/** Sends through the shared account — only from the company's own, verified domain. */
+/** Which company a domain belongs to, or null. */
+export async function sharedDomainOwner(domain: string): Promise<string | null> {
+  return ((await claims().doc(domain).get()).data() as Claim | undefined)?.tenantId ?? null;
+}
+
+/** How often a running send checks whether the company was paused meanwhile. */
+const PAUSE_CHECK_MS = 10_000;
+
+/** Sends through the shared account — only from the company's own, verified domain, never to a blocked address or while the company is paused. */
 export async function createSharedTransport(tenantId: string, fromEmail: string): Promise<EmailTransport> {
   if (!sharedSendingReady()) throw new EmailConfigError("EveryMoment sending isn't set up on this server yet.");
   const domain = emailDomain(normalizeEmail(fromEmail));
   let verified = (await ownClaim(tenantId, domain)).status === "verified";
-  const inner = createResendTransport(sharedKey(), fromEmail);
+  const inner = createResendTransport(sharedKey(), fromEmail, undefined, [{ name: "company", value: tenantId }]);
 
   const assertAllowed = (from: string) => {
     if (emailDomain(normalizeEmail(from)) !== domain) throw notAllowed("That From address isn't allowed for this configuration.");
     if (!verified) throw notAllowed(`${domain} isn't verified yet. Publish the DNS records shown in Email Settings, then test the connection.`);
+  };
+
+  let checkedAt = 0;
+  const assertNotPaused = async () => {
+    if (Date.now() - checkedAt < PAUSE_CHECK_MS) return;
+    const { paused } = await sendingHealth(tenantId);
+    if (paused) throw notAllowed(pauseMessage(paused));
+    checkedAt = Date.now();
   };
 
   return {
@@ -190,12 +208,22 @@ export async function createSharedTransport(tenantId: string, fromEmail: string)
     },
     async send(email) {
       assertAllowed(email.from.address);
+      await assertNotPaused();
+      const [blocked] = await blockReasons([email.to]);
+      if (blocked) throw new EmailDeliveryError({ kind: "recipient_rejected", message: BLOCKED_MESSAGE[blocked], responseCode: null, retryable: false });
       return inner.send(email);
     },
     batchLimit: inner.batchLimit,
     async sendBatch(emails, options) {
       for (const email of emails) assertAllowed(email.from.address);
-      return inner.sendBatch!(emails, options);
+      await assertNotPaused();
+      const blocked = await blockReasons(emails.map((e) => e.to));
+      const { messageIds } = await inner.sendBatch!(emails.filter((_, i) => !blocked[i]), options);
+      let next = 0;
+      return {
+        messageIds: blocked.map((b) => (b ? null : (messageIds[next++] ?? null))),
+        errors: blocked.map((b) => (b ? BLOCKED_MESSAGE[b] : null)),
+      };
     },
     close: () => inner.close(),
   };
