@@ -66,6 +66,8 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
   {
     heading: "Support",
     links: [
+      { href: "/about", label: "About EveryMoment" },
+      { href: "/faq", label: "FAQ" },
       { href: "/contact", label: "Contact Us" },
       { href: "/donate", label: "Support & Contribute" },
     ],

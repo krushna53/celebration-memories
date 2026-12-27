@@ -10,6 +10,8 @@ interface SectionHeadingProps {
   /** "light" = dark text for light backgrounds, "dark" = light text for dark/navy backgrounds. */
   tone?: "light" | "dark";
   className?: string;
+  /** Use "h1" when this heading is the page's own title; every page needs exactly one. */
+  as?: "h1" | "h2";
 }
 
 /**
@@ -25,6 +27,7 @@ export function SectionHeading({
   align = "center",
   tone = "light",
   className,
+  as: Heading = "h2",
 }: SectionHeadingProps) {
   const isDark = tone === "dark";
 
@@ -46,14 +49,14 @@ export function SectionHeading({
           {eyebrow}
         </p>
       ) : null}
-      <h2
+      <Heading
         className={cn(
           "mt-3 text-3xl sm:text-4xl",
           isDark ? "text-ivory-50" : "text-navy-950",
         )}
       >
         {title}
-      </h2>
+      </Heading>
       <div
         className={cn(
           "divider-gold mt-5 w-20",

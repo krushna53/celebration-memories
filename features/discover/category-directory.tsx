@@ -95,7 +95,7 @@ export async function CategoryDirectory({
         </nav>
 
         <div className="mt-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Discover"
             title={`${category.name}${citySlug ? ` in ${allCities.find((c) => c.slug === citySlug)?.name ?? citySlug}` : ""}`}
             description={category.description ?? `Browse verified ${category.name.toLowerCase()} for your event.`}

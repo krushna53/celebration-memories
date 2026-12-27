@@ -47,7 +47,7 @@ export default function WeddingDesigns() {
             {weddingPreviewCatalog.map((design) => (
               <DesignCard key={design.slug} slug={design.slug} label={design.label} description={design.description} editHref={weddingDesignEditHref(design)}>
                 {(details) => <Link className={cardLink} href={`${weddingDesignsHref}/${design.slug}`}>
-                  <CoupleDesignThumb slug={design.slug} src={`/punjabi-wedding/${design.image}`} sample={coupleThumbDetails(weddingPreviewSample(design.slug))} />
+                  <CoupleDesignThumb slug={design.slug} src={`/punjabi-wedding/${design.cardImage ?? design.image}`} sample={coupleThumbDetails(weddingPreviewSample(design.slug))} />
                   {details}
                 </Link>}
               </DesignCard>

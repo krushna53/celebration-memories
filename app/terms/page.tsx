@@ -127,7 +127,7 @@ export default function TermsPage() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} footerVariant="minimal">
       <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Legal"
             title="Terms & Conditions"
             description="The terms that apply to using the platform and purchasing a plan."
