@@ -39,7 +39,7 @@ const nextConfig: NextConfig = {
       ["/reels", "/reels"], ["/reels/create", "/reels/create"], ["/reels/ai", "/reels/ai"],
       ["/reels/stories", "/reels/stories"], ["/reels/stories/:id", "/reels/stories/:id"],
       ["/wedding-websites", "/websites"], ["/wedding-websites/:path*", "/websites/:path*"],
-      ["/wedding-journey-demo", "/journey-demo"], ["/faq", "/faq"], ["/preview", "/preview"],
+      ["/wedding-journey-demo", "/journey-demo"], ["/preview", "/preview"],
     ];
     return [
       { source: "/designs", destination: `${WI}/designs`, permanent: false },
