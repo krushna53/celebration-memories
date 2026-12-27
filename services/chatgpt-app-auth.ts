@@ -2,6 +2,7 @@ import "server-only";
 
 import type { VerifyDeps } from "@/features/chatgpt-app/auth";
 import { oauthIssuer, trustedClientConfig } from "@/features/chatgpt-app/config";
+import { mailerTrustedClientConfig } from "@/features/mailer/mcp-oauth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -55,4 +56,9 @@ export async function getWeddingAccountSummary(userId: string): Promise<{ weddin
   if (error) throw new Error("Account lookup failed.");
   const weddingCount = ((events ?? []) as { category: string }[]).filter((e) => e.category === "wedding").length;
   return { weddingCount, otherEventCount: ids.size - weddingCount };
+}
+
+/** The same token check for the Event Mailer's Claude connector (app/api/mcp), trusting only Claude's clients. */
+export function mailerVerifyDeps(): VerifyDeps {
+  return { issuer: oauthIssuer(), getUser, clientRedirectUris, trusted: mailerTrustedClientConfig() };
 }

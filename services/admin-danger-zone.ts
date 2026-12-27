@@ -1,6 +1,7 @@
 import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { deleteMailerCompany } from "@/services/mailer/delete-company";
 
 /**
  * Every Storage path this platform ever writes for an event starts with
@@ -78,7 +79,8 @@ interface AdminLookupRow {
 
 /**
  * Fully deletes a client account: their event and everything in it (see
- * deleteEventAndAllAssets above, if they have one), their `admins` row,
+ * deleteEventAndAllAssets above, if they have one), their Event Mailer data
+ * (services/mailer/delete-company.ts — not in Postgres), their `admins` row,
  * and their underlying Supabase Auth user — so unlike
  * deleteAdminAccess() (services/admin-users.ts, a reversible access
  * revocation), this is a complete, irreversible account deletion. The
@@ -128,6 +130,9 @@ export async function deleteAdminAccountAndAssets(adminId: string): Promise<void
       );
     }
   }
+
+  // First, because it can fail and be retried: nothing else is gone yet, and the account can still sign in.
+  await deleteMailerCompany(adminId);
 
   for (const eventId of eventIds) await deleteEventAndAllAssets(eventId);
 

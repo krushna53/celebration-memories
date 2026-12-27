@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, LogIn } from "lucide-react";
 
+import { ASK_TERMS_PARAM } from "@/lib/legal";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
 import { EmailAuthDisclosure } from "@/features/auth/email-auth-disclosure";
@@ -161,7 +162,8 @@ export function UnifiedLoginForm({ next }: { next?: string }) {
       <div className="mt-6">
         <GoogleAuthButton
           label={next ? "Continue with Google" : "Sign in with Google"}
-          redirectTo={callbackUrl()}
+          // Couples coming from Pay or Save draft aren't stopped for the terms question.
+          redirectTo={`${callbackUrl()}${next ? "" : ASK_TERMS_PARAM}`}
         />
       </div>
       <EmailAuthDisclosure variant="dark" defaultOpen={justVerified || Boolean(next)}>
@@ -233,8 +235,15 @@ export function UnifiedLoginForm({ next }: { next?: string }) {
         </form>
       </EmailAuthDisclosure>
 
-      {next ? <p className="mt-6 text-sm text-ivory-100/60">New here? Google or the email link also creates your account.</p> : <div className="mt-6 text-sm text-ivory-100/60">
-        New here?{" "}
+      {next ? <p className="mt-6 text-sm text-ivory-100/60">New here? Google or the email link also creates your account.</p> : <>
+      <p className="mt-6 text-sm text-ivory-100/60">
+        Don&rsquo;t have an account?{" "}
+        <Link href="/signup" className="font-medium text-gold-300 underline underline-offset-4 hover:text-gold-200">
+          Create an account
+        </Link>
+      </p>
+      <div className="mt-3 text-sm text-ivory-100/60">
+        Or start without one:{" "}
         <StartBuildingButton plain formClassName="inline" className="text-gold-300 underline underline-offset-4 hover:text-gold-200">
           Build your event site
         </StartBuildingButton>
@@ -245,9 +254,10 @@ export function UnifiedLoginForm({ next }: { next?: string }) {
         {", or "}
         <Link href="/business/signup" className="text-gold-300 underline underline-offset-4 hover:text-gold-200">
           become a partner
-        </Link>{" "}
-        — no account needed to start.
-      </div>}
+        </Link>
+        .
+      </div>
+      </>}
     </div>
   );
 }

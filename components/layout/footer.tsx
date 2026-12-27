@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 
 import { BUILDER, SITE_NAME } from "@/lib/constants";
+import { CookieSettingsButton } from "@/features/analytics/cookie-consent";
 
 interface FooterProps {
   /** Set only when the active template is a community submission — see templates/CommunityTemplate. */
@@ -119,6 +120,7 @@ export function Footer({ designerCredit, variant = "full" }: FooterProps = {}) {
           <p className="text-sm text-ivory-100/40">
             &copy; {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
           </p>
+          <CookieSettingsButton className="tap-target mt-2 text-sm text-ivory-100/70 underline underline-offset-2 hover:text-gold-300" />
           {designerCredit ? (
             <p className="mt-2 text-sm text-ivory-100/50">
               Template design by{" "}

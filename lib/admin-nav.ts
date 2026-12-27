@@ -50,6 +50,7 @@ import {
   ClipboardCheck,
   ScanFace,
   LogIn,
+  Mail,
   MessageCircle,
   MessagesSquare,
 } from "lucide-react";
@@ -116,6 +117,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin/life-story", label: "Life Story", icon: BookHeart, group: "Create" },
   { href: "/admin/video-editor", label: "Video Editor", icon: Clapperboard, group: "Create" },
   { href: "/admin/domain-search", label: "Domain Search", icon: Globe, group: "Create" },
+  { href: "/admin/mailer", label: "Event Mailer", icon: Mail, group: "Create" },
   { href: "/admin/payment-settings-request", label: "My Payment Method", icon: Landmark, group: "Payments" },
   { href: "/admin/payment-settings-review", label: "Payment Approvals", icon: ShieldCheck, group: "Payments" },
   { href: "/admin/rsvp-payments", label: "RSVP Payments", icon: ReceiptText, group: "Payments" },
@@ -133,6 +135,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin/checkin", label: "Check-In", icon: CalendarCheck, group: "Guests" },
   { href: "/admin/drafts", label: "Drafts", icon: FileClock, group: "Platform" },
   { href: "/admin/editing", label: "Editing Windows", icon: CalendarClock, group: "Platform" },
+  { href: "/admin/mailer-plans", label: "Mailer Plans", icon: Mail, group: "Platform" },
   { href: "/admin/billing", label: "Billing", icon: CreditCard, group: "Payments" },
   { href: "/admin/pricing-settings", label: "Pricing Settings", icon: Tags, group: "Platform" },
   { href: "/admin/platform-video", label: "Feature Video", icon: Video, group: "Platform" },

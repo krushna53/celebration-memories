@@ -1,0 +1,8 @@
+import { notFound } from "next/navigation";
+import { MailerApp } from "@/features/mailer/mailer-app";
+import { mailerCallAction } from "@/features/mailer/actions";
+export const dynamic = "force-dynamic";
+export default function Page() {
+  if (process.env.NODE_ENV !== "development") notFound();
+  return <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6"><MailerApp mode="live" call={mailerCallAction} /></div>;
+}
