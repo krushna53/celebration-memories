@@ -4,6 +4,7 @@ import { configuredBackendName } from "@/services/mailer-email-config/backend";
 import { appOrigin } from "@/services/mailer/live-call";
 import { remindEndingPlans } from "@/services/mailer/plan-orders";
 import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
+import { retryPaymentAlerts } from "@/services/payment-alerts";
 
 /**
  * Event Mailer automations — birthday greetings, HR birthday reminders and
@@ -18,7 +19,8 @@ import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
  * company's "Send at" time; an email that was already sent is never sent
  * again, so extra calls are harmless.
  *
- * It also reminds companies whose paid plan is about to end.
+ * It also reminds companies whose paid plan is about to end, and resends the
+ * owner's payment alerts that failed (services/payment-alerts.ts).
  *
  * Protected by CRON_SECRET like /api/cron/admin-notifications.
  */
@@ -28,6 +30,7 @@ async function handle(req: Request) {
   if (req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
+  await retryPaymentAlerts().catch((err: unknown) => console.error("payment alert retry failed:", err instanceof Error ? err.message : err));
   if (configuredBackendName() !== "firestore") {
     return NextResponse.json({ success: true, ran: false, reason: "Mailer live data needs MAILER_EMAIL_CONFIG_STORE=firestore" });
   }

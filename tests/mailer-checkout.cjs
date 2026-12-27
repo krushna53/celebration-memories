@@ -7,9 +7,12 @@ const { load, stubs, docs, db, reset } = require('./mailer-fakes.cjs');
 
 const settings = { appId: 'app', secretKey: 'secret', environment: 'production' };
 const notices = [];
+const alerts = [];
 stubs.set('services/cashfree-settings', { cashfreeSettings: async () => ({ ...settings }) });
 stubs.set('lib/email', { sendMailerPlanNotification: async (n) => void notices.push(n), sendMailerPausedNotification: async () => {} });
 stubs.set('lib/supabase/admin', { supabaseAdmin: () => ({ from: () => ({ select: () => ({ eq: (_, id) => ({ maybeSingle: async () => ({ data: { email: `${id}@host.example` } }) }) }) }) }) });
+stubs.set('services/payment-alerts', { withPaymentAlert: async (alert, fulfil) => (alerts.push(alert), fulfil()) });
+stubs.set('services/consultations', { CONSULTATION_ORDER_PREFIX: 'consult_', reconcileConsultation: async () => 'paid' });
 stubs.set('services/plan-orders', { reconcilePlanOrder: async () => 'paid' });
 stubs.set('services/wedding-publication-orders', { weddingOrderPrefix: 'wedding_', reconcileWeddingPublication: async () => 'paid' });
 
@@ -43,7 +46,7 @@ const webhook = load('app/api/webhooks/cashfree/route');
 
 const realNow = Date.now;
 const at = (iso) => { const t = Date.parse(iso); Date.now = () => t; };
-beforeEach(() => { reset(); Date.now = realNow; cf.orders.clear(); cf.down = false; cf.created = 0; notices.length = 0; settings.environment = 'production'; });
+beforeEach(() => { reset(); Date.now = realNow; cf.orders.clear(); cf.down = false; cf.created = 0; notices.length = 0; alerts.length = 0; settings.environment = 'production'; });
 
 const start = (t, plan) => orders.startPlanCheckout(t, plan, '98765 43210', `${t}@host.example`);
 const last = () => [...cf.orders.values()].at(-1);
@@ -67,6 +70,7 @@ test('one month is paid for and starts once Cashfree confirms it', async () => {
   await orders.reconcileMailerOrder(id);
   assert.equal(planUntil('a'), '2027-01-27');
   assert.equal(notices.length, 1);
+  assert.deepEqual(alerts.map((a) => [a.reference, a.amountMinor, a.payer.email]), [[`mailer:${id}`, 39_900, 'a@host.example']]);
   const view = await live.runMailerMethod('a', 'planUsage', []);
   assert.deepEqual([view.plan, view.checkout, view.payments.length, view.payments[0].amountInr], ['team', true, 1, 399]);
 });

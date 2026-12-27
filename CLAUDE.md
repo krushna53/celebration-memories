@@ -412,6 +412,16 @@ events are indexable; published `/wedding/<slug>` sites, seeded demo vendors
 and empty directory pages are noindex; unknown root URLs are real 404s. Never
 claim Guest Reels or vertical video there. Plan: `docs/seo-plan.md`.
 
+### Consultations, payment alerts and chat assistant (added 2026-12-27)
+
+`/consultation` sells one-to-one Google Meet calls (`lib/consultations.ts` for
+prices and slot rules, `services/consultations.ts`, owner page
+`/admin/consultations`). Every confirmed payment to EveryMoment emails
+`PAYMENT_ALERT_EMAIL` once: wrap new payment types in `withPaymentAlert`
+(`services/payment-alerts.ts`). The site chat (`lib/assistant/`,
+`features/assistant/`) answers from the site's own constants and only offers
+server-priced links. Details: `docs/consultations.md`, `docs/assistant.md`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a
