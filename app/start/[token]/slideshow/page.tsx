@@ -90,7 +90,7 @@ export default async function WizardSlideshowPage({ params }: { params: Promise<
         <SlideshowComposer
           eventId={event.id}
           slides={slides}
-          quota={null}
+          allowance={null}
           theme={{
             primaryColor: template.primaryColor,
             secondaryColor: template.secondaryColor,

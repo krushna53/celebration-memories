@@ -1,4 +1,4 @@
-import { isEventClient } from "../_shared/event-member.ts";
+import { isDraftJob, isEventClient } from "../_shared/event-member.ts";
 // Supabase Edge Function — polled by the browser every few seconds after
 // generate-slideshow-video submits a render. Checks Shotstack's render
 // status; once it reports "done", downloads the finished MP4 and
@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle<{
       status: string;
       event_id: string;
-      admin_id: string;
+      admin_id: string | null;
       shotstack_render_id: string | null;
       result_path: string | null;
       error_message: string | null;
@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
   if (!job) {
     return jsonResponse({ success: false, error: "Job not found" }, 404);
   }
-  if (!await isEventClient(req, job.event_id)) return jsonResponse({ success: false, error: "Event team access required" }, 403);
+  if (!await isEventClient(req, job.event_id) && !await isDraftJob(job)) return jsonResponse({ success: false, error: "Event team access required" }, 403);
 
   // Already finished (from an earlier poll) — return the cached result
   // instead of hitting Shotstack again.

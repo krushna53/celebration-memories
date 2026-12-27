@@ -7,8 +7,8 @@ import { shouldRedirectOrganizerAway, shouldRedirectSessionOrganizerAway } from 
 import { getTemplateBySlug } from "@/lib/templates";
 import { listGalleryPhotos } from "@/services/gallery-photos";
 import { listMilestones } from "@/services/timeline";
-import { countSlideshowVideoGenerations } from "@/services/slideshow-video-generations";
-import { getLatestCompletedSlideshowVideoJob } from "@/services/slideshow-video-jobs";
+import { videoAllowance } from "@/services/video-tokens";
+import { getLatestCompletedSlideshowVideoJob, getRenderingSlideshowVideoJobId } from "@/services/slideshow-video-jobs";
 import { publicMediaUrl } from "@/services/uploads";
 import { SlideshowComposer } from "@/features/admin/slideshow/slideshow-composer";
 import type { SlideSource } from "@/types/content";
@@ -16,9 +16,9 @@ import { NoEventState } from "@/features/admin/components/no-event-state";
 
 export const dynamic = "force-dynamic";
 
-// Available to owner and client roles (see lib/admin-roles.ts) — client
-// usage is capped per event (events.slideshow_video_generation_limit,
-// default 3; owner is exempt) since rendering now runs through
+// Available to owner and client roles (see lib/admin-roles.ts) — hosts use
+// the event's included videos (events.slideshow_video_generation_limit),
+// then video tokens (services/video-tokens.ts), since rendering runs through
 // Shotstack's paid, per-minute-billed API — see the README's "Slideshow
 // Video" section for why this moved off free client-side rendering.
 export default async function AdminSlideshowPage() {
@@ -60,10 +60,12 @@ export default async function AdminSlideshowPage() {
   const slides = [...gallerySlides, ...timelineSlides];
 
   const isClient = admin?.role === "client";
-  const used = isClient ? await countSlideshowVideoGenerations(event.id) : 0;
-  const limit = event.slideshowVideoGenerationLimit;
+  const allowance = admin && isClient ? await videoAllowance(event.id, "slideshow", admin.id) : null;
 
-  const latestJob = await getLatestCompletedSlideshowVideoJob(event.id);
+  const [latestJob, renderingJobId] = await Promise.all([
+    getLatestCompletedSlideshowVideoJob(event.id),
+    getRenderingSlideshowVideoJobId(event.id),
+  ]);
   const initialVideoUrl = latestJob ? publicMediaUrl("gallery", latestJob.resultPath) : null;
 
   return (
@@ -75,16 +77,12 @@ export default async function AdminSlideshowPage() {
         timeline captions, then render a real MP4 you can download or use
         as your Link Preview Video.
       </p>
-      {isClient ? (
-        <p className="mt-1 text-xs text-navy-700/50">
-          {Math.max(0, limit - used)} of {limit} renders remaining for this event.
-        </p>
-      ) : null}
       <div className="mt-6">
         <SlideshowComposer
           eventId={event.id}
           slides={slides}
-          quota={isClient ? { used, limit } : null}
+          allowance={allowance}
+          renderingJobId={renderingJobId}
           theme={{
             primaryColor: template.primaryColor,
             secondaryColor: template.secondaryColor,

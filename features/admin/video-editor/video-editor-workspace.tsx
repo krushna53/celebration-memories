@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Canvas, Controls, Edit, Timeline, UIController } from "@shotstack/shotstack-studio";
 import { Loader2, Upload, VideoIcon, Save, MonitorPlay, CheckCircle2, Music, Type, Wand2, X } from "lucide-react";
 
@@ -15,6 +16,8 @@ import {
   setBigScreenVideoAction,
 } from "@/features/admin/video-editor/actions";
 import { useVideoEditRender } from "@/hooks/use-video-edit-render";
+import { canRenderVideo, VideoAllowanceNote } from "@/features/admin/video-tokens/video-allowance-note";
+import type { VideoAllowance } from "@/lib/video-tokens";
 import { VideoEditorFaq } from "@/features/admin/video-editor/video-editor-faq";
 
 /** Shotstack's `Clip.filter` enum (see @shotstack/schemas' Clip schema) — a colour-grade applied to whichever clip is currently selected on the timeline. "none" is a real enum value, not the absence of a value, so it's always sent explicitly rather than omitted. */
@@ -156,12 +159,12 @@ export function VideoEditorWorkspace({
   eventId,
   initialMediaLibrary,
   initialJobs,
-  quota,
+  allowance,
 }: {
   eventId: string;
   initialMediaLibrary: VideoEditorClip[];
   initialJobs: VideoEditJob[];
-  quota: { used: number; limit: number } | null;
+  allowance: VideoAllowance | null;
 }) {
   const studioContainerRef = useRef<HTMLDivElement>(null);
   const timelineContainerRef = useRef<HTMLDivElement>(null);
@@ -222,7 +225,7 @@ export function VideoEditorWorkspace({
   const [musicUploading, setMusicUploading] = useState(false);
   const [musicUploadError, setMusicUploadError] = useState<string | null>(null);
 
-  const atCap = quota ? quota.used >= quota.limit : false;
+  const atCap = !canRenderVideo(allowance, null);
   const pendingClips = mediaLibrary.filter((c) => !c.approved);
   const approvedClips = mediaLibrary.filter((c) => c.approved);
 
@@ -596,7 +599,13 @@ export function VideoEditorWorkspace({
     }
   }
 
-  const renderJob = useVideoEditRender();
+  const renderJob = useVideoEditRender(initialJobs.find((j) => j.status === "rendering")?.id ?? null);
+
+  // Rendering, finishing and failing all change what's left.
+  const router = useRouter();
+  useEffect(() => {
+    if (renderJob.status === "processing" || renderJob.status === "done" || renderJob.status === "error") router.refresh();
+  }, [renderJob.status, router]);
 
   async function handleRender() {
     if (atCap) return;
@@ -611,15 +620,16 @@ export function VideoEditorWorkspace({
   // Once a render finishes, fold it into the history list so "Set as Big
   // Screen" is immediately available without a full page reload.
   useEffect(() => {
-    if (renderJob.status !== "done" || !renderJob.resultUrl || !currentJobId) return;
+    const doneId = renderJob.jobId;
+    if (renderJob.status !== "done" || !renderJob.resultUrl || !doneId) return;
     setJobs((prev) => {
-      if (prev.some((j) => j.id === currentJobId && j.status === "done")) return prev;
-      const rest = prev.filter((j) => j.id !== currentJobId);
+      if (prev.some((j) => j.id === doneId && j.status === "done")) return prev;
+      const rest = prev.filter((j) => j.id !== doneId);
       return [
         {
-          id: currentJobId,
+          id: doneId,
           eventId,
-          title,
+          title: prev.find((j) => j.id === doneId)?.title ?? title,
           editJson: null,
           status: "done",
           resultUrl: renderJob.resultUrl,
@@ -631,7 +641,7 @@ export function VideoEditorWorkspace({
         ...rest,
       ];
     });
-  }, [renderJob.status, renderJob.resultUrl, currentJobId, eventId, title]);
+  }, [renderJob.status, renderJob.resultUrl, renderJob.jobId, eventId, title]);
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -745,10 +755,10 @@ export function VideoEditorWorkspace({
           </p>
         ) : null}
 
-        {atCap ? (
-          <p className="mb-2 text-xs text-red-600">
-            You&rsquo;ve reached the render limit for this event ({quota?.limit}). Contact your site admin to raise it.
-          </p>
+        {allowance ? (
+          <div className="mb-2">
+            <VideoAllowanceNote allowance={allowance} seconds={null} />
+          </div>
         ) : null}
 
         {/* Only shown once a clip is selected on the timeline — tap any

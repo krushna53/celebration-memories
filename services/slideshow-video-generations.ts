@@ -2,17 +2,18 @@ import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-/** Total completed Slideshow Video renders recorded for an event (all admins combined). */
-export async function countSlideshowVideoGenerations(eventId: string): Promise<number> {
+/**
+ * Renders a draft has already sent to the paid renderer, finished or still
+ * running. Used for the account-free /start limit: counting only finished ones
+ * would let someone start many at once before the first completes.
+ */
+export async function countSubmittedSlideshowRenders(eventId: string): Promise<number> {
   const { count, error } = await supabaseAdmin()
-    .from("slideshow_video_generations")
+    .from("slideshow_video_jobs")
     .select("id", { count: "exact", head: true })
-    .eq("event_id", eventId);
-
-  if (error) {
-    console.error("countSlideshowVideoGenerations failed:", error.message);
-    return 0;
-  }
+    .eq("event_id", eventId)
+    .in("status", ["rendering", "done"]);
+  if (error) throw new Error(`Failed to count slideshow renders: ${error.message}`);
   return count ?? 0;
 }
 

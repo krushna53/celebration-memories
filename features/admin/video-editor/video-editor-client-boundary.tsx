@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
 
+import type { VideoAllowance } from "@/lib/video-tokens";
 import type { VideoEditorClip, VideoEditJob } from "@/services/video-editor";
 
 /**
@@ -30,7 +31,7 @@ export function VideoEditorClientBoundary(props: {
   eventId: string;
   initialMediaLibrary: VideoEditorClip[];
   initialJobs: VideoEditJob[];
-  quota: { used: number; limit: number } | null;
+  allowance: VideoAllowance | null;
 }) {
   return <VideoEditorWorkspace {...props} />;
 }

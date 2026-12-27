@@ -1,4 +1,5 @@
-import { isEventClient } from "../_shared/event-member.ts";
+import { eventClientId } from "../_shared/event-member.ts";
+import { chargeForVideo, editSeconds, friendlyRenderError } from "../_shared/video-charge.ts";
 // Supabase Edge Function — submits a Video Editor render request to
 // Shotstack (https://shotstack.io).
 //
@@ -84,7 +85,8 @@ Deno.serve(async (req: Request) => {
   if (!job) {
     return jsonResponse({ success: false, error: "Job not found" }, 404);
   }
-  if (!await isEventClient(req, job.event_id)) return jsonResponse({ success: false, error: "Event team access required" }, 403);
+  const hostId = await eventClientId(req, job.event_id);
+  if (!hostId) return jsonResponse({ success: false, error: "Event team access required" }, 403);
   if (job.event_id !== eventId) {
     return jsonResponse({ success: false, error: "Job/event mismatch" }, 400);
   }
@@ -101,8 +103,11 @@ Deno.serve(async (req: Request) => {
       .from("video_edit_jobs")
       .update({ status: "error", error_message: message.slice(0, 2000), updated_at: new Date().toISOString() })
       .eq("id", jobId);
-    return jsonResponse({ success: false, error: message }, 502);
+    return jsonResponse({ success: false, error: friendlyRenderError(message) }, 502);
   }
+
+  const refused = await chargeForVideo(supabase, { kind: "video_edit", jobId, eventId, adminId: hostId, seconds: editSeconds(job.edit_json) });
+  if (refused) return jsonResponse({ success: false, error: refused.error }, refused.status);
 
   let shotstackId: string;
   try {

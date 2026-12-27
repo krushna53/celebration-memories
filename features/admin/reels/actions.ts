@@ -5,14 +5,15 @@ import { revalidatePath } from "next/cache";
 import { requireAdminForEvent } from "@/services/admin-auth";
 import { getEventById } from "@/services/events";
 import { UploadValidationError } from "@/services/uploads";
+import { friendlyRenderError, tokensLabel } from "@/lib/video-tokens";
+import { startVideoCharge, videoAllowance } from "@/services/video-tokens";
 import {
   clearReelScans,
   confirmEventPhoto,
-  countReelRenders,
   createSignedEventPhotoUpload,
   createSignedReelFaceUpload,
   deleteEventPhoto,
-  getReelSettings,
+  failGuestReel,
   invokeReelRender,
   listReelGuests,
   queueGuestReel,
@@ -188,10 +189,9 @@ export interface GenerateReelsOutcome {
 }
 
 /**
- * Queues and submits reels for the given guests. Client-role admins are
- * capped per event (events.guest_reel_render_limit, counting every
- * render including re-renders) because each reel is a paid Shotstack
- * render (~30 s ≈ $0.20 at pay-as-you-go rates); the owner is exempt.
+ * Queues and submits reels for the given guests. Each one, re-renders
+ * included, is a paid Shotstack render: it uses one of the event's included
+ * reels (events.guest_reel_render_limit), then the host's video tokens.
  */
 export async function generateReelsAction(eventId: string, inviteeIds: string[]): Promise<Result<GenerateReelsOutcome>> {
   try {
@@ -200,12 +200,13 @@ export async function generateReelsAction(eventId: string, inviteeIds: string[])
     if (!event) return { success: false, error: "Event not found." };
 
     const ids = Array.from(new Set(inviteeIds)).slice(0, 200);
-    let allowance = Infinity;
+    // Included reels first, then this host's tokens; the database has the final say on each one.
+    let affordable = Infinity;
     if (admin.role !== "owner") {
-      const settings = await getReelSettings(eventId);
-      allowance = Math.max(0, settings.renderLimit - (await countReelRenders(eventId)));
-      if (allowance === 0) {
-        return { success: false, error: `You've used all ${settings.renderLimit} reel renders for this event. Contact us to raise the limit.` };
+      const { includedLeft, includedLimit, balance } = await videoAllowance(eventId, "guest_reel", admin.id);
+      affordable = includedLeft + balance;
+      if (affordable === 0) {
+        return { success: false, error: `This event's ${includedLimit} included reels are used. Buy tokens under Video Tokens to make more.` };
       }
     }
 
@@ -213,8 +214,8 @@ export async function generateReelsAction(eventId: string, inviteeIds: string[])
     const names = new Map((await listReelGuests(eventId)).map((g) => [g.inviteeId, g.name]));
     for (const inviteeId of ids) {
       const name = names.get(inviteeId) ?? "Guest";
-      if (outcome.queued >= allowance) {
-        outcome.skipped.push({ name, reason: "render limit reached" });
+      if (outcome.queued >= affordable) {
+        outcome.skipped.push({ name, reason: "not enough tokens" });
         continue;
       }
       const queued = await queueGuestReel(event, inviteeId, admin.id);
@@ -222,9 +223,16 @@ export async function generateReelsAction(eventId: string, inviteeIds: string[])
         outcome.skipped.push({ name, reason: queued.reason });
         continue;
       }
+      const charge = await startVideoCharge({ kind: "guest_reel", ref: queued.chargeRef, eventId, adminId: admin.id, seconds: queued.seconds });
+      if (charge.status !== "free" && charge.status !== "paid") {
+        const reason = charge.status === "insufficient" ? `needs ${tokensLabel(charge.tokens)}` : "already being made";
+        if (charge.status === "insufficient") await failGuestReel(queued.reelId, `This reel ${reason}.`);
+        outcome.skipped.push({ name, reason });
+        continue;
+      }
       const submitted = await invokeReelRender(queued.reelId, "submit");
       if (!submitted.success || submitted.status === "error") {
-        outcome.skipped.push({ name, reason: submitted.error ?? "the renderer rejected it" });
+        outcome.skipped.push({ name, reason: submitted.error ? friendlyRenderError(submitted.error) : "the renderer rejected it" });
         continue;
       }
       outcome.queued += 1;

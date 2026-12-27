@@ -62,6 +62,19 @@ export async function getLatestCompletedSlideshowVideoJob(
   return data ? { resultPath: data.result_path } : null;
 }
 
+/** A render that was still going when the host left the page; the composer picks it up again. */
+export async function getRenderingSlideshowVideoJobId(eventId: string): Promise<string | null> {
+  const { data } = await supabaseAdmin()
+    .from("slideshow_video_jobs")
+    .select("id")
+    .eq("event_id", eventId)
+    .eq("status", "rendering")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ id: string }>();
+  return data?.id ?? null;
+}
+
 export interface CompletedSlideshowVideoJob {
   id: string;
   url: string;

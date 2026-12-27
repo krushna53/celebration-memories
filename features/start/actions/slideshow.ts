@@ -2,7 +2,7 @@
 
 import { requireDraftEvent } from "@/features/start/draft-auth";
 import { createSlideshowVideoJob } from "@/services/slideshow-video-jobs";
-import { countSlideshowVideoGenerations } from "@/services/slideshow-video-generations";
+import { countSubmittedSlideshowRenders } from "@/services/slideshow-video-generations";
 import { createSignedSlideshowMusicUpload, UploadValidationError } from "@/services/uploads";
 import type { StartSlideshowVideoResult, RequestSlideshowMusicUploadResult } from "@/features/admin/slideshow/actions";
 
@@ -18,7 +18,7 @@ export async function draftStartSlideshowVideoAction(token: string, eventId: str
     const event = await requireDraftEvent(token);
     if (event.id !== eventId) return { success: false, error: "This link doesn't match that event." };
 
-    const used = await countSlideshowVideoGenerations(event.id);
+    const used = await countSubmittedSlideshowRenders(event.id);
     if (used >= DRAFT_SLIDESHOW_LIMIT) {
       return {
         success: false,
@@ -27,7 +27,7 @@ export async function draftStartSlideshowVideoAction(token: string, eventId: str
     }
 
     const jobId = await createSlideshowVideoJob({ eventId: event.id, adminId: null });
-    return { success: true, jobId, remaining: null };
+    return { success: true, jobId };
   } catch (err) {
     console.error("draftStartSlideshowVideoAction: failed to create job row:", err);
     return { success: false, error: "Something went wrong starting the render. Please try again." };
