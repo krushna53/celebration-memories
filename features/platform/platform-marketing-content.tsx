@@ -173,15 +173,21 @@ const FEATURE_GROUPS = [
  * exist on it.
  */
 export const PLATFORM_NAV_LINKS = [
-  // one entry for both design galleries: wedding designs and the other sample events are tabs on it (DesignTabs)
-  { label: "Designs", href: weddingDesignsHref },
-  { label: "Corporate", href: "/corporate" },
-  { label: "AI Image Tool", href: "/ai-invitation-image" },
-  { label: "Build RSVP / Form", href: "/forms/new" },
-  { label: "Discover", href: "/discover" },
-  { label: "Templates", href: "/templates/submit" },
-  { label: "Who Can Do What", href: "/roles" },
-  { label: "Contact", href: "/contact" },
+  { label: "Weddings", href: weddingDesignsHref, isNew: true },
+  { label: "Birthdays & Events", href: otherDesignsHref },
+  { label: "Corporate Events", href: "/corporate" },
+  { label: "Email Campaigns", href: "/email-campaigns", isNew: true },
+  {
+    label: "Free Tools",
+    href: "/ai-invitation-image",
+    children: [
+      { label: "AI Invitation Maker", href: "/ai-invitation-image" },
+      { label: "RSVP Form Builder", href: "/forms/new" },
+    ],
+  },
+  { label: "Find Vendors", href: "/discover" },
+  { label: "Pricing", href: "/pricing" },
+  // Submit a Template, Who Can Do What and Contact are in the footer.
 ] as const;
 
 /**

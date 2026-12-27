@@ -42,6 +42,7 @@ ${LANDING_PAGES.map((page) => `- [${page.linkLabel}](${SITE_URL}/${page.slug}) �
 - [Sample wedding websites](${SITE_URL}/wedding/webpages) — working samples with fictional couples
 - [Browse public events](${SITE_URL}/events) — live example event sites
 - [Pricing](${SITE_URL}/pricing) — plans for hosts
+- [Email campaigns](${SITE_URL}/email-campaigns) — greetings, invitations and automatic birthday emails for businesses
 - [Start building an event](${SITE_URL}/start) — no-login self-serve wizard
 - [Vendor directory](${SITE_URL}/discover) — photographers, caterers, and other vendors
 - [Contact](${SITE_URL}/contact) — support and billing questions

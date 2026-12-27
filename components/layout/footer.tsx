@@ -47,6 +47,7 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
     links: [
       { href: "/pricing", label: "Pricing" },
       { href: weddingDesignsHref, label: "Wedding Designs" },
+      { href: "/email-campaigns", label: "Email Campaigns" },
       { href: "/", label: "Build Your Own Celebration Site" },
       { href: "/templates/submit", label: "Submit a Template" },
     ],

@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, PenLine } from "lucide-react";
+import { ArrowRight, PenLine, Play } from "lucide-react";
 import { SiteShell } from "@/components/layout/site-shell";
 import { DesignTabs } from "@/features/platform/design-tabs";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
+import { WalkthroughVideo } from "@/features/platform/walkthrough-video";
 import { SITE_NAME } from "@/lib/constants";
 import { WEDDING_EDITOR_PATH, weddingDesignEditHref, weddingDesignsHref, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
 
@@ -29,6 +30,10 @@ export default function WeddingDesigns() {
             Open the editor
             <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
           </Link>
+          <a href="#how-it-works" className="ml-1 mt-3 flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-[#70252b] underline underline-offset-4 sm:ml-5 sm:mt-0 sm:inline-flex">
+            <Play size={15} aria-hidden="true" />
+            Watch how it works (1 min)
+          </a>
           <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {weddingPreviewCatalog.map((design) => (
               <li key={design.slug} className="overflow-hidden rounded-2xl border border-[#b38a4966] bg-white">
@@ -56,6 +61,26 @@ export default function WeddingDesigns() {
               </li>
             ))}
           </ul>
+          <section id="how-it-works" aria-labelledby="how-it-works-heading"
+            className="mt-14 grid scroll-mt-24 items-center gap-8 rounded-2xl border border-[#b38a4966] bg-white p-6 sm:p-10 md:grid-cols-[1fr_300px]">
+            <div>
+              <h2 id="how-it-works-heading" className="font-display text-2xl sm:text-3xl">How to make your invitation</h2>
+              <ol className="mt-5 grid list-decimal gap-3 pl-5 text-stone-700 marker:font-semibold marker:text-[#70252b]">
+                <li>Pick a design you love.</li>
+                <li>Add your names, families, venue and ceremonies.</li>
+                <li>See it open just like your guests will.</li>
+                <li>Pay, choose your web address and share the link on WhatsApp.</li>
+              </ol>
+              <p className="mt-5 text-sm text-stone-600">The video uses a made-up couple and has no sound.</p>
+            </div>
+            <WalkthroughVideo
+              name="wedding-invitation"
+              label="One-minute silent video: picking a wedding design, adding the details, previewing it and sharing the live invitation"
+              width={720}
+              height={1280}
+              className="mx-auto max-w-[300px]"
+            />
+          </section>
         </div>
       </div>
     </SiteShell>
