@@ -1,7 +1,9 @@
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { PlatformChrome } from "@/components/layout/platform-chrome";
+import { AssistantWidget } from "@/features/assistant/assistant-widget";
 import { SupportChatWidget } from "@/features/support/support-chat-widget";
+import { SITE_NAME } from "@/lib/constants";
 
 interface NavLink {
   label: string;
@@ -70,7 +72,8 @@ export function SiteShell({
       <main>{children}</main>
       <PlatformChrome>
         {hideFooter ? null : <PlatformChrome headerOrFooter><Footer designerCredit={designerCredit} variant={footerVariant} /></PlatformChrome>}
-        {hideChatWidget ? null : <SupportChatWidget />}
+        {/* The assistant sells EveryMoment, so it stays off guests' event pages (a wedding, a memorial). */}
+        {hideChatWidget ? null : honoreeName === SITE_NAME ? <AssistantWidget /> : <SupportChatWidget />}
       </PlatformChrome>
     </>
   );

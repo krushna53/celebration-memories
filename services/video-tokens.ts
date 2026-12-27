@@ -7,6 +7,7 @@ import { SITE_URL } from "@/lib/constants";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isRendererUnpaid, videoTokenPack, type VideoAllowance, type VideoKind } from "@/lib/video-tokens";
 import { cashfreeSettings } from "@/services/cashfree-settings";
+import { customerEmail, withPaymentAlert } from "@/services/payment-alerts";
 
 /**
  * Buying and reading video tokens. Tokens are only added after asking
@@ -141,9 +142,19 @@ export async function reconcileVideoTokenOrder(id: string, adminId?: string): Pr
     return expire(id);
   }
   if (isCashfreeOrderPaid(remote, { orderId: remoteId, amount: order.amount_paise / 100, currency: order.currency })) {
-    const confirmed = await db.rpc("confirm_video_token_order", { target: id });
-    if (confirmed.error) throw confirmed.error;
-    return confirmed.data as OrderStatus;
+    return withPaymentAlert({
+      reference: `video-tokens:${id}`,
+      item: `Video tokens (${order.tokens})`,
+      amountMinor: order.amount_paise,
+      currency: order.currency,
+      payer: { email: order.admin_id ? await customerEmail(order.admin_id) : null },
+      details: order.environment === "sandbox" ? ["Test payment"] : [],
+      adminPath: "/admin/video-tokens",
+    }, async () => {
+      const confirmed = await db.rpc("confirm_video_token_order", { target: id });
+      if (confirmed.error) throw confirmed.error;
+      return confirmed.data as OrderStatus;
+    });
   }
   if (remote.order_status === "PAID") throw new Error("The verified payment doesn't match the order.");
   return ["EXPIRED", "TERMINATED"].includes(remote.order_status) ? expire(id) : order.status;

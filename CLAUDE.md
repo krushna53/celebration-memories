@@ -426,6 +426,16 @@ sales pause for a day after Shotstack answers "Payment Required". Life Story
 films and account-free drafts keep their own caps. Tests:
 `tests/video-tokens*.cjs`, `tests/video-render-functions.cjs`.
 
+### Consultations, payment alerts and chat assistant (added 2026-12-27)
+
+`/consultation` sells one-to-one Google Meet calls (`lib/consultations.ts` for
+prices and slot rules, `services/consultations.ts`, owner page
+`/admin/consultations`). Every confirmed payment to EveryMoment emails
+`PAYMENT_ALERT_EMAIL` once: wrap new payment types in `withPaymentAlert`
+(`services/payment-alerts.ts`). The site chat (`lib/assistant/`,
+`features/assistant/`) answers from the site's own constants and only offers
+server-priced links. Details: `docs/consultations.md`, `docs/assistant.md`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a

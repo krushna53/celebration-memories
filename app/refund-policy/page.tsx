@@ -30,6 +30,10 @@ const SECTIONS: { title: string; body: string }[] = [
     body: "Video tokens are bought once and don't expire. If a video fails to render, its tokens go back to your balance by themselves. You can ask for a full refund of a token pack within 7 days of paying if you haven't used any tokens since that payment.",
   },
   {
+    title: "Consultation calls",
+    body: "You can ask for a full refund of a consultation up to 24 hours before it starts, or move it to another time by messaging us on WhatsApp. If we have to cancel, or can't agree a new time with you, we refund it in full. After the call has taken place it can't be refunded.",
+  },
+  {
     title: "Promo codes and free access",
     body: "Access granted through a promo code (e.g., a launch offer) was not paid for, so there's nothing to refund if that code is later withdrawn or expires.",
   },

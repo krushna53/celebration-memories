@@ -10,6 +10,9 @@ const { load, stubs } = require('./mailer-fakes.cjs');
 
 const settings = { appId: 'app', secretKey: 'secret', environment: 'production' };
 stubs.set('services/cashfree-settings', { cashfreeSettings: async () => ({ ...settings }) });
+const alerts = [];
+stubs.set('services/payment-alerts', { customerEmail: async (id) => `${id}@host.example`, withPaymentAlert: async (alert, fulfil) => (alerts.push(alert), fulfil()) });
+stubs.set('services/consultations', { CONSULTATION_ORDER_PREFIX: 'consult_' });
 for (const m of ['services/plan-orders', 'services/wedding-publication-orders', 'services/mailer/plan-orders'])
   stubs.set(m, { weddingOrderPrefix: 'wedding_', MAILER_ORDER_PREFIX: 'mailer_' });
 
@@ -59,7 +62,7 @@ const webhook = load('app/api/webhooks/cashfree/route');
 const host = { id: 'host-a', email: 'a@host.example' };
 const last = () => [...cf.orders.values()].at(-1);
 const lastId = () => last().order_id.slice('vtoken_'.length);
-beforeEach(() => { state.orders = []; state.charges = []; state.wallet.clear(); cf.orders.clear(); cf.down = false; settings.environment = 'production'; });
+beforeEach(() => { state.orders = []; state.charges = []; state.wallet.clear(); alerts.length = 0; cf.orders.clear(); cf.down = false; settings.environment = 'production'; });
 
 test('tokens arrive only once Cashfree says it is paid, and only once', async () => {
   const { sessionId } = await tokens.startVideoTokenCheckout(host, 'medium', '98765 43210');
@@ -71,6 +74,7 @@ test('tokens arrive only once Cashfree says it is paid, and only once', async ()
   assert.equal(await tokens.reconcileVideoTokenOrder(lastId(), host.id), 'paid');
   await tokens.reconcileVideoTokenOrder(lastId());
   assert.equal(state.wallet.get(host.id), 15);
+  assert.deepEqual(alerts.map((a) => [a.reference, a.amountMinor, a.payer.email]), [[`video-tokens:${lastId()}`, 49_900, 'host-a@host.example']]);
 });
 
 test("someone else's order, a wrong amount and test payments give nothing", async () => {

@@ -13,7 +13,21 @@ const HIDDEN_ON_PATHS = ["/display"];
 /** Routes where the banner must never appear (exact match). */
 const HIDDEN_ON_EXACT = ["/"];
 /** Route prefixes where the banner must never appear (guest-facing event pages). */
-const HIDDEN_ON_PREFIXES = ["/events/", "/wedding/webpages/"];
+const HIDDEN_ON_PREFIXES = [
+  "/events/",
+  "/wedding/",
+  "/invite/",
+  "/event-day/",
+  "/games/",
+  "/share/",
+  "/session/",
+  "/plan/",
+  "/reels/",
+  "/life-story/",
+  "/p/",
+  "/f/",
+  "/rsvp-payment/",
+];
 
 const COUNTRY_CODES = [
   { code: "+91", flag: "🇮🇳", label: "India" },
@@ -35,6 +49,8 @@ export function ConciergeHelpBanner() {
   if (HIDDEN_ON_PREFIXES.some((p) => pathname.startsWith(p))) return null;
   // Template previews render the full guest site, whose own fixed menu sits under this bar
   if (pathname.includes("/preview/")) return null;
+  // A design's preview fills the whole screen and would cover the bar (its checkout page keeps it)
+  if (/^\/designs\/wedding\/[^/]+$/.test(pathname)) return null;
   return <ConciergeHelpBar pathname={pathname} />;
 }
 
@@ -82,7 +98,7 @@ function ConciergeHelpBar({ pathname }: { pathname: string }) {
   if (!visible) return null;
 
   return (
-    <div className="relative z-50 w-full border-b border-navy-950/10 bg-ivory-100 px-4 py-2.5 shadow-sm">
+    <div className="help-bar relative z-40 w-full border-b border-navy-950/10 bg-ivory-100 py-2.5 pl-4 pr-11 shadow-sm">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2">
         {/* Icon + copy */}
         <div className="flex items-center gap-2.5 text-navy-950">
@@ -128,6 +144,7 @@ function ConciergeHelpBar({ pathname }: { pathname: string }) {
               type="tel"
               inputMode="numeric"
               placeholder="Phone number"
+              aria-label="Phone number"
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/[^\d\s\-()]/g, ""))}
               maxLength={15}

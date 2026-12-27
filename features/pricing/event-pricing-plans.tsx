@@ -3,57 +3,8 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 
+import { ADD_ONS, EVENT_PLAN_CARDS, ORGANISER_PLANS } from "@/features/pricing/plan-data";
 import { cn } from "@/lib/utils";
-
-const plans = [
-  { name: "Free", price: "₹0", usd: "$0", guests: "50 guests", storage: "250 MB", team: "Owner only", plan: null },
-  { name: "Celebration", price: "₹999", usd: "$15", guests: "300 guests", storage: "5 GB", team: "3 team members", plan: "celebration" },
-  { name: "Studio", price: "₹2,499", usd: "$35", guests: "1,000 guests", storage: "25 GB", team: "10 team members", plan: "studio" },
-  {
-    name: "Corporate Event",
-    price: "₹4,999",
-    usd: "$69",
-    guests: "2,000 attendees",
-    storage: "50 GB",
-    team: "20 team members",
-    plan: "corporate",
-    extras: ["Check-in desk for your team", "Printable event report", "\"Powered by\" your business"],
-  },
-] as const;
-
-/**
- * For anyone running events for others — wedding planners, agencies,
- * corporate events teams. Sold by enquiry until subscription checkout
- * exists; branding itself (/admin/branding) works on every account today.
- */
-const ORGANISER_PLANS = [
-  {
-    name: "Organiser Starter",
-    price: "₹1,999 / month",
-    annual: "or ₹19,999 / year",
-    features: ["5 active events", "300 guests per event", "Your logo and \"Powered by\" on every event", "Client logins, check-in desk, event report", "10 GB shared storage"],
-  },
-  {
-    name: "Organiser Pro",
-    price: "₹4,999 / month",
-    annual: "or ₹49,999 / year",
-    features: ["20 active events", "1,000 guests per event", "Your brand in your clients' dashboard too", "Everything in Starter", "50 GB shared storage · priority WhatsApp support"],
-    highlight: true,
-  },
-  {
-    name: "White-label",
-    price: "From ₹1,50,000 / year",
-    annual: "custom volume",
-    features: ["EveryMoment branding removed", "Your own domain", "Custom event and guest limits", "Dedicated support"],
-  },
-];
-
-const ADD_ONS = [
-  { name: "Personal attendee reels", price: "₹49 each · 100 for ₹3,999" },
-  { name: "Extra slideshow video renders", price: "₹199 each" },
-  { name: "AI host on the event site", price: "₹999 per event" },
-  { name: "Extra storage", price: "₹99 per 10 GB / month" },
-];
 
 const ORGANISER_WHATSAPP_URL =
   "https://wa.me/919987982969?text=" + encodeURIComponent("Hi, I organise events and would like to know more about the Organiser plans.");
@@ -62,7 +13,7 @@ export function EventPricingPlans() {
   return <>
     <p className="text-center text-navy-700">Pay once for one event. Paid plans include 12 months. No auto-renewal.</p>
     <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-      {plans.map((plan, index) => <article key={plan.name} className={cn("flex flex-col rounded-2xl border bg-white p-6", index === 1 ? "border-gold-500 shadow-md" : "border-navy-950/10")}>
+      {EVENT_PLAN_CARDS.map((plan, index) => <article key={plan.name} className={cn("flex flex-col rounded-2xl border bg-white p-6", index === 1 ? "border-gold-500 shadow-md" : "border-navy-950/10")}>
         <h2 className="font-display text-2xl text-navy-950">{plan.name}</h2>
         <p className="mt-4 font-display text-4xl text-navy-950">{plan.price}<span className="ml-2 font-sans text-sm text-navy-700">{index ? "/ event" : "forever"}</span></p>
         <p className="mt-2 text-sm text-navy-700">USD: {plan.usd}{index ? " / event · enquire" : ""}</p>

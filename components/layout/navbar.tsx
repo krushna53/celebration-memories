@@ -243,6 +243,7 @@ export function Navbar({
   return (
     <>
       <header
+        data-site-header
         className={cn(
           "surface-feature fixed inset-x-0 top-0 z-50 transition-luxury duration-500",
           showSolidBackground

@@ -21,5 +21,5 @@ export default function UnderNav({ children }) {
     seen.observe(document.body);
     return () => seen.disconnect();
   }, []);
-  return <div ref={ref} style={{ "--sg-nav": `${space.nav}px`, paddingTop: space.pad }}>{children}</div>;
+  return <div ref={ref} data-under-nav style={{ "--sg-nav": `${space.nav}px`, paddingTop: space.pad }}>{children}</div>;
 }
