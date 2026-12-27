@@ -1,4 +1,6 @@
 import type { AutomationKind, AutomationPreview, AutomationRunResult, AutomationSettings, MailerBrand, MailerCampaign, MailerContact, MailerData, MailerEvent, MailerList, MailerSender, MailerTemplate } from "@/types/mailer";
+import type { MailerPlanUsage } from "@/lib/mailer/plans";
+import type { EraseResult, PersonExport } from "@/lib/mailer/privacy";
 import { MailerError, type MailerRepository } from "@/features/mailer/repository/types";
 
 /**
@@ -25,7 +27,12 @@ export class ServerMailerRepository implements MailerRepository {
   load = () => this.invoke<MailerData>("load");
   listEvents = () => this.invoke<MailerEvent[]>("listEvents");
   saveContact = (input: unknown, id?: string) => this.invoke<MailerContact>("saveContact", input, id);
-  deleteContact = (id: string) => this.invoke<void>("deleteContact", id);
+  deleteContact = (id: string, options?: { doNotEmail?: boolean }) => this.invoke<EraseResult>("deleteContact", id, options);
+  erasePerson = (email: string, options?: { doNotEmail?: boolean }) => this.invoke<EraseResult>("erasePerson", email, options);
+  exportPerson = (email: string) => this.invoke<PersonExport>("exportPerson", email);
+  addDoNotEmail = (email: string) => this.invoke<void>("addDoNotEmail", email);
+  setPublicPosts = (contactIds: string[], agreed: boolean) => this.invoke<void>("setPublicPosts", contactIds, agreed);
+  setRetention = (months: number) => this.invoke<void>("setRetention", months);
   importContacts = (inputs: unknown[], listId?: string | null) => this.invoke<MailerContact[]>("importContacts", inputs, listId);
   saveList = (input: unknown, id?: string) => this.invoke<MailerList>("saveList", input, id);
   deleteList = (id: string) => this.invoke<void>("deleteList", id);
@@ -41,6 +48,7 @@ export class ServerMailerRepository implements MailerRepository {
   sendAutomationTest = (kind: AutomationKind, settings: AutomationSettings) => this.invoke<{ sentTo: string | null }>("sendAutomationTest", kind, settings);
   resetAutomationDay = (date: string) => this.invoke<void>("resetAutomationDay", date);
   saveBrandSettings = (input: unknown) => this.invoke<MailerBrand>("saveBrandSettings", input);
+  planUsage = () => this.invoke<MailerPlanUsage>("planUsage");
   /** Gets a one-time upload link from the server, puts the PNG straight into Storage, returns its public URL. */
   uploadLogo = async (png: Blob) => {
     const target = await this.invoke<{ signedUrl: string; publicUrl: string }>("requestLogoUpload", png.size);

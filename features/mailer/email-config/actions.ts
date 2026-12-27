@@ -1,12 +1,13 @@
 "use server";
 
-import type { EmailConfigInput, EmailConfigView } from "@/types/mailer-email-config";
+import type { EmailConfigInput, EmailConfigView, SharedDomainView } from "@/types/mailer-email-config";
 import { getCurrentAdmin, type CurrentAdmin } from "@/services/admin-auth";
 import { EmailDeliveryError } from "@/services/mailer-email-config/transport";
 import {
   checkEmailConfigDomain,
   deleteEmailConfig,
   EmailConfigError,
+  getSharedDomain,
   listEmailConfigs,
   saveEmailConfig,
   sendEmailConfigTestEmail,
@@ -101,6 +102,16 @@ export async function checkEmailConfigDomainAction(id: string): Promise<Result<E
   try {
     const admin = await requireCompanyAdmin();
     return { success: true, data: await checkEmailConfigDomain(admin.id, admin.id, requireId(id)) };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/** EveryMoment sending: the DNS records to publish. `check` asks Resend to look at them again. */
+export async function sharedDomainAction(id: string, check: boolean): Promise<Result<SharedDomainView>> {
+  try {
+    const admin = await requireCompanyAdmin();
+    return { success: true, data: await getSharedDomain(admin.id, admin.id, requireId(id), check === true) };
   } catch (err) {
     return failure(err);
   }

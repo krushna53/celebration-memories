@@ -37,6 +37,7 @@ import {
 import { cleanBrandInput, INLINE_LOGO_MAX_CHARS } from "@/lib/mailer/brand";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { resolveAudience } from "@/lib/mailer/audience";
+import { addOptOut, cleanPermission, erasePersonFrom, expireOldData, exportPersonFrom, findPerson, isOptedOut, removeOptOut, retentionCutoff, RETENTION_MONTHS, syncOptOuts, type EraseResult, type PersonExport } from "@/lib/mailer/privacy";
 import { createDemoData } from "@/lib/mailer/seed";
 import { simulateSend } from "@/lib/mailer/simulate";
 import { EMAIL_HTML_MAX, sanitizeEmailHtml } from "@/lib/mailer/html-email";
@@ -133,6 +134,8 @@ export class LocalStorageMailerRepository implements MailerRepository {
             c.joiningDate ??= "";
             c.department ??= "";
           }
+          syncOptOuts(parsed);
+          this.expire(parsed);
           return parsed;
         }
       } catch {
@@ -141,6 +144,7 @@ export class LocalStorageMailerRepository implements MailerRepository {
       console.warn("Mailer: stored data was unreadable, restoring the demo data.");
     }
     const seeded = createDemoData({ now: this.clock(), newId });
+    syncOptOuts(seeded);
     this.write(seeded);
     return seeded;
   }
@@ -151,6 +155,11 @@ export class LocalStorageMailerRepository implements MailerRepository {
     } catch {
       throw new MailerError("Couldn't save — this browser's storage is full or blocked.");
     }
+  }
+
+  private expire(data: MailerData): void {
+    const cutoff = retentionCutoff(data.retentionMonths, this.clock());
+    if (cutoff) expireOldData(data, cutoff);
   }
 
   private update<T>(fn: (data: MailerData) => T): T {
@@ -191,6 +200,13 @@ export class LocalStorageMailerRepository implements MailerRepository {
     const clash = data.contacts.find((c) => c.email === email && c.id !== id);
     if (clash) throw new MailerError(`${email} is already a contact (${contactDisplayName(clash)}).`);
     const eventIds = new Set(data.events.map((e) => e.id));
+    let permission = cleanPermission(input.permission, this.now());
+    if (!input.subscribed) addOptOut(data, email, this.now());
+    else if (isOptedOut(data, email)) {
+      if (!input.resubscribe) throw new MailerError(`${email} is on your do-not-email list. Only subscribe them again if they asked you to.`);
+      removeOptOut(data, email);
+      permission = cleanPermission({ basis: "consent", source: "Asked to get emails again" }, this.now());
+    }
     return {
       firstName: cleanText(input.firstName, 80),
       lastName: cleanText(input.lastName, 80),
@@ -203,6 +219,9 @@ export class LocalStorageMailerRepository implements MailerRepository {
       joiningDate: this.cleanDate(input.joiningDate, "Joining date", false),
       department: cleanText(String(input.department ?? ""), 80),
       subscribed: input.subscribed,
+      // Left out when none was given, so editing a contact keeps the record it has.
+      ...(permission ? { permission } : {}),
+      ...(input.publicPosts === undefined ? {} : { publicPostsAgreedAt: input.publicPosts ? (data.contacts.find((c) => c.id === id)?.publicPostsAgreedAt ?? this.now()) : null }),
     };
   }
 
@@ -222,14 +241,49 @@ export class LocalStorageMailerRepository implements MailerRepository {
     });
   }
 
-  async deleteContact(id: string): Promise<void> {
+  /** Erases the person everywhere, sent campaigns and logs included — see erasePerson. */
+  async deleteContact(id: string, options?: { doNotEmail?: boolean }): Promise<EraseResult> {
+    const contact = this.read().contacts.find((c) => c.id === id);
+    return contact ? this.erasePerson(contact.email, options) : { found: false, livePosts: [] };
+  }
+
+  // --- privacy ----------------------------------------------------------
+
+  async erasePerson(email: string, options?: { doNotEmail?: boolean }): Promise<EraseResult> {
+    return this.update((data) => {
+      const found = erasePersonFrom(data, findPerson(data, email));
+      if (options?.doNotEmail && isValidEmail(normalizeEmail(email))) addOptOut(data, email, this.now());
+      return { found, livePosts: [] };
+    });
+  }
+
+  async exportPerson(email: string): Promise<PersonExport> {
+    const data = this.read();
+    return structuredClone(exportPersonFrom(data, findPerson(data, email), this.now()));
+  }
+
+  async addDoNotEmail(email: string): Promise<void> {
+    if (!isValidEmail(normalizeEmail(email))) throw new MailerError("Please enter a valid email address.");
     this.update((data) => {
-      data.contacts = data.contacts.filter((c) => c.id !== id);
-      for (const list of data.lists) list.contactIds = list.contactIds.filter((c) => c !== id);
-      // Drafts lose the contact; sent campaigns keep their recipient snapshot for analytics.
-      for (const campaign of data.campaigns) {
-        if (campaign.status === "draft") campaign.audience.contactIds = campaign.audience.contactIds.filter((c) => c !== id);
-      }
+      addOptOut(data, email, this.now());
+      syncOptOuts(data);
+    });
+  }
+
+  async setPublicPosts(contactIds: string[], agreed: boolean): Promise<void> {
+    const ids = new Set(contactIds);
+    this.update((data) => {
+      const now = this.now();
+      for (const c of data.contacts) if (ids.has(c.id)) Object.assign(c, { publicPostsAgreedAt: agreed === true ? (c.publicPostsAgreedAt ?? now) : null, updatedAt: now });
+    });
+  }
+
+  async setRetention(months: number): Promise<void> {
+    if (months !== 0 && !(RETENTION_MONTHS as readonly number[]).includes(months)) throw new MailerError("Choose one of the listed times.");
+    this.update((data) => {
+      data.retentionMonths = months;
+      data.retentionRanOn = "";
+      this.expire(data);
     });
   }
 
@@ -243,7 +297,9 @@ export class LocalStorageMailerRepository implements MailerRepository {
         // Re-checked here too: the CSV analysis may be stale if contacts changed meanwhile.
         let clean: Omit<MailerContact, "id" | "createdAt" | "updatedAt">;
         try {
-          clean = this.cleanContact(input, data);
+          // Importing never undoes an opt-out: those people come in unsubscribed.
+          const subscribed = input.subscribed && !isOptedOut(data, input.email);
+          clean = this.cleanContact({ ...input, subscribed, resubscribe: false }, data);
         } catch {
           continue;
         }
@@ -529,6 +585,10 @@ export class LocalStorageMailerRepository implements MailerRepository {
     const url = `data:image/png;base64,${btoa(binary)}`;
     if (url.length > INLINE_LOGO_MAX_CHARS) throw new MailerError("That logo is too large to keep in this browser — try a smaller image.");
     return url;
+  }
+
+  async planUsage(): Promise<null> {
+    return null;
   }
 
   async resetDemoData(): Promise<void> {

@@ -15,6 +15,8 @@ import {
 } from "@/lib/mailer/social";
 import { COPY_TONES, type CopyTone } from "@/lib/mailer/ai-social-tones";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
+import { useMailerStatus } from "@/features/mailer/mailer-provider";
+import { namesOf } from "@/lib/mailer/ai-names";
 import {
   createCampaignImageUploadAction,
   loadCampaignSocialAction,
@@ -528,13 +530,14 @@ function AiWrite({
   onError: (e: string | null) => void;
 }) {
   const [tone, setTone] = useState<CopyTone>(platform === "instagram" ? "warm" : "professional");
+  const { data } = useMailerStatus();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function write() {
     setBusy(true);
     onError(null);
-    const r = await generateCampaignSocialCopyAction({ platform, ...input, tone, instruction: note, current });
+    const r = await generateCampaignSocialCopyAction({ platform, ...input, tone, instruction: note, current, people: namesOf(data?.contacts ?? []) });
     setBusy(false);
     if (!r.success) return onError(r.error);
     onText(r.data.text);

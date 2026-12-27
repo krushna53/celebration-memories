@@ -35,7 +35,7 @@ function load(rel) {
     return name.startsWith('@/') ? load(name.slice(2)) : req(name);
   };
   const out = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX }, fileName: file,
   }).outputText;
   m._compile(out, file);
   return m.exports;

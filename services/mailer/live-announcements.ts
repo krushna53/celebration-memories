@@ -21,6 +21,7 @@ import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 import { companyHolidayDays } from "@/services/company-holidays";
 import type { EmailConfigView } from "@/types/mailer-email-config";
 import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
+import { releaseEmails, reserveEmails } from "@/services/mailer/plan-usage";
 import { createUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
 
 /**
@@ -242,6 +243,14 @@ export async function runAnnouncementsLive(deps: AnnouncementDeps, tenantId: str
           if (claimed.length === 0) continue;
           if (!first) await sleep(transport.sendBatch ? BATCH_GAP_MS : SINGLE_GAP_MS);
           first = false;
+          const reservation = await reserveEmails(tenantId, claimed.length, { provider: config.provider, partial: true });
+          // Past the plan's allowance: recorded as failed, so a later run (or a bigger plan) picks them up.
+          const over = claimed.splice(reservation.granted);
+          if (over.length) {
+            await record(tenantId, group, over.map((recipient) => ({ recipient, messageId: null, error: reservation.message })));
+            add(group.kind, 0, over.length, reservation.message);
+          }
+          if (claimed.length === 0) continue;
           const emails = claimed.map((r) => buildEmail(settings, group, r, { tenantId, origin, fromName, config: config!, brand }));
           // New for every send attempt (the retries inside deliver() reuse it): Resend refuses a key
           // it saw in the last 24 hours with different content — e.g. after "Reset this day" and a new design.
@@ -253,6 +262,7 @@ export async function runAnnouncementsLive(deps: AnnouncementDeps, tenantId: str
             results.map((res, j) => ({ recipient: claimed[j]!, ...res })),
           );
           const failed = results.filter((r) => r.error);
+          await releaseEmails(reservation, failed.length);
           add(group.kind, results.length - failed.length, failed.length, failed[0]?.error ?? null);
         }
       }

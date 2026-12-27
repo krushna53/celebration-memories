@@ -1,5 +1,6 @@
 "use server";
 
+import { leftOutOfPosts } from "@/lib/mailer/privacy";
 import type { MailerData } from "@/types/mailer";
 import type { CampaignSocialPost, SocialAccountView, SocialPost, SocialProvider, SocialSettings } from "@/lib/mailer/social";
 import { getCurrentAdmin } from "@/services/admin-auth";
@@ -72,18 +73,22 @@ export interface SocialPageData {
   accounts: SocialAccountView[];
   settings: SocialSettings;
   posts: SocialPost[];
+  /** Celebrating that day, but they haven't agreed to public posts. */
+  leftOut: { id: string; name: string }[];
 }
 
 /** Everything the page shows for `date`; drafts for that day are created or refreshed. */
 export async function loadSocialAction(input: { date: string }): Promise<SocialResult<SocialPageData>> {
   return attempt(async () => {
     const id = await tenant();
+    const date = String(input?.date ?? "");
+    const data = await mailerData(id);
     const [accounts, settings, posts] = await Promise.all([
       listSocialAccounts(id),
       loadSocialSettings(id),
-      mailerData(id).then((data) => ensureSocialDrafts(id, data, String(input?.date ?? ""))),
+      ensureSocialDrafts(id, data, date),
     ]);
-    return { accounts, settings, posts };
+    return { accounts, settings, posts, leftOut: leftOutOfPosts(data, date) };
   });
 }
 

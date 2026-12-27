@@ -7,6 +7,7 @@ import { Code2, Loader2, Sparkles, Type, X } from "lucide-react";
 import type { CampaignKind } from "@/types/mailer";
 import { brandOf } from "@/lib/mailer/brand";
 import { htmlToText } from "@/lib/mailer/html-email";
+import { namesOf } from "@/lib/mailer/ai-names";
 import { generateEmailAction } from "@/features/mailer/ai-actions";
 import { useMailerStatus } from "@/features/mailer/mailer-provider";
 import { ErrorText, inputClasses, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
@@ -84,6 +85,7 @@ export function AiEmailGenerator({
       kind,
       currentHtml: canRevise && revise ? currentHtml : null,
       brand: brand ? { primaryColor: brand.primaryColor, secondaryColor: brand.secondaryColor, hasLogo: Boolean(brand.logoUrl) } : null,
+      people: namesOf(data?.contacts ?? []),
     }).catch(() => ({ success: false as const, error: "Couldn't reach the server. Please try again." }));
     setBusy(false);
     if (!result.success) {

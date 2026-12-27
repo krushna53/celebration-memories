@@ -5,6 +5,7 @@ import { CheckCircle2, FileUp, Loader2 } from "lucide-react";
 
 import { analyzeContactCsv, IMPORT_OUTCOME_LABELS, type ImportAnalysis, type ImportRowOutcome } from "@/lib/mailer/csv-import";
 import { useMailer } from "@/features/mailer/mailer-provider";
+import { emptyPermission, PermissionFields, permissionProblem, type PermissionDraft } from "@/features/mailer/components/permission-fields";
 import { ErrorText, Field, inputClasses, Modal, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,8 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
   const [analysis, setAnalysis] = useState<ImportAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ imported: number; analysis: ImportAnalysis } | null>(null);
+  const [permission, setPermission] = useState<PermissionDraft>(emptyPermission);
+  const [done, setDone] = useState<{ imported: number; unsubscribed: number; analysis: ImportAnalysis } | null>(null);
 
   function analyze(text: string, events: string[]) {
     setAnalysis(analyzeContactCsv(text, data.contacts.map((c) => c.email), { eventIds: events }));
@@ -48,11 +50,13 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
   }
 
   async function confirmImport() {
-    if (!analysis) return;
+    const { basis, ...rest } = permission;
+    if (!analysis || !basis) return;
+    const rows = analysis.toImport.map((c) => ({ ...c, permission: { ...rest, basis } }));
     setBusy(true);
-    const result = await run((repo) => repo.importContacts(analysis.toImport, listId || null));
+    const result = await run((repo) => repo.importContacts(rows, listId || null));
     setBusy(false);
-    if (result.ok) setDone({ imported: result.value.length, analysis });
+    if (result.ok) setDone({ imported: result.value.length, unsubscribed: result.value.filter((c) => !c.subscribed).length, analysis });
     else setError(result.error);
   }
 
@@ -66,6 +70,7 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
             <p className="font-medium">
               {done.imported} contact{done.imported === 1 ? "" : "s"} imported from {fileName}.
             </p>
+            {done.unsubscribed > 0 ? <p className="mt-0.5">{done.unsubscribed} of them had opted out, so they were added as unsubscribed and won&rsquo;t be emailed.</p> : null}
             {skipped > 0 ? <p className="mt-0.5">{skipped} row{skipped === 1 ? "" : "s"} skipped — see below.</p> : null}
           </div>
         </div>
@@ -83,8 +88,8 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Import contacts from CSV" onClose={onClose} wide>
       <p className="text-sm text-navy-700/75">
-        Needs an <strong>Email</strong> column. First Name, Last Name (or a single Name), Company and Phone are picked up too. Invalid and
-        duplicate emails are skipped.
+        Needs an <strong>Email</strong> column. First Name, Last Name (or a single Name), Company and Phone are picked up too. A Public Posts
+        column with &ldquo;Yes&rdquo; records who agreed to be named in public posts. Invalid and duplicate emails are skipped.
       </p>
 
       <label className="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold-500/40 px-4 py-8 text-center hover:border-gold-500">
@@ -127,6 +132,11 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="mt-4">
+        <PermissionFields idPrefix="imp-perm" value={permission} onChange={setPermission} />
+        <p className="mt-1.5 text-xs text-navy-700/60">Saved with every contact in this file. If the reason differs between people, import them as separate files.</p>
+      </div>
+
+      <div className="mt-4">
         <ErrorText>{error ?? analysis?.fatalError}</ErrorText>
       </div>
 
@@ -144,7 +154,8 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={confirmImport}
-          disabled={busy || !analysis || Boolean(analysis.fatalError) || analysis.toImport.length === 0}
+          disabled={busy || !analysis || Boolean(analysis.fatalError) || analysis.toImport.length === 0 || permissionProblem(permission) !== null}
+          title={permissionProblem(permission) ?? undefined}
           className={primaryButton}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : null}

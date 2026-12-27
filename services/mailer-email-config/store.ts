@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 
-import type { EmailConfigInput, EmailConfigView } from "@/types/mailer-email-config";
+import type { EmailConfigInput, EmailConfigView, SharedDomainView } from "@/types/mailer-email-config";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { getProvider } from "@/lib/mailer/email-config/providers";
 import { changeResetsVerification } from "@/lib/mailer/email-config/status";
@@ -16,6 +16,9 @@ import {
 } from "@/services/mailer-email-config/secret-box";
 import { createSmtpTransport, EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
 import { createResendTransport } from "@/services/mailer-email-config/resend-transport";
+import { claimSharedDomain, createSharedTransport, releaseUnusedSharedDomains, sharedDomainView, sharedSendingReady } from "@/services/mailer-email-config/shared-sending";
+import { releaseEmails, reserveEmails, type Reservation } from "@/services/mailer/plan-usage";
+import { MailerError } from "@/features/mailer/repository/types";
 import { checkDomain } from "@/services/mailer-email-config/dns-check";
 import {
   configuredBackendName,
@@ -143,6 +146,23 @@ export const TEST_EMAILS_PER_HOUR = 10;
 export const CONNECTION_TESTS_PER_HOUR = 30;
 export const DOMAIN_CHECKS_PER_HOUR = 30;
 
+/** From domains of the company's EveryMoment-sending configurations (optionally leaving one out). */
+async function sharedDomainsInUse(tenantId: string, exceptId?: string): Promise<string[]> {
+  const rows = await db().listConfigs(tenantId);
+  return rows.filter((r) => r.tenant_user_id === tenantId && r.provider === "shared" && r.id !== exceptId).map((r) => emailDomain(r.from_email));
+}
+
+/** The DNS records for an EveryMoment-sending configuration; `check` asks Resend to look again. */
+export async function getSharedDomain(tenantId: string, actorId: string, id: string, check: boolean): Promise<SharedDomainView> {
+  const row = await getRow(tenantId, id);
+  if (row.provider !== "shared") throw new EmailConfigError("This configuration doesn't use EveryMoment sending.");
+  if (check) {
+    await enforceHourlyLimit(tenantId, "domain.checked", DOMAIN_CHECKS_PER_HOUR, "domain checks");
+    await audit(tenantId, actorId, "domain.checked", id, { shared: true });
+  }
+  return sharedDomainView(tenantId, row.from_email, { check });
+}
+
 // --- save / delete -------------------------------------------------------
 
 const AUDITED_FIELDS: (keyof CleanEmailConfig)[] = [
@@ -166,7 +186,7 @@ export async function saveEmailConfig(tenantId: string, actorId: string, input: 
   const existing = id ? await getRow(tenantId, id) : null;
   const hasStoredPassword = existing ? (await secretMeta(tenantId, [existing.id])).has(existing.id) : false;
 
-  const parsed = validateEmailConfig(input, { hasStoredPassword, allowLocalSmtp: localSmtpAllowed() });
+  const parsed = validateEmailConfig(input, { hasStoredPassword, allowLocalSmtp: localSmtpAllowed(), allowShared: sharedSendingReady() });
   if (!parsed.ok) throw new EmailConfigError(parsed.error);
   const clean = parsed.value;
 
@@ -176,6 +196,9 @@ export async function saveEmailConfig(tenantId: string, actorId: string, input: 
   }
 
   const configId = existing?.id ?? randomUUID();
+  if (clean.provider === "shared") {
+    await claimSharedDomain(tenantId, clean.fromEmail, await sharedDomainsInUse(tenantId, configId));
+  }
   const before = existing ? toClean(existing) : null;
   const resetVerification = !before || changeResetsVerification(before, clean, Boolean(clean.newPassword));
   const resetDomain = !before || before.fromEmail !== clean.fromEmail || before.dkimSelector !== clean.dkimSelector || before.provider !== clean.provider;
@@ -230,6 +253,10 @@ export async function saveEmailConfig(tenantId: string, actorId: string, input: 
     await db().deleteSecret(tenantId, configId);
   }
 
+  if (clean.provider === "shared" || before?.provider === "shared") {
+    await releaseUnusedSharedDomains(tenantId, await sharedDomainsInUse(tenantId));
+  }
+
   const changed = before ? AUDITED_FIELDS.filter((f) => before[f] !== clean[f]) : AUDITED_FIELDS;
   await audit(tenantId, actorId, existing ? "config.updated" : "config.created", configId, {
     changed,
@@ -248,6 +275,7 @@ export async function deleteEmailConfig(tenantId: string, actorId: string, id: s
     const next = await db().oldestConfigId(tenantId);
     if (next) await db().updateConfig(tenantId, next, { is_default: true });
   }
+  if (row.provider === "shared") await releaseUnusedSharedDomains(tenantId, await sharedDomainsInUse(tenantId));
   await audit(tenantId, actorId, "config.deleted", id, { label: row.label, from_email: row.from_email });
 }
 
@@ -283,7 +311,9 @@ export async function loadTransportForConfig(tenantId: string, id: string): Prom
 
   // Resend: the stored "password" is the company's API key, used with Resend's HTTP API instead of SMTP.
   const transport =
-    row.provider === "resend"
+    row.provider === "shared"
+      ? await createSharedTransport(tenantId, row.from_email)
+      : row.provider === "resend"
       ? createResendTransport(auth?.pass ?? "", row.from_email)
       : await createSmtpTransport({ host: row.smtp_host, port: row.smtp_port, encryption: row.smtp_encryption, auth });
   return { row, transport, rotateIfNeeded };
@@ -323,6 +353,8 @@ export async function testEmailConfigConnection(tenantId: string, actorId: strin
     const message =
       row.provider === "resend"
         ? "Resend accepted the API key. Send a test email next to confirm the From address."
+        : row.provider === "shared"
+        ? "Your domain is verified. Send a test email next to confirm the From address."
         : "Connected and signed in to the SMTP server successfully.";
     return { ok: true, message, config: await getView(tenantId, id) };
   } catch (err) {
@@ -345,7 +377,7 @@ function maskEmail(email: string): string {
 
 function testEmail(row: ConfigRow, to: string): OutgoingEmail {
   const provider = getProvider(row.provider).label;
-  const via = row.provider === "resend" ? "Resend API" : `${row.smtp_host}:${row.smtp_port} (${provider})`;
+  const via = row.provider === "shared" ? "EveryMoment" : row.provider === "resend" ? "Resend API" : `${row.smtp_host}:${row.smtp_port} (${provider})`;
   const sentAt = new Date().toUTCString();
   const text = [
     `This is a test email from the EveryMoment Event Mailer.`,
@@ -382,17 +414,29 @@ export async function sendEmailConfigTestEmail(tenantId: string, actorId: string
   const row = await getRow(tenantId, id);
   await enforceHourlyLimit(tenantId, "test_email.sent", TEST_EMAILS_PER_HOUR, "test emails");
 
+  // Test emails through the shared account count towards the plan too — they cost the same.
+  let reservation: Reservation | null = null;
+  if (row.provider === "shared") {
+    try {
+      reservation = await reserveEmails(tenantId, 1, { provider: row.provider });
+    } catch (err) {
+      throw err instanceof MailerError ? new EmailConfigError(err.message) : err;
+    }
+  }
+
   let loaded: ConfigTransport | null = null;
+  let sent = false;
   try {
     loaded = await loadTransportForConfig(tenantId, id);
     const { messageId } = await loaded.transport.send(testEmail(row, to));
+    sent = true;
     await loaded.rotateIfNeeded();
     const now = new Date().toISOString();
     await recordOutcome(tenantId, row, { connection_status: "ok", connection_checked_at: now, connection_error: null, verified_at: now });
     await audit(tenantId, actorId, "test_email.sent", id, { ok: true, to: maskEmail(to), message_id: messageId });
     return {
       ok: true,
-      message: `${row.provider === "resend" ? "Resend" : "The SMTP server"} accepted the test email to ${to}. Check that it arrived (and not in spam).`,
+      message: `${row.provider === "shared" ? "EveryMoment" : row.provider === "resend" ? "Resend" : "The SMTP server"} accepted the test email to ${to}. Check that it arrived (and not in spam).`,
       messageId,
       config: await getView(tenantId, id),
     };
@@ -404,6 +448,7 @@ export async function sendEmailConfigTestEmail(tenantId: string, actorId: string
     await audit(tenantId, actorId, "test_email.sent", id, { ok: false, to: maskEmail(to), kind: safe?.kind ?? "unknown", response_code: safe?.responseCode ?? null });
     return { ok: false, message, messageId: null, config: await getView(tenantId, id) };
   } finally {
+    if (reservation && !sent) await releaseEmails(reservation, 1);
     loaded?.transport.close();
   }
 }

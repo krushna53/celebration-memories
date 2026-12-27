@@ -53,7 +53,7 @@ test('CSV import maps loose headers, splits names and reports every problem row'
   assert.equal(r.fatalError, null);
   assert.equal(r.totalRows, 5);
   assert.deepEqual(r.counts, { imported: 1, invalid_email: 1, missing_email: 1, duplicate_in_file: 1, duplicate_existing: 1 });
-  assert.deepEqual(r.toImport, [{ firstName: 'Asha', lastName: 'Patel', email: 'asha@new.example', company: 'New Co', phone: '123', eventIds: ['ev1'], roles: [], dateOfBirth: '', joiningDate: '', department: '', subscribed: true }]);
+  assert.deepEqual(r.toImport, [{ firstName: 'Asha', lastName: 'Patel', email: 'asha@new.example', company: 'New Co', phone: '123', eventIds: ['ev1'], roles: [], dateOfBirth: '', joiningDate: '', department: '', subscribed: true, publicPosts: false }]);
   // A Department / Team column is picked up too.
   assert.equal(analyzeContactCsv('Email,Department\nd@x.example,Engineering\n', [], { eventIds: [] }).toImport[0].department, 'Engineering');
   assert.deepEqual(r.rows.map((x) => x.line), [2, 3, 4, 5, 6]);
@@ -66,12 +66,12 @@ test('CSV import maps loose headers, splits names and reports every problem row'
 test('exportContactsCsv: imports back unchanged and defuses formulas', () => {
   const { exportContactsCsv } = load('lib/mailer/csv-import');
   const contacts = [
-    { firstName: 'Alka', lastName: 'Kumari', email: 'alka@x.example', company: 'Acme, Inc', phone: '+91 98200 11111', eventIds: [], roles: ['hr', 'employee'], dateOfBirth: '1998-03-12', joiningDate: '2023-07-01', department: 'People', subscribed: true },
+    { firstName: 'Alka', lastName: 'Kumari', email: 'alka@x.example', company: 'Acme, Inc', phone: '+91 98200 11111', eventIds: [], roles: ['hr', 'employee'], dateOfBirth: '1998-03-12', joiningDate: '2023-07-01', department: 'People', subscribed: true, publicPostsAgreedAt: '2026-01-01T00:00:00Z' },
     { firstName: 'Ravi "R"', lastName: '', email: 'ravi@x.example', company: '', phone: '', eventIds: [], roles: [], dateOfBirth: '', joiningDate: '', department: '', subscribed: true },
   ];
   const csv = exportContactsCsv(contacts);
   assert.match(csv.split('\n')[0], /^First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Department,Subscribed/);
-  assert.deepEqual(analyzeContactCsv(csv, [], { eventIds: [] }).toImport, contacts);
+  assert.deepEqual(analyzeContactCsv(csv, [], { eventIds: [] }).toImport, contacts.map(({ publicPostsAgreedAt, ...c }) => ({ ...c, publicPosts: Boolean(publicPostsAgreedAt) })));
   const evil = exportContactsCsv([{ ...contacts[1], firstName: '=HYPERLINK("x")', company: '-cmd', phone: '-5' }]);
   assert.match(evil, /'=HYPERLINK/);
   assert.match(evil, /'-cmd/);

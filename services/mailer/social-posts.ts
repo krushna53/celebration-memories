@@ -22,10 +22,11 @@ import {
   type SocialSettings,
   type SocialTarget,
 } from "@/lib/mailer/social";
-import { celebrantsOn, defaultAnnouncementSchedule } from "@/lib/mailer/announcements";
+import { celebrantsOn, defaultAnnouncementSchedule, joinNames } from "@/lib/mailer/announcements";
 import { automationSettingsOf, isValidCalendarDate } from "@/lib/mailer/automations";
 import { brandOf } from "@/lib/mailer/brand";
 import { contactDisplayName } from "@/lib/mailer/email";
+import { agreedToPublicPosts } from "@/lib/mailer/privacy";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 import { graphBase, socialCredentials } from "@/services/mailer/social-accounts";
@@ -77,7 +78,8 @@ export async function saveSocialSettings(tenantId: string, input: unknown): Prom
 }
 
 function celebrationsFor(data: MailerData, kind: SocialKind, date: string) {
-  return celebrantsOn(data, kind === "birthday" ? "birthday_announcement" : "anniversary_announcement", [date]);
+  // Posts are public: only people who agreed to be named.
+  return celebrantsOn(data, kind === "birthday" ? "birthday_announcement" : "anniversary_announcement", [date]).filter((p) => agreedToPublicPosts(p.contact));
 }
 
 /**
@@ -98,9 +100,17 @@ export async function ensureSocialDrafts(tenantId: string, data: MailerData, dat
     const ref = postsCol(tenantId).doc(socialPostId(kind, date));
     const snap = await ref.get();
     const existing = snap.exists ? (snap.data() as SocialPost) : null;
-    if (people.length === 0) continue;
-    const ids = people.map((p) => p.contact.id);
     if (existing && existing.status !== "draft") continue;
+    if (people.length === 0) {
+      // Nobody left to name (they withdrew, or their date changed): the draft and its public card go too.
+      if (existing && !Object.values(existing.targets ?? {}).some((t) => t?.status === "posting")) {
+        await ref.delete();
+        await removeSocialCard(tenantId, existing.imageUrl);
+        await removeNetworkCards(tenantId, existing.images);
+      }
+      continue;
+    }
+    const ids = people.map((p) => p.contact.id);
     if (existing && existing.celebrantIds.join() === ids.join()) {
       const card: CardInput = { kind, names: existing.celebrantNames, years: existing.years, companyName, brand };
       if (existing.cardKey !== cardKeyOf(card)) {
@@ -125,6 +135,8 @@ export async function ensureSocialDrafts(tenantId: string, data: MailerData, dat
     const [imageUrl, images] = await Promise.all([createSocialCard(tenantId, socialPostId(kind, date), card), drawNetworkCards(tenantId, socialPostId(kind, date), card)]);
     if (existing?.imageUrl) await removeSocialCard(tenantId, existing.imageUrl);
     await removeNetworkCards(tenantId, existing?.images);
+    // An edited caption is kept when someone is added, but not when someone is taken out: it may still name them.
+    const keepText = Boolean(existing?.captionEdited) && existing!.celebrantIds.every((id) => ids.includes(id));
     const post: SocialPost = {
       id: socialPostId(kind, date),
       kind,
@@ -132,9 +144,9 @@ export async function ensureSocialDrafts(tenantId: string, data: MailerData, dat
       celebrantIds: ids,
       celebrantNames: names,
       years,
-      caption: existing?.captionEdited ? existing.caption : socialCaption(kind, people, settings, companyName),
-      ...(existing?.captionEdited && existing.captions ? { captions: existing.captions } : {}),
-      captionEdited: existing?.captionEdited ?? false,
+      caption: keepText ? existing!.caption : socialCaption(kind, people, settings, companyName),
+      ...(keepText && existing?.captions ? { captions: existing.captions } : {}),
+      captionEdited: keepText,
       imageUrl,
       images,
       cardKey: cardKeyOf(card),
@@ -401,9 +413,20 @@ async function postStored<T extends { targets: Targets }>(
   });
 }
 
+/** Refuses a post that names someone who hasn't agreed, or has withdrawn since the draft was made. */
+async function checkAgreed(tenantId: string, post: SocialPost): Promise<void> {
+  const snap = await mailerTenantDoc(tenantId).collection("mailer").doc("data").get();
+  const contacts = snap.exists ? (JSON.parse(String(snap.get("json"))) as MailerData).contacts : [];
+  const agreed = new Set(contacts.filter(agreedToPublicPosts).map((c) => c.id));
+  const missing = post.celebrantNames.filter((_, i) => !agreed.has(post.celebrantIds[i] ?? ""));
+  if (missing.length) throw new MailerError(`Not posted: there's no record that ${joinNames(missing)} agreed to public posts. Refresh the day to update the post.`);
+}
+
 /** Publishes a birthday / anniversary draft to the chosen networks (each network at most once). */
 export async function publishSocialPost(tenantId: string, id: string, networks: SocialProvider[], fetcher: typeof fetch = fetch): Promise<SocialPost> {
-  const ref = postsCol(tenantId).doc((await getPost(tenantId, id)).id);
+  const draft = await getPost(tenantId, id);
+  await checkAgreed(tenantId, draft);
+  const ref = postsCol(tenantId).doc(draft.id);
   return postStored<SocialPost>(
     tenantId,
     ref,
@@ -416,6 +439,7 @@ export async function publishSocialPost(tenantId: string, id: string, networks: 
     fetcher,
     {
       check: (post) => {
+        if (post.celebrantIds.join() !== draft.celebrantIds.join()) throw new MailerError("The people in this post just changed — check it again first.");
         if (post.status === "dismissed") throw new MailerError("This post was dismissed — restore it first.");
       },
       finish: (post, targets) => ({ status: Object.values(targets).some((t) => t?.status === "posted") ? "posted" : post.status }),

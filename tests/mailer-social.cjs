@@ -43,7 +43,7 @@ const S = () => makeLoader()('lib/mailer/social');
 function contact(id, extra = {}) {
   return {
     id, firstName: id[0].toUpperCase() + id.slice(1), lastName: 'Test', email: `${id}@x.example`, company: '', phone: '',
-    eventIds: [], roles: ['employee'], dateOfBirth: '', joiningDate: '', department: '', subscribed: true, createdAt: '', updatedAt: '', ...extra,
+    eventIds: [], roles: ['employee'], dateOfBirth: '', joiningDate: '', department: '', subscribed: true, publicPostsAgreedAt: '2026-01-01T00:00:00Z', createdAt: '', updatedAt: '', ...extra,
   };
 }
 
@@ -138,7 +138,12 @@ function setup({ connected = ['linkedin', 'instagram'], igHost = 'instagram' } =
       graphBase: (host) => `https://graph.${host}.com`,
     },
   });
-  return { fake, cards, removed, svc: load('services/mailer/social-posts') };
+  const svc = { ...load('services/mailer/social-posts') };
+  // The company's contacts are saved before its drafts are made, as in the app: publishing checks them again.
+  const saveData = (tenant, data) => fake.docs.set(`mailerTenants/${tenant}/mailer/data`, { json: JSON.stringify(data) });
+  const { ensureSocialDrafts } = svc;
+  svc.ensureSocialDrafts = async (tenant, data, date) => (saveData(tenant, data), ensureSocialDrafts(tenant, data, date));
+  return { fake, cards, removed, saveData, svc };
 }
 
 function mailerData(contacts) {
@@ -795,7 +800,8 @@ test('Write with AI: each platform gets its own instructions and output shape', 
   const li = await ai.generateCelebrationCopy({ ...base, platform: 'linkedin', instruction: 'she leads design' }, answer({ text: '  Three great years!\n\n#WorkAnniversary  ' }));
   assert.deepEqual(li, { platform: 'linkedin', text: 'Three great years!\n\n#WorkAnniversary' });
   assert.match(seen[0].instructions, /LinkedIn/);
-  assert.match(seen[0].input, /Alka Kumari \(3 years\)/);
+  assert.match(seen[0].input, /Celebrating: \[\[P1\]\] \(3 years\)/);
+  assert.doesNotMatch(seen[0].input + seen[0].instructions, /Alka|Kumari/);
   assert.match(seen[0].input, /she leads design/);
   assert.match(seen[0].input, /Krushna Web Works/);
   assert.deepEqual(seen[0].schema.required, ['text']);
@@ -837,4 +843,35 @@ test('Write with AI: each platform gets its own instructions and output shape', 
   delete process.env.OPENAI_API_KEY;
   t.after(() => {});
   await assert.rejects(ai.generateCelebrationCopy({ ...base, platform: 'linkedin' }), /OPENAI_API_KEY/);
+});
+
+test('public posts: only people who agreed, and the check is repeated when posting', async () => {
+  const { svc, fake, removed, saveData } = setup();
+  const alka = contact('alka', { dateOfBirth: '1995-11-30' });
+  const nikita = contact('nikita', { dateOfBirth: '1996-11-30', publicPostsAgreedAt: null });
+  let [post] = await svc.ensureSocialDrafts('t1', mailerData([alka, nikita]), DAY);
+  assert.deepEqual(post.celebrantNames, ['Alka Test']);
+  const { leftOutOfPosts } = makeLoader()('lib/mailer/privacy');
+  assert.deepEqual(leftOutOfPosts(mailerData([alka, nikita]), DAY), [{ id: 'nikita', name: 'Nikita Test' }]);
+
+  // Both agree and the caption is edited; then Nikita withdraws with the old draft still open.
+  const yes = { ...nikita, publicPostsAgreedAt: '2026-11-01T00:00:00Z' };
+  await svc.ensureSocialDrafts('t1', mailerData([alka, yes]), DAY);
+  await svc.updateSocialCaptions('t1', post.id, { linkedin: 'Well done Alka and Nikita', instagram: 'Yay Nikita' });
+  saveData('t1', mailerData([alka, nikita]));
+  const { calls, fetcher } = fakeNetworks();
+  await assert.rejects(svc.publishSocialPost('t1', post.id, ['linkedin', 'instagram'], fetcher), /Nikita Test agreed/);
+  assert.equal(calls.length, 0);
+  // Refreshing takes her out of the edited text too.
+  [post] = await svc.ensureSocialDrafts('t1', mailerData([alka, nikita]), DAY);
+  assert.doesNotMatch(JSON.stringify(post), /Nikita/);
+  assert.equal((await svc.publishSocialPost('t1', post.id, ['linkedin'], fetcher)).status, 'posted');
+
+  // Nobody left: the draft and its cards are removed.
+  const other = '2026-12-01';
+  const solo = contact('vinod', { dateOfBirth: '1990-12-01' });
+  const [draft] = await svc.ensureSocialDrafts('t1', mailerData([solo]), other);
+  assert.deepEqual(await svc.ensureSocialDrafts('t1', mailerData([{ ...solo, publicPostsAgreedAt: null }]), other), []);
+  assert.equal(fake.docs.has(`mailerTenants/t1/socialPosts/${draft.id}`), false);
+  for (const url of [draft.imageUrl, draft.images.linkedin, draft.images.instagram]) assert.ok(removed.includes(url));
 });

@@ -30,7 +30,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
         {!info ? (
           <>
             <h1 className="font-display text-2xl text-navy-950">Link not valid</h1>
-            <p className="mt-2 text-sm text-navy-700/70">This unsubscribe link is invalid or has expired. If you keep getting emails, reply to one and ask to be removed.</p>
+            <p className="mt-2 text-sm text-navy-700/70">This link is invalid, or we no longer hold your details. If you still get emails, use the unsubscribe link in the newest one, or reply and ask to be removed.</p>
           </>
         ) : done || !info.subscribed ? (
           <>

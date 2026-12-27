@@ -39,7 +39,9 @@ function deps(calls = []) {
     },
     prepare: async (date) => {
       calls.push(['prepare', date]);
-      return date === '2026-12-06' ? [] : [{ id: `birthday_${date}`, date, kind: 'birthday', people: ['Alka Kumari'], caption: 'Happy Birthday!', status: 'draft', imageUrl: 'https://x/card.jpg', posted: {} }];
+      if (date === '2026-12-06') return { drafts: [], leftOut: [] };
+      if (date === '2026-12-07') return { drafts: [], leftOut: ['Nikita Rao'] };
+      return { leftOut: [], drafts: [{ id: `birthday_${date}`, date, kind: 'birthday', people: ['Alka Kumari'], caption: 'Happy Birthday!', status: 'draft', imageUrl: 'https://x/card.jpg', posted: {} }] };
     },
     updateCaption: async (id, caption) => {
       calls.push(['caption', id, caption]);
@@ -165,6 +167,9 @@ test("prepare_social_posts: makes the day's drafts, nothing posted", async () =>
   assert.ok(r.result.content[0].text.includes('Card: https://x/card.jpg'));
   const none = await call('prepare_social_posts', { date: '2026-12-06' });
   assert.match(none.result.content[0].text, /nothing to post/);
+  const left = await call('prepare_social_posts', { date: '2026-12-07' });
+  assert.match(left.result.content[0].text, /no record that they agreed to public posts: Nikita Rao/);
+  assert.doesNotMatch(left.result.content[0].text, /Nobody has/);
 });
 
 test('update_social_caption: checks id and length', async () => {

@@ -4,6 +4,7 @@ import type { EmailConfigView } from "@/types/mailer-email-config";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { credentialEncryptionReady, EmailConfigError, listEmailConfigs } from "@/services/mailer-email-config/store";
 import { EmailConfigManager } from "@/features/mailer/email-config/email-config-manager";
+import { sharedSendingReady } from "@/services/mailer-email-config/shared-sending";
 import { localSmtpAllowed } from "@/lib/mailer/email-config/local-smtp";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export default async function EmailSettingsPage() {
       encryptionReady={credentialEncryptionReady()}
       adminEmail={admin.email}
       localSmtpAllowed={localSmtpAllowed()}
+      sharedReady={sharedSendingReady()}
     />
   );
 }

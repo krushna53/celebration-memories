@@ -4,6 +4,7 @@ import { getCurrentAdmin } from "@/services/admin-auth";
 import { CAMPAIGN_KINDS, type CampaignKind } from "@/types/mailer";
 import { normalizeHex } from "@/lib/mailer/brand";
 import { AiEmailError, generateEmailFromPrompt, type GeneratedEmail } from "@/lib/mailer/ai-email";
+import { cleanPeople, type KnownPerson } from "@/lib/mailer/ai-names";
 import {
   AiSocialError,
   COPY_TONES,
@@ -25,6 +26,8 @@ export async function generateCelebrationCopyAction(input: {
   platform: CopyPlatform;
   kind: "birthday" | "anniversary";
   names: string[];
+  /** Contact names, so they can be hidden from the AI. */
+  people?: KnownPerson[];
   years: number[];
   companyName: string;
   tone: CopyTone;
@@ -46,6 +49,7 @@ export async function generateCelebrationCopyAction(input: {
       platform,
       kind: input?.kind === "birthday" ? "birthday" : "anniversary",
       names,
+      people: cleanPeople(input?.people),
       years,
       companyName: String(input?.companyName ?? "").slice(0, 120),
       tone,
@@ -78,6 +82,7 @@ export async function generateCampaignSocialCopyAction(input: {
   tone: CopyTone;
   instruction?: string;
   current?: string;
+  people?: KnownPerson[];
 }): Promise<CampaignCopyResult> {
   const admin = await getCurrentAdmin();
   if (!admin) return { success: false, error: "Please sign in again." };
@@ -95,6 +100,7 @@ export async function generateCampaignSocialCopyAction(input: {
       tone: COPY_TONES.some((t) => t.tone === input?.tone) ? input.tone : "professional",
       instruction: s(input?.instruction, 500),
       current: s(input?.current, 4000),
+      people: cleanPeople(input?.people),
     });
     return { success: true, data };
   } catch (err) {
@@ -117,6 +123,7 @@ export async function generateEmailAction(input: {
   kind: CampaignKind;
   currentHtml?: string | null;
   brand?: { primaryColor: string; secondaryColor: string; hasLogo: boolean } | null;
+  people?: KnownPerson[];
 }): Promise<GenerateEmailResult> {
   const admin = await getCurrentAdmin();
   if (!admin) return { success: false, error: "Please sign in again." };
@@ -134,6 +141,7 @@ export async function generateEmailAction(input: {
       kind,
       currentHtml: typeof input?.currentHtml === "string" ? input.currentHtml : null,
       brand,
+      people: cleanPeople(input?.people),
     });
     return { success: true, data };
   } catch (err) {

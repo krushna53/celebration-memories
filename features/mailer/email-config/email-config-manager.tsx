@@ -39,8 +39,10 @@ import {
   deleteEmailConfigAction,
   saveEmailConfigAction,
   sendEmailConfigTestEmailAction,
+  sharedDomainAction,
   testEmailConfigConnectionAction,
 } from "@/features/mailer/email-config/actions";
+import { SharedDomainPanel } from "@/features/mailer/email-config/shared-domain-panel";
 import { Card, ErrorText, Field, formatDateTime, inputClasses, primaryButton, secondaryButton, dangerButton } from "@/features/mailer/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +53,7 @@ export interface EmailConfigActions {
   testConnection: typeof testEmailConfigConnectionAction;
   sendTestEmail: typeof sendEmailConfigTestEmailAction;
   checkDomain: typeof checkEmailConfigDomainAction;
+  sharedDomain: typeof sharedDomainAction;
 }
 
 const DEFAULT_ACTIONS: EmailConfigActions = {
@@ -59,6 +62,7 @@ const DEFAULT_ACTIONS: EmailConfigActions = {
   testConnection: testEmailConfigConnectionAction,
   sendTestEmail: sendEmailConfigTestEmailAction,
   checkDomain: checkEmailConfigDomainAction,
+  sharedDomain: sharedDomainAction,
 };
 
 const STATE_STYLE: Record<EmailConfigState, { className: string; icon: typeof CheckCircle2 }> = {
@@ -87,8 +91,8 @@ function StateBadge({ state }: { state: EmailConfigState }) {
   );
 }
 
-function emptyInput(): EmailConfigInput {
-  const p = getProvider("google");
+function emptyInput(providerId: EmailProviderId): EmailConfigInput {
+  const p = getProvider(providerId);
   return {
     label: "",
     provider: p.id,
@@ -100,7 +104,7 @@ function emptyInput(): EmailConfigInput {
     smtpPort: p.port,
     encryption: p.encryption,
     smtpUsername: p.username,
-    authEnabled: true,
+    authEnabled: !p.noCredential,
     newPassword: "",
     dkimSelector: p.dkimSelector ?? "",
     isDefault: false,
@@ -136,6 +140,7 @@ export function EmailConfigManager({
   backHref = "/admin/mailer",
   actions = DEFAULT_ACTIONS,
   localSmtpAllowed = false,
+  sharedReady = false,
 }: {
   initialConfigs: EmailConfigView[];
   setupProblem: string | null;
@@ -146,6 +151,8 @@ export function EmailConfigManager({
   actions?: EmailConfigActions;
   /** Show the development-only "Local test (Mailpit)" provider (lib/mailer/email-config/local-smtp.ts). */
   localSmtpAllowed?: boolean;
+  /** Offer "EveryMoment sending" (services/mailer-email-config/shared-sending.ts). */
+  sharedReady?: boolean;
 }) {
   const [configs, setConfigs] = useState(initialConfigs);
   const [selected, setSelected] = useState<string | "new" | null>(initialConfigs[0]?.id ?? (setupProblem ? null : "new"));
@@ -168,7 +175,7 @@ export function EmailConfigManager({
           </Link>
           <h1 className="mt-1 font-display text-2xl text-navy-950">Email Configuration</h1>
           <p className="mt-1 max-w-2xl text-sm text-navy-700/65">
-            Send greetings, invitations and announcements from your company&rsquo;s own email address, through your own email provider.
+            Send greetings, invitations and announcements from your company&rsquo;s own email address, through your own email provider or ours.
           </p>
         </div>
         {!setupProblem ? (
@@ -223,6 +230,7 @@ export function EmailConfigManager({
               adminEmail={adminEmail}
               actions={actions}
               localSmtpAllowed={localSmtpAllowed}
+              sharedReady={sharedReady}
               onChanged={upsert}
               onDeleted={(id) => {
                 const rest = configs.filter((c) => c.id !== id);
@@ -268,6 +276,7 @@ function ConfigEditor({
   adminEmail,
   actions,
   localSmtpAllowed,
+  sharedReady,
   onChanged,
   onDeleted,
 }: {
@@ -276,10 +285,11 @@ function ConfigEditor({
   adminEmail: string;
   actions: EmailConfigActions;
   localSmtpAllowed: boolean;
+  sharedReady: boolean;
   onChanged: (view: EmailConfigView) => void;
   onDeleted: (id: string) => void;
 }) {
-  const [saved, setSaved] = useState<EmailConfigInput>(() => (config ? inputFrom(config) : emptyInput()));
+  const [saved, setSaved] = useState<EmailConfigInput>(() => (config ? inputFrom(config) : emptyInput(sharedReady ? "shared" : "google")));
   const [form, setForm] = useState<EmailConfigInput>(saved);
   const [replacingPassword, setReplacingPassword] = useState(!config?.hasPassword);
   const [showPassword, setShowPassword] = useState(false);
@@ -293,6 +303,8 @@ function ConfigEditor({
   const preset = getProvider(form.provider);
   /** Resend: API key only — no SMTP host, port or username to fill in. */
   const api = preset.apiOnly === true;
+  /** EveryMoment sending: no key either — just DNS records on the company's domain. */
+  const shared = preset.noCredential === true;
   const testLabel = api ? "Test Connection" : "Test SMTP Connection";
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(saved), [form, saved]);
   const state = config ? emailConfigState(config) : null;
@@ -312,7 +324,7 @@ function ConfigEditor({
       smtpUsername: next.apiOnly || prev.apiOnly || !f.smtpUsername || f.smtpUsername === prev.username ? next.username : f.smtpUsername,
       dkimSelector: !f.dkimSelector || f.dkimSelector === (prev.dkimSelector ?? "") ? (next.dkimSelector ?? "") : f.dkimSelector,
       // Mailpit has no login; every other provider keeps (or needs) one.
-      authEnabled: next.id === "local" ? false : next.allowsNoAuth ? f.authEnabled : true,
+      authEnabled: next.id === "local" || next.noCredential ? false : next.allowsNoAuth && !prev.noCredential ? f.authEnabled : true,
     }));
   }
 
@@ -426,7 +438,9 @@ function ConfigEditor({
         {/* 1. Provider */}
         <Section step={1} title="Email provider" icon={Server}>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {EMAIL_PROVIDERS.filter((p) => !p.localOnly || localSmtpAllowed || form.provider === p.id).map((p) => (
+            {EMAIL_PROVIDERS.filter((p) => form.provider === p.id || (p.localOnly ? localSmtpAllowed : p.noCredential ? sharedReady : true))
+              .sort((a, b) => Number(b.noCredential ?? false) - Number(a.noCredential ?? false))
+              .map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -470,7 +484,18 @@ function ConfigEditor({
           </div>
         </Section>
 
-        {/* 3. SMTP credentials */}
+        {/* 3. Your domain (EveryMoment sending) or SMTP credentials */}
+        {shared ? (
+          <Section step={3} title="Your domain" icon={Globe}>
+            {config?.provider === "shared" && config.fromEmail === form.fromEmail ? (
+              <SharedDomainPanel key={config.fromEmail} configId={config.id} load={actions.sharedDomain} />
+            ) : (
+              <p className="text-sm text-navy-700/70">
+                Save first — you&rsquo;ll then get a few DNS records to add to <strong>{domain || "your company's domain"}</strong>. They prove the domain is yours. Gmail, Outlook and similar addresses can&rsquo;t be used.
+              </p>
+            )}
+          </Section>
+        ) : (
         <Section step={3} title={api ? `${preset.label} API key` : "SMTP settings"} icon={KeyRound}>
           <div className="grid gap-4 sm:grid-cols-2">
             {api ? null : (
@@ -585,6 +610,7 @@ function ConfigEditor({
             ) : null}
           </div>
         </Section>
+        )}
 
         {/* Additional settings + 6. Save */}
         <Card>
@@ -623,7 +649,9 @@ function ConfigEditor({
       {/* 4. Connection test */}
       <Section step={4} title={api ? "Test connection" : "Test SMTP connection"} icon={Server}>
         <p className="text-sm text-navy-700/70">
-          {api
+          {shared
+            ? "Checks that your domain is verified — without sending anything."
+            : api
             ? "Checks that Resend accepts the API key (and, with a Full-access key, that your From domain is verified) — without sending anything."
             : "Connects to the server, checks TLS and signs in — without sending anything."}
         </p>
@@ -689,7 +717,7 @@ function ConfigEditor({
               <li key={line}>{line}</li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-navy-700/55">Your provider&rsquo;s dashboard shows the exact values for your domain — copy them from there.</p>
+          {shared ? null : <p className="mt-2 text-xs text-navy-700/55">Your provider&rsquo;s dashboard shows the exact values for your domain — copy them from there.</p>}
         </details>
       </Section>
     </div>

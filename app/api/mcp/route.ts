@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getMailerMode } from "@/lib/mailer/mode";
 import { todayIn, upcomingOccasions } from "@/lib/mailer/automations";
 import { handleMcpMessage, McpToolError, type JsonRpcMessage, type McpDeps, type McpDraft, type McpEmailOutcome, type McpSenderCheck } from "@/lib/mailer/mcp";
+import { leftOutOfPosts } from "@/lib/mailer/privacy";
 import { canSendWith, EMAIL_CONFIG_STATE_LABELS, emailConfigState } from "@/lib/mailer/email-config/status";
 import {
   checkEmailConfigDomain,
@@ -240,7 +241,8 @@ function depsFor(tenantId: string): McpDeps {
       shown(async () => {
         const d = await data();
         if (!d) throw new MailerError("Add your contacts in the Mailer first.");
-        return (await ensureSocialDrafts(tenantId, d, date)).filter((p) => p.status !== "dismissed").map(toDraft);
+        const posts = await ensureSocialDrafts(tenantId, d, date);
+        return { drafts: posts.filter((p) => p.status !== "dismissed").map(toDraft), leftOut: leftOutOfPosts(d, date).map((p) => p.name) };
       }),
     updateCaption: (id, caption) => shown(async () => toDraft(await updateSocialCaption(tenantId, id, caption))),
     publish: (id, networks) =>

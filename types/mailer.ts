@@ -49,6 +49,35 @@ export function normalizeRoles(values: readonly string[] | undefined): ContactRo
   return CONTACT_ROLES.filter((r) => wanted.has(r.role)).map((r) => r.role);
 }
 
+/** Why the company may email someone (GDPR "lawful basis", DPDP consent or employment use). */
+export type PermissionBasis = "consent" | "employment" | "customer" | "other";
+
+export const PERMISSION_BASES: readonly { basis: PermissionBasis; label: string }[] = [
+  { basis: "consent", label: "They agreed to get emails" },
+  { basis: "employment", label: "They work for us" },
+  { basis: "customer", label: "They're a customer or client" },
+  { basis: "other", label: "Another reason (explain below)" },
+];
+
+export interface ContactPermission {
+  basis: PermissionBasis;
+  /** Where it came from, in the admin's words, e.g. "Joining form". */
+  source: string;
+  /** The day it was given, YYYY-MM-DD. */
+  date: string;
+  /** When it was entered here. */
+  recordedAt: string;
+}
+
+export type ContactPermissionInput = Omit<ContactPermission, "recordedAt">;
+
+/** An address that must not be emailed. Outlives the contact, so importing them again can't undo it. */
+export interface MailerOptOut {
+  /** Lower-cased and trimmed. */
+  email: string;
+  at: string;
+}
+
 export interface MailerContact {
   id: string;
   firstName: string;
@@ -68,6 +97,10 @@ export interface MailerContact {
   department?: string;
   /** Unsubscribed contacts stay in the address book but are never sent to. */
   subscribed: boolean;
+  /** Absent for contacts added before this was recorded. */
+  permission?: ContactPermission;
+  /** When it was recorded that they agreed to be named in public LinkedIn / Instagram posts. Absent or null: never posted. */
+  publicPostsAgreedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -76,7 +109,13 @@ export type MailerContactInput = Pick<
   MailerContact,
   "firstName" | "lastName" | "email" | "company" | "phone" | "eventIds" | "roles" | "subscribed"
 > &
-  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department">>;
+  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department">> & {
+    permission?: ContactPermissionInput;
+    /** They agreed to public posts. Left out: unchanged (no, for a new contact). */
+    publicPosts?: boolean;
+    /** The admin confirms someone on the do-not-email list asked to get emails again. */
+    resubscribe?: boolean;
+  };
 
 export interface MailerList {
   id: string;
@@ -365,6 +404,12 @@ export interface MailerData {
   automationLog?: AutomationLogEntry[];
   /** Mock mode: team-announcement send keys already handled (live mode keeps these in Firestore). */
   announcementSent?: string[];
+  /** The do-not-email list (lib/mailer/privacy.ts). Absent in older data. */
+  optOuts?: MailerOptOut[];
+  /** Delete old recipients, logs and unposted drafts after this many months. 0 or absent: keep them. */
+  retentionMonths?: number;
+  /** Live mode: the day the daily job last finished deleting old data. */
+  retentionRanOn?: string;
   /** Absent until Brand Settings is first saved — emails then keep their per-kind theme. */
   brand?: MailerBrand;
 }

@@ -83,7 +83,8 @@ export interface McpDeps {
   occasions: (from: string, days: number) => Promise<McpOccasion[]>;
   drafts: (date: string) => Promise<McpDraft[]>;
   /** Creates / refreshes the day's drafts (card + caption) — nothing is posted. */
-  prepare: (date: string) => Promise<McpDraft[]>;
+  /** `leftOut`: people celebrating that day who haven't agreed to public posts. */
+  prepare: (date: string) => Promise<{ drafts: McpDraft[]; leftOut: string[] }>;
   updateCaption: (id: string, caption: string) => Promise<McpDraft>;
   publish: (id: string, networks: McpNetwork[]) => Promise<McpDraft>;
   previewEmails: (date: string) => Promise<McpEmailPreview>;
@@ -143,7 +144,7 @@ export const MCP_TOOLS = [
     name: "prepare_social_posts",
     title: "Prepare a day's social posts",
     description:
-      "Creates (or refreshes) the birthday / work-anniversary post drafts for one day — a card image and a caption from the company's caption templates — exactly like opening that day in Event Mailer → Social posts. Nothing is posted. Returns the drafts with their ids.",
+      "Creates (or refreshes) the birthday / work-anniversary post drafts for one day — a card image and a caption from the company's caption templates — exactly like opening that day in Event Mailer → Social posts. Only people who agreed to public posts are included; the others are listed as left out. Nothing is posted. Returns the drafts with their ids.",
     inputSchema: {
       type: "object",
       properties: { date: { type: "string", description: "Day, YYYY-MM-DD. Default: today (India time)." } },
@@ -361,11 +362,14 @@ async function callTool(name: unknown, rawArgs: unknown, deps: McpDeps) {
     }
     if (name === "prepare_social_posts") {
       const date = dateArg(args, "date", deps.today());
-      const drafts = await deps.prepare(date);
+      const { drafts, leftOut } = await deps.prepare(date);
+      const note = leftOut.length ? `\n\nLeft out because there's no record that they agreed to public posts: ${leftOut.join(", ")}. The admin can record it in Event Mailer → Data & privacy. Don't add their names to a caption.` : "";
       const text = drafts.length
         ? `Drafts for ${date} (nothing posted):\n\n${drafts.map(draftText).join("\n\n")}`
-        : `Nobody has a birthday or work anniversary on ${date}, so there's nothing to post.`;
-      return textResult(text, { date, drafts: drafts as unknown as Json });
+        : leftOut.length
+          ? `There's nothing to post for ${date}.`
+          : `Nobody has a birthday or work anniversary on ${date}, so there's nothing to post.`;
+      return textResult(text + note, { date, drafts: drafts as unknown as Json, leftOut });
     }
     if (name === "update_social_caption") {
       const id = idArg(args);

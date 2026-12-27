@@ -13,6 +13,8 @@ import type {
   MailerEvent,
   MailerSender,
 } from "@/types/mailer";
+import type { Transaction } from "firebase-admin/firestore";
+
 import type { EmailConfigView } from "@/types/mailer-email-config";
 import {
   applyAutomationTokens,
@@ -41,6 +43,10 @@ import { mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/s
 import { EmailConfigError, listEmailConfigs, loadTransportForConfig, type ConfigTransport } from "@/services/mailer-email-config/store";
 import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
+import { planLimitsOn, planOf, emailsUsed, releaseEmails, reserveEmails, reserveEmailsIn, type Reservation } from "@/services/mailer/plan-usage";
+import { contactLimitMessage, usageMonth, type MailerPlanUsage } from "@/lib/mailer/plans";
+import { addOptOut, erasePersonFrom, expireOldData, exportPersonFrom, findPerson, retentionCutoff, type EraseResult, type PersonExport } from "@/lib/mailer/privacy";
+import { erasePersonFromLogs, expireLogs, exportPersonFromLogs } from "@/services/mailer/person-data";
 import { ownLogoPath, removeMailerLogo } from "@/services/mailer/brand-logo";
 import { brandOf, cleanBrandInput } from "@/lib/mailer/brand";
 import { ANNOUNCEMENT_KINDS, announcementEmailFor, defaultAnnouncementSchedule, isAnnouncementKind, sampleAnnouncementGroup } from "@/lib/mailer/announcements";
@@ -111,16 +117,17 @@ async function guard<T>(run: () => Promise<T>): Promise<T> {
 /**
  * Reads the company's Mailer data, lets `mutate` change it, and writes it
  * back — atomically (a Firestore transaction, retried on conflicts, so
- * `mutate` must not have side effects outside `data`).
+ * `mutate` must not have side effects outside `data` and `tx`; anything it
+ * does with `tx` must read before it writes).
  */
-async function withMailerData<T>(tenantId: string, mutate: (data: MailerData) => T | Promise<T>, options: { create?: boolean } = {}): Promise<T> {
+async function withMailerData<T>(tenantId: string, mutate: (data: MailerData, tx: Transaction) => T | Promise<T>, options: { create?: boolean } = {}): Promise<T> {
   const create = options.create ?? true;
   const ref = dataRef(tenantId);
   return mailerFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const before = snap.exists ? String(snap.get("json")) : null;
     const data = before ? parseData(before) : startingData();
-    const result = await mutate(data);
+    const result = await mutate(data, tx);
     const after = JSON.stringify(data);
     if (after !== before && (snap.exists || create)) {
       if (after.length > MAX_DATA_BYTES) {
@@ -138,8 +145,10 @@ const REPOSITORY_METHODS = new Set([
   "load",
   "listEvents",
   "saveContact",
-  "deleteContact",
   "importContacts",
+  "addDoNotEmail",
+  "setPublicPosts",
+  "setRetention",
   "saveList",
   "deleteList",
   "saveTemplate",
@@ -155,6 +164,9 @@ export async function runMailerMethod(tenantId: string, method: string, args: un
   if (method === "listSenders") return listSenders(tenantId);
   if (method === "resetDemoData") throw new MailerError("Demo data is only available in mock mode.");
   if (method === "saveBrandSettings") return saveBrandSettingsLive(tenantId, args[0]);
+  if (method === "planUsage") return planUsageLive(tenantId);
+  if (method === "deleteContact" || method === "erasePerson") return erasePersonLive(tenantId, method, args[0], args[1]);
+  if (method === "exportPerson") return exportPersonLive(tenantId, args[0]);
   if (!REPOSITORY_METHODS.has(method)) throw new MailerError("That request isn't valid.");
   return runRepositoryMethod(tenantId, method, args);
 }
@@ -179,6 +191,45 @@ async function saveBrandSettingsLive(tenantId: string, input: unknown): Promise<
   return saved;
 }
 
+/**
+ * Erases one person everywhere. The logs and social posts go first: they're
+ * found through the contact's id, so if that step fails the contact is still
+ * there and the admin can simply try again.
+ */
+async function erasePersonLive(tenantId: string, method: "deleteContact" | "erasePerson", who: unknown, options: unknown): Promise<EraseResult> {
+  if (typeof who !== "string" || !who.trim()) throw new MailerError("That request isn't valid.");
+  const doNotEmail = Boolean((options as { doNotEmail?: unknown } | null)?.doNotEmail);
+  const data = await guard(() => announcementDeps.readData(tenantId));
+  const email = method === "deleteContact" ? data?.contacts.find((c) => c.id === who)?.email : who;
+  if (!data || !email) return { found: false, livePosts: [] };
+  const person = findPerson(data, email);
+  const logs = await guard(() => erasePersonFromLogs(tenantId, person));
+  const found = await guard(() =>
+    withMailerData(tenantId, (current) => {
+      if (doNotEmail && isValidEmail(person.email)) addOptOut(current, person.email, new Date().toISOString());
+      return erasePersonFrom(current, person);
+    }),
+  );
+  return { found: found || logs.found, livePosts: logs.livePosts };
+}
+
+async function exportPersonLive(tenantId: string, email: unknown): Promise<PersonExport> {
+  if (typeof email !== "string" || !email.trim()) throw new MailerError("That request isn't valid.");
+  const data = (await guard(() => announcementDeps.readData(tenantId))) ?? startingData();
+  const person = findPerson(data, email);
+  const [main, logs] = [exportPersonFrom(data, person, new Date().toISOString()), await guard(() => exportPersonFromLogs(tenantId, person))];
+  return { ...main, automaticEmails: [...main.automaticEmails, ...logs.automaticEmails], socialPosts: logs.socialPosts };
+}
+
+/** The Plan page: the company's plan and what it has used. */
+async function planUsageLive(tenantId: string): Promise<MailerPlanUsage> {
+  return guard(async () => {
+    const month = usageMonth(Date.now());
+    const [plan, emails, data] = await Promise.all([planOf(tenantId), emailsUsed(tenantId, month), announcementDeps.readData(tenantId)]);
+    return { plan: plan.id, contacts: data?.contacts.length ?? 0, emails, month, limitsOn: planLimitsOn() };
+  });
+}
+
 async function runRepositoryMethod(
   tenantId: string,
   method: string,
@@ -186,9 +237,11 @@ async function runRepositoryMethod(
   /** Sees the data before the method runs (inside the transaction — no side effects). */
   before?: (data: MailerData) => void,
 ): Promise<unknown> {
+  const plan = planLimitsOn() && (method === "saveContact" || method === "importContacts") ? await guard(() => planOf(tenantId)) : null;
   return guard(() =>
     withMailerData(tenantId, async (data) => {
       before?.(data);
+      const contactsBefore = data.contacts.length;
       const store = memoryStore();
       store.setItem(MAILER_STORAGE_KEY, JSON.stringify(data));
       const repo = new LocalStorageMailerRepository(store);
@@ -202,6 +255,10 @@ async function runRepositoryMethod(
         throw new MailerError("That request isn't valid.");
       }
       Object.assign(data, JSON.parse(store.getItem(MAILER_STORAGE_KEY)!) as MailerData);
+      // Only adding is refused: a company over its limit (after a downgrade) keeps and can edit what it has.
+      if (plan && data.contacts.length > contactsBefore && data.contacts.length > plan.maxContacts) {
+        throw new MailerError(contactLimitMessage(plan, contactsBefore, data.contacts.length));
+      }
       return result;
     }),
   );
@@ -272,7 +329,8 @@ async function saveProgress(tenantId: string, campaignId: string, outcomes: Map<
       }
       campaign.updatedAt = new Date().toISOString();
       return structuredClone(campaign);
-    }),
+      // Never re-created: the company may have deleted its account while this was sending.
+    }, { create: false }),
   );
 }
 
@@ -291,7 +349,7 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
   const config = await resolveSender(tenantId, senderId);
 
   const claim = await guard(() =>
-    withMailerData(tenantId, (data) => {
+    withMailerData(tenantId, async (data, tx) => {
       const campaign = data.campaigns.find((c) => c.id === campaignId);
       if (!campaign) throw new MailerError("That campaign no longer exists.");
       if (campaign.status !== "draft") throw new MailerError("This campaign has already been sent.");
@@ -304,6 +362,9 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
       if (recipients.length > MAX_LIVE_RECIPIENTS) {
         throw new MailerError(`One campaign can go to at most ${MAX_LIVE_RECIPIENTS} people for now — split the audience into smaller lists.`);
       }
+
+      // Same transaction as the claim: the campaign is only marked sent if the plan covers everyone.
+      const reservation = await reserveEmailsIn(tx, tenantId, recipients.length, { provider: config.provider });
 
       const now = new Date().toISOString();
       campaign.status = "sent";
@@ -330,11 +391,11 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
       }));
       const event: MailerEvent | null = data.events.find((e) => e.id === campaign.eventId) ?? null;
       const brand = liveBrand(data);
-      return { campaign: structuredClone(campaign), contacts: structuredClone(recipients) as MailerContact[], event, brand };
+      return { campaign: structuredClone(campaign), contacts: structuredClone(recipients) as MailerContact[], event, brand, reservation };
     }),
   );
 
-  const { campaign, contacts, event, brand } = claim;
+  const { campaign, contacts, event, brand, reservation } = claim;
   const delivery = campaign.delivery!;
   const outcomes = new Map<string, Outcome>();
   let loaded: ConfigTransport | null = null;
@@ -371,6 +432,7 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
     await loaded.rotateIfNeeded().catch(() => {});
   } finally {
     loaded?.transport.close();
+    await releaseEmails(reservation, [...outcomes.values()].filter((o) => o.status === "failed").length);
   }
 
   return saveProgress(tenantId, campaign.id, outcomes, true);
@@ -475,6 +537,9 @@ export async function sendAutomationTestLive(tenantId: string, toEmail: string |
     : applyAutomationTokens(settings.rules[kind].content, sampleAutomationTokens());
   const rendered = renderEmail(kind, content, tokenValuesFor(reader, null, fromName), { brand: liveBrand(data) });
 
+  // Tests through the shared account count towards the plan, like the one in Email Settings.
+  const reservation = config.provider === "shared" ? await guard(() => reserveEmails(tenantId, 1, { provider: config.provider })) : null;
+  let sent = false;
   let loaded: ConfigTransport | null = null;
   try {
     try {
@@ -491,7 +556,9 @@ export async function sendAutomationTestLive(tenantId: string, toEmail: string |
       text: rendered.text,
     });
     if (outcome.status !== "sent") throw new MailerError(outcome.error ?? "The test email couldn't be sent.");
+    sent = true;
   } finally {
+    if (reservation && !sent) await releaseEmails(reservation, 1);
     loaded?.transport.close();
   }
   return { sentTo: to };
@@ -562,6 +629,17 @@ async function runPersonalAutomationsLive(tenantId: string, date: string, option
     return finish();
   }
 
+  let reservation: Reservation;
+  try {
+    reservation = await guard(() => reserveEmails(tenantId, jobs.length, { provider: config.provider, partial: true }));
+  } catch (err) {
+    failAll(err instanceof MailerError ? err.message : "Couldn't check your plan's email allowance.");
+    return finish();
+  }
+  // Past the plan's allowance: logged as failed, and tried again if the daily job runs again today.
+  for (const job of jobs.splice(reservation.granted)) results.push(logEntryFor(job, "failed", reservation.message, new Date().toISOString()));
+
+  let sent = 0;
   let loaded: ConfigTransport | null = null;
   try {
     try {
@@ -585,19 +663,45 @@ async function runPersonalAutomationsLive(tenantId: string, date: string, option
         text: rendered.text,
         headers: { "List-Unsubscribe": `<${unsubscribeUrl}>` },
       });
+      if (outcome.status === "sent") sent += 1;
       results.push(logEntryFor(job, outcome.status === "sent" ? "sent" : "failed", outcome.error, new Date().toISOString()));
       if (i + 1 < jobs.length) await sleep(SEND_GAP_MS);
     }
   } finally {
     loaded?.transport.close();
+    await releaseEmails(reservation, reservation.granted - sent);
   }
   return finish();
+}
+
+/** Once a day: deletes what's older than the company's time limit. A failure is tried again on the next run and never stops the emails. */
+async function deleteOldData(tenantId: string, data: MailerData, nowMs: number): Promise<void> {
+  const cutoff = retentionCutoff(data.retentionMonths, nowMs);
+  const today = todayIn(nowMs);
+  if (!cutoff || data.retentionRanOn === today) return;
+  try {
+    const done = await expireLogs(tenantId, cutoff);
+    await withMailerData(
+      tenantId,
+      (current) => {
+        // The admin may have changed or switched off the limit meanwhile.
+        const now = retentionCutoff(current.retentionMonths, nowMs);
+        if (!now) return;
+        expireOldData(current, now);
+        if (done && now === cutoff) current.retentionRanOn = today;
+      },
+      { create: false },
+    );
+  } catch (err) {
+    console.error("[mailer] deleting old data failed", { name: (err as Error)?.name });
+  }
 }
 
 /**
  * The daily job (app/api/cron/mailer-automations): every company with an
  * automation switched on, once it's past AUTOMATION_SEND_HOUR in India.
  * Safe to call as often as you like — already-sent emails are skipped.
+ * Also deletes old data, once a day, for companies that chose a time limit.
  */
 export async function runAutomationsForAllTenants(origin: string, nowMs = Date.now()) {
   const personalDue = hourIn(nowMs) >= AUTOMATION_SEND_HOUR;
@@ -612,7 +716,9 @@ export async function runAutomationsForAllTenants(origin: string, nowMs = Date.n
     try {
       const snap = await dataRef(ref.id).get();
       if (!snap.exists) continue;
-      const settings = automationSettingsOf(parseData(snap.get("json")));
+      const data = parseData(snap.get("json"));
+      await deleteOldData(ref.id, data, nowMs);
+      const settings = automationSettingsOf(data);
       const [sh, sm] = (settings.announcementSchedule ?? defaultAnnouncementSchedule()).sendAt.split(":").map(Number) as [number, number];
       const parts = {
         personal: personalDue && (Object.entries(settings.rules) as [AutomationKind, { enabled: boolean }][]).some(([k, r]) => r.enabled && !isAnnouncementKind(k)),
@@ -667,6 +773,8 @@ export async function unsubscribeByToken(token: unknown): Promise<boolean> {
           contact.subscribed = false;
           contact.updatedAt = new Date().toISOString();
         }
+        // Remembered by address, so deleting and importing them again can't undo it.
+        addOptOut(data, contact.email, new Date().toISOString());
         return true;
       },
       { create: false },

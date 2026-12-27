@@ -3,9 +3,12 @@
 import { useMemo, useState } from "react";
 import { Download, FileDown, Pencil, Plus, Trash2, Upload } from "lucide-react";
 
-import { CONTACT_ROLES, type ContactRole, type MailerContact, type MailerContactInput } from "@/types/mailer";
+import { CONTACT_ROLES, PERMISSION_BASES, type ContactRole, type MailerContact, type MailerContactInput } from "@/types/mailer";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
+import { agreedToPublicPosts } from "@/lib/mailer/privacy";
 import { useMailer } from "@/features/mailer/mailer-provider";
+import { ErasePersonDialog } from "@/features/mailer/components/erase-person-dialog";
+import { emptyPermission, PermissionFields, permissionProblem, type PermissionDraft } from "@/features/mailer/components/permission-fields";
 import { CsvImportDialog } from "@/features/mailer/components/csv-import-dialog";
 import {
   Card,
@@ -23,6 +26,7 @@ import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
 
+const BASIS_LABEL = new Map(PERMISSION_BASES.map((b) => [b.basis, b.label.replace(" (explain below)", "")]));
 const ROLE_LABEL = new Map(CONTACT_ROLES.map((r) => [r.role, r.label]));
 
 function RoleTags({ roles }: { roles: ContactRole[] }) {
@@ -39,16 +43,16 @@ function RoleTags({ roles }: { roles: ContactRole[] }) {
 }
 
 export function ContactsView() {
-  const { data, run } = useMailer();
+  const { data } = useMailer();
   const [query, setQuery] = useState("");
   const [eventId, setEventId] = useState("all");
   const [listId, setListId] = useState("all");
   const [role, setRole] = useState<"all" | "none" | ContactRole>("all");
-  const [subscription, setSubscription] = useState<"all" | "subscribed" | "unsubscribed">("all");
+  const [subscription, setSubscription] = useState<"all" | "subscribed" | "unsubscribed" | "no_permission">("all");
   const [editing, setEditing] = useState<MailerContact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<MailerContact | null>(null);
 
   const eventName = useMemo(() => new Map(data.events.map((e) => [e.id, e.name])), [data.events]);
 
@@ -59,7 +63,7 @@ export function ContactsView() {
       .filter((c) => eventId === "all" || (eventId === "none" ? c.eventIds.length === 0 : c.eventIds.includes(eventId)))
       .filter((c) => listId === "all" || (list?.contactIds.includes(c.id) ?? false))
       .filter((c) => role === "all" || (role === "none" ? c.roles.length === 0 : c.roles.includes(role)))
-      .filter((c) => subscription === "all" || (subscription === "subscribed") === c.subscribed)
+      .filter((c) => subscription === "all" || (subscription === "no_permission" ? !c.permission : (subscription === "subscribed") === c.subscribed))
       .filter(
         (c) =>
           !q ||
@@ -70,12 +74,6 @@ export function ContactsView() {
       )
       .sort((a, b) => contactDisplayName(a).localeCompare(contactDisplayName(b)));
   }, [data.contacts, data.lists, query, eventId, listId, role, subscription]);
-
-  async function remove(contact: MailerContact) {
-    if (!confirm(`Delete ${contactDisplayName(contact)}? They'll also be removed from lists and draft campaigns.`)) return;
-    const result = await run((repo) => repo.deleteContact(contact.id));
-    setError(result.ok ? null : result.error);
-  }
 
   function downloadCsv(text: string, filename: string) {
     // BOM so Excel opens names in any script (Hindi, etc.) correctly; the import strips it.
@@ -151,10 +149,9 @@ export function ContactsView() {
           <option value="all">Subscribed + unsubscribed</option>
           <option value="subscribed">Subscribed only</option>
           <option value="unsubscribed">Unsubscribed only</option>
+          <option value="no_permission">No permission recorded</option>
         </select>
       </div>
-
-      <ErrorText>{error}</ErrorText>
 
       {shown.length === 0 ? (
         <EmptyState title={data.contacts.length ? "No contacts match" : "No contacts yet"}>
@@ -201,13 +198,16 @@ export function ContactsView() {
                     <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", c.subscribed ? "bg-emerald-50 text-emerald-700" : "bg-navy-950/[0.06] text-navy-700/70")}>
                       {c.subscribed ? "Subscribed" : "Unsubscribed"}
                     </span>
+                    <p className={cn("mt-1 max-w-[170px] text-xs", c.permission ? "text-navy-700/60" : "text-amber-700")} title={c.permission?.source || undefined}>
+                      {c.permission ? BASIS_LABEL.get(c.permission.basis) : "No permission recorded"}
+                    </p>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <button type="button" onClick={() => setEditing(c)} aria-label={`Edit ${contactDisplayName(c)}`} className="rounded-lg p-1.5 text-navy-700/55 hover:bg-navy-950/5 hover:text-navy-950">
                         <Pencil size={15} />
                       </button>
-                      <button type="button" onClick={() => remove(c)} aria-label={`Delete ${contactDisplayName(c)}`} className="rounded-lg p-1.5 text-navy-700/55 hover:bg-red-50 hover:text-red-700">
+                      <button type="button" onClick={() => setDeleting(c)} aria-label={`Delete ${contactDisplayName(c)}`} className="rounded-lg p-1.5 text-navy-700/55 hover:bg-red-50 hover:text-red-700">
                         <Trash2 size={15} />
                       </button>
                     </div>
@@ -227,6 +227,7 @@ export function ContactsView() {
       )}
 
       {editing ? <ContactForm contact={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {deleting ? <ErasePersonDialog name={contactDisplayName(deleting)} email={deleting.email} onClose={() => setDeleting(null)} /> : null}
       {importing ? <CsvImportDialog onClose={() => setImporting(false)} /> : null}
     </Card>
   );
@@ -248,11 +249,14 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
           joiningDate: contact.joiningDate ?? "",
           department: contact.department ?? "",
           subscribed: contact.subscribed,
+          publicPosts: agreedToPublicPosts(contact),
         }
-      : { firstName: "", lastName: "", email: "", company: "", phone: "", eventIds: [], roles: [], dateOfBirth: "", joiningDate: "", department: "", subscribed: true },
+      : { firstName: "", lastName: "", email: "", company: "", phone: "", eventIds: [], roles: [], dateOfBirth: "", joiningDate: "", department: "", subscribed: true, publicPosts: false },
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [permission, setPermission] = useState<PermissionDraft>(() => (contact?.permission ? { basis: contact.permission.basis, source: contact.permission.source, date: contact.permission.date } : emptyPermission()));
+  const [permissionTouched, setPermissionTouched] = useState(false);
   const set = <K extends keyof MailerContactInput>(k: K, v: MailerContactInput[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   // Live hints, so problems show before Save; the repository checks again.
@@ -265,10 +269,18 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
         ? "Another contact already uses this email."
         : null;
 
+  const optedOut = (data.optOuts ?? []).some((o) => o.email === email);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // Someone who asked to come back gets that recorded instead. Older contacts can be edited without a record.
+    const wantsPermission = !(optedOut && form.subscribed) && (!contact || permissionTouched);
+    const problem = wantsPermission ? permissionProblem(permission) : null;
+    if (problem) return setError(problem);
     setSaving(true);
-    const result = await run((repo) => repo.saveContact(form, contact?.id));
+    const { basis, ...rest } = permission;
+    const input: MailerContactInput = wantsPermission && basis ? { ...form, permission: { ...rest, basis } } : form;
+    const result = await run((repo) => repo.saveContact(input, contact?.id));
     setSaving(false);
     if (result.ok) onClose();
     else setError(result.error);
@@ -357,6 +369,20 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
           <input type="checkbox" checked={form.subscribed} onChange={(e) => set("subscribed", e.target.checked)} className="h-4 w-4 accent-[var(--color-gold-500)]" />
           Subscribed (unsubscribed contacts are never emailed)
         </label>
+        <label className="flex items-start gap-2 text-sm text-navy-950 sm:col-span-2">
+          <input type="checkbox" checked={form.publicPosts ?? false} onChange={(e) => set("publicPosts", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-gold-500)]" />
+          They agreed to be named in our public LinkedIn and Instagram posts
+        </label>
+        {optedOut && form.subscribed ? (
+          <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
+            <input type="checkbox" checked={form.resubscribe ?? false} onChange={(e) => set("resubscribe", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-gold-500)]" />
+            This address opted out. I confirm they asked to get emails again.
+          </label>
+        ) : (
+          <div className="sm:col-span-2">
+            <PermissionFields idPrefix="f-perm" value={permission} onChange={(v) => { setPermission(v); setPermissionTouched(true); }} />
+          </div>
+        )}
         <div className="sm:col-span-2">
           <ErrorText>{error}</ErrorText>
         </div>
@@ -364,7 +390,7 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
           <button type="button" onClick={onClose} className={secondaryButton}>
             Cancel
           </button>
-          <button type="submit" disabled={saving || Boolean(emailProblem) || !email} className={primaryButton}>
+          <button type="submit" disabled={saving || Boolean(emailProblem) || !email || (optedOut && form.subscribed && !form.resubscribe)} className={primaryButton}>
             {contact ? "Save changes" : "Add contact"}
           </button>
         </div>

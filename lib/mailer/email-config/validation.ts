@@ -30,7 +30,7 @@ export interface CleanEmailConfig {
 
 export type ValidationResult = { ok: true; value: CleanEmailConfig } | { ok: false; field: keyof EmailConfigInput; error: string };
 
-const PROVIDER_IDS: readonly EmailProviderId[] = ["google", "microsoft", "ses", "sendgrid", "brevo", "resend", "local", "custom"];
+const PROVIDER_IDS: readonly EmailProviderId[] = ["google", "microsoft", "ses", "sendgrid", "brevo", "resend", "shared", "local", "custom"];
 /** Resend API keys look like re_xxxxxxxx… */
 const RESEND_KEY = /^re_[A-Za-z0-9_-]{8,}$/;
 // Control characters (incl. CR/LF) would let a value smuggle extra email headers.
@@ -46,7 +46,7 @@ function text(value: unknown): string {
 
 export function validateEmailConfig(
   input: EmailConfigInput,
-  options: { hasStoredPassword: boolean; /** Mailpit allowed here (local-smtp.ts) — the server passes localSmtpAllowed(). */ allowLocalSmtp?: boolean },
+  options: { hasStoredPassword: boolean; /** Mailpit allowed here (local-smtp.ts) — the server passes localSmtpAllowed(). */ allowLocalSmtp?: boolean; /** EveryMoment sending is set up here (shared-sending.ts) — the server passes sharedSendingReady(). */ allowShared?: boolean },
 ): ValidationResult {
   const fail = (field: keyof EmailConfigInput, error: string): ValidationResult => ({ ok: false, field, error });
 
@@ -57,6 +57,8 @@ export function validateEmailConfig(
   if (isLocal && !options.allowLocalSmtp) {
     return fail("provider", "Local test (Mailpit) only works under npm run dev with MAILER_ALLOW_LOCAL_SMTP=true in .env.local.");
   }
+
+  if (provider === "shared" && !options.allowShared) return fail("provider", "EveryMoment sending isn't set up on this server yet — pick another provider.");
 
   const label = text(input.label).replace(/\s+/g, " ");
   if (!label) return fail("label", "Give this configuration a name, e.g. \"HR greetings\".");
@@ -104,7 +106,7 @@ export function validateEmailConfig(
     }
   }
 
-  const authEnabled = api || input.authEnabled !== false;
+  const authEnabled = !preset.noCredential && (api || input.authEnabled !== false);
   if (!authEnabled && !preset.allowsNoAuth) return fail("authEnabled", `${preset.label} needs a username and password.`);
 
   const smtpUsername = api ? preset.username : text(input.smtpUsername);

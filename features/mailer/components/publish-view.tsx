@@ -8,6 +8,7 @@ import { NETWORK_TEXT_MAX, captionFor, imageFor, type SocialPost, type SocialPro
 import { automationSettingsOf, todayIn } from "@/lib/mailer/automations";
 import { defaultAnnouncementSchedule } from "@/lib/mailer/announcements";
 import { resolveAudience } from "@/lib/mailer/audience";
+import { namesOf } from "@/lib/mailer/ai-names";
 import { COPY_TONES, type CopyTone } from "@/lib/mailer/ai-social-tones";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
@@ -19,6 +20,7 @@ import {
   type SocialPageData,
 } from "@/features/mailer/social-actions";
 import { generateCelebrationCopyAction } from "@/features/mailer/ai-actions";
+import { LeftOutNote } from "@/features/mailer/components/left-out-note";
 import { EmailPreview } from "@/features/mailer/components/email-preview";
 import { Card, ErrorText, Field, Modal, inputClasses, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 import { cn } from "@/lib/utils";
@@ -450,7 +452,7 @@ export function PublishView() {
             <Loader2 size={15} className="animate-spin" /> Loading…
           </span>
         ) : posts.length === 0 ? (
-          <span className="text-sm text-navy-700/70">No birthdays or work anniversaries on this day.</span>
+          <span className="text-sm text-navy-700/70">{page?.leftOut.length ? "No posts for this day." : "No birthdays or work anniversaries on this day."}</span>
         ) : (
           posts.map((p) => (
             <button
@@ -469,6 +471,7 @@ export function PublishView() {
       </div>
 
       <ErrorText>{error}</ErrorText>
+      {page && !loading ? <LeftOutNote people={page.leftOut} /> : null}
 
       {post && email ? (
         <>
@@ -917,6 +920,7 @@ function AiBar({
   onEmail?: (e: Pick<EmailDraft, "subject" | "preheader" | "body" | "ctaLabel">) => void;
   onError: (e: string | null) => void;
 }) {
+  const { data } = useMailer();
   const [tone, setTone] = useState<CopyTone>(platform === "instagram" ? "warm" : "professional");
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -929,6 +933,7 @@ function AiBar({
       platform,
       kind: post.kind,
       names: post.celebrantNames,
+      people: namesOf(data.contacts),
       years: post.years,
       companyName: company,
       tone,
@@ -1004,6 +1009,7 @@ function GenerateAllButton({
   onError: (e: string | null) => void;
   onDone: (msg: string | null) => void;
 }) {
+  const { data } = useMailer();
   const [tone, setTone] = useState<CopyTone>("professional");
   const [busy, setBusy] = useState(false);
 
@@ -1019,6 +1025,7 @@ function GenerateAllButton({
           platform: n,
           kind: post.kind,
           names: post.celebrantNames,
+          people: namesOf(data.contacts),
           years: post.years,
           companyName: company,
           // Instagram reads better warm unless the admin picked "fun".
