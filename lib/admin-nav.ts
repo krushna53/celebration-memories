@@ -53,6 +53,7 @@ import {
   Mail,
   MessageCircle,
   MessagesSquare,
+  Megaphone,
 } from "lucide-react";
 import type { EventSegment } from "@/lib/event-segment";
 
@@ -140,6 +141,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin/billing", label: "Billing", icon: CreditCard, group: "Payments" },
   { href: "/admin/pricing-settings", label: "Pricing Settings", icon: Tags, group: "Platform" },
   { href: "/admin/platform-video", label: "Feature Video", icon: Video, group: "Platform" },
+  { href: "/admin/marketing", label: "AI Marketing Manager", icon: Megaphone, group: "Platform" },
   { href: "/admin/whatsapp", label: "WhatsApp API", icon: MessagesSquare, group: "Platform" },
   { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareHeart, group: "Platform" },
   { href: "/admin/promo-codes", label: "Promo Codes", icon: Ticket, group: "Payments" },

@@ -91,6 +91,7 @@ export default async function OAuthConsentPage({ searchParams }: { searchParams:
                 {access.can.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
+                {admin?.role === "owner" && <li>As the platform owner: read EveryMoment&rsquo;s own marketing plan and draft posts. Only you can approve them, in the admin</li>}
               </ul>
               <h2 className="mt-4 text-sm font-semibold text-navy-950">It won&rsquo;t be able to</h2>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-navy-700/80">
