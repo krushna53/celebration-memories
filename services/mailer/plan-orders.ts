@@ -126,6 +126,7 @@ async function confirm(id: string): Promise<OrderStatus> {
 export async function startPlanCheckout(tenantId: string, plan: unknown, phone: unknown, email: string | null): Promise<{ sessionId: string; environment: PlanOrder["environment"] }> {
   if (!isMailerPlanId(plan) || plan === "free") throw new MailerError("Pick a plan.");
   const chosen = mailerPlan(plan);
+  if (!chosen.onSale) throw new MailerError(`The ${chosen.label} plan isn't on sale yet. Please pick another plan.`);
   const cleanPhone = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
   if (!/^\+?\d{10,15}$/.test(cleanPhone)) throw new MailerError("Enter a mobile number, with its country code if it isn't Indian.");
   const environment = await checkoutEnvironment();

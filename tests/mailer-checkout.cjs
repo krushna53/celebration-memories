@@ -219,3 +219,19 @@ test('deleting a company keeps its payments without the phone number', async () 
   assert.equal(await orders.reconcileMailerOrder(pay()), 'review');
   assert.equal([...docs.keys()].some((k) => k.startsWith('mailerTenants/')), false);
 });
+
+test('Premium is off sale: no checkout is opened, but the owner can still set it by hand', async () => {
+  await assert.rejects(start('a', 'premium'), /isn't on sale yet/);
+  assert.equal(cf.created, 0);
+  await start('a', 'team');
+  await start('b', 'business');
+  assert.equal(cf.created, 2);
+  await usage.setPlan('c', 'premium', 'owner');
+  assert.equal((await usage.planOf('c')).id, 'premium');
+});
+
+test('limit messages only suggest an upgrade when a bigger plan is on sale', () => {
+  assert.match(plans.contactLimitMessage(plans.mailerPlan('team'), 250, 251), /upgrade your plan/);
+  assert.match(plans.contactLimitMessage(plans.mailerPlan('business'), 500, 501), /or contact us/);
+  assert.match(plans.emailLimitMessage(plans.mailerPlan('business'), 'shared', 3000, 1), /or contact us/);
+});

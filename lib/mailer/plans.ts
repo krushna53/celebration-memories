@@ -23,14 +23,17 @@ export interface MailerPlan {
   emailsPerMonth: number;
   /** "shared" = EveryMoment's Resend account; "own" = the company's own Resend account. */
   resend: "shared" | "own";
+  /** False: customers can't see or buy it; the owner can still assign it by hand. */
+  onSale: boolean;
 }
 
 export const MAILER_PLANS: readonly MailerPlan[] = [
-  { id: "free", label: "Free", priceInr: 0, maxContacts: 50, emailsPerMonth: 50, resend: "shared" },
-  { id: "team", label: "Team", priceInr: 399, maxContacts: 250, emailsPerMonth: 1_000, resend: "shared" },
-  { id: "business", label: "Business", priceInr: 699, maxContacts: 500, emailsPerMonth: 3_000, resend: "shared" },
+  { id: "free", label: "Free", priceInr: 0, maxContacts: 50, emailsPerMonth: 50, resend: "shared", onSale: true },
+  { id: "team", label: "Team", priceInr: 399, maxContacts: 250, emailsPerMonth: 1_000, resend: "shared", onSale: true },
+  { id: "business", label: "Business", priceInr: 699, maxContacts: 500, emailsPerMonth: 3_000, resend: "shared", onSale: true },
   // Sold with the company's own Resend account; see SHARED_EMAILS_MAX for its shared sending.
-  { id: "premium", label: "Premium", priceInr: 999, maxContacts: 2_000, emailsPerMonth: 50_000, resend: "own" },
+  // Off sale until campaigns can pass 300 people and a company's data can pass 900 KB (docs/mailer-plans.md).
+  { id: "premium", label: "Premium", priceInr: 999, maxContacts: 2_000, emailsPerMonth: 50_000, resend: "own", onSale: false },
 ];
 
 /**
@@ -44,7 +47,7 @@ export function emailAllowance(plan: MailerPlan, provider: EmailProviderId): num
   return provider === "shared" ? Math.min(plan.emailsPerMonth, SHARED_EMAILS_MAX) : plan.emailsPerMonth;
 }
 
-export const OWN_RESEND_MESSAGE = "Sending through your own Resend account is part of the Premium plan. Switch to EveryMoment sending in Email Settings, or upgrade.";
+export const OWN_RESEND_MESSAGE = "Sending through your own Resend account isn't part of your plan. Switch to EveryMoment sending in Email Settings, or contact us.";
 
 export function isMailerPlanId(value: unknown): value is MailerPlanId {
   return MAILER_PLANS.some((p) => p.id === value);
@@ -139,15 +142,18 @@ export function usageMonth(nowMs: number): string {
 
 const n = (value: number) => value.toLocaleString("en-IN");
 
+/** Don't suggest an upgrade when there's nothing bigger to buy. */
+const moreRoom = (plan: MailerPlan) => (MAILER_PLANS.some((p) => p.onSale && p.priceInr > plan.priceInr) ? "upgrade your plan" : "contact us");
+
 export function emailLimitMessage(plan: MailerPlan, provider: EmailProviderId, used: number, wanted: number): string {
   const allowance = emailAllowance(plan, provider);
   const left = Math.max(0, allowance - used);
   if (allowance < plan.emailsPerMonth) {
     return `EveryMoment sending covers ${n(allowance)} emails a month and has ${n(left)} left — this needs ${n(wanted)}. Add your own Resend account in Email Settings to use your ${plan.label} plan's ${n(plan.emailsPerMonth)}.`;
   }
-  return `Your ${plan.label} plan includes ${n(plan.emailsPerMonth)} emails a month and has ${n(left)} left — this needs ${n(wanted)}. Send to fewer people, wait for next month or upgrade your plan.`;
+  return `Your ${plan.label} plan includes ${n(plan.emailsPerMonth)} emails a month and has ${n(left)} left — this needs ${n(wanted)}. Send to fewer people, wait for next month or ${moreRoom(plan)}.`;
 }
 
 export function contactLimitMessage(plan: MailerPlan, before: number, after: number): string {
-  return `Your ${plan.label} plan allows ${n(plan.maxContacts)} contacts. You have ${n(before)} and this would make ${n(after)}. Remove some contacts or upgrade your plan.`;
+  return `Your ${plan.label} plan allows ${n(plan.maxContacts)} contacts. You have ${n(before)} and this would make ${n(after)}. Remove some contacts or ${moreRoom(plan)}.`;
 }

@@ -110,6 +110,7 @@ export function PlanView() {
   }
 
   const plan = mailerPlan(usage.plan);
+  const shown = MAILER_PLANS.filter((p) => p.onSale || p.id === plan.id);
   return (
     <div className="space-y-5">
       {payment ? (
@@ -131,8 +132,8 @@ export function PlanView() {
         </div>
         {!usage.limitsOn ? <p className="mt-3 text-xs text-navy-700/60">For now, only emails sent through EveryMoment sending are limited.</p> : null}
       </Card>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {MAILER_PLANS.map((p) => (
+      <div className={cn("grid gap-3", shown.length > 3 ? "sm:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}>
+        {shown.map((p) => (
           <Card key={p.id} className={cn(p.id === plan.id && "border-gold-500")}>
             <h3 className="font-medium text-navy-950">{p.label}</h3>
             <p className="mt-1 text-lg text-navy-950">₹{n(p.priceInr)} / month</p>
@@ -142,7 +143,7 @@ export function PlanView() {
               <li>{p.resend === "own" ? "Your own Resend account (paid to Resend)" : "EveryMoment sending included"}</li>
             </ul>
             <p className="mt-3 text-xs font-medium text-gold-600">{p.id === plan.id ? "Your plan" : "\u00a0"}</p>
-            {usage.checkout && p.priceInr > 0 ? (
+            {usage.checkout && p.onSale && p.priceInr > 0 ? (
               <button type="button" onClick={() => setBuying(p.id)} className={cn(p.id === plan.id ? secondaryButton : primaryButton, "mt-2 w-full justify-center")}>
                 {p.id === plan.id ? "Add a month" : `Choose ${p.label}`}
               </button>

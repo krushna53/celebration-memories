@@ -175,7 +175,7 @@ test('with limits on, contacts and own-account emails follow the plan, and own R
   await live.runMailerMethod('a', 'saveContact', [{ ...first, firstName: 'Edited' }, first.id]);
   await assert.rejects(usage.reserveEmails('a', 51, { provider: 'google' }), /50 emails a month/);
   await usage.setPlan('a', 'business', 'owner');
-  await assert.rejects(usage.reserveEmails('a', 1, { provider: 'resend' }), /part of the Premium plan/);
+  await assert.rejects(usage.reserveEmails('a', 1, { provider: 'resend' }), /isn't part of your plan/);
   await live.runMailerMethod('a', 'saveContact', [person(99)]);
   const plan = await live.runMailerMethod('a', 'planUsage', []);
   assert.deepEqual([plan.plan, plan.contacts, plan.limitsOn], ['business', 51, true]);

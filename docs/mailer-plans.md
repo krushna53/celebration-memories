@@ -5,7 +5,7 @@
 | Free | ₹0 | 50 | 50 | EveryMoment's shared Resend account |
 | Team | ₹399 | 250 | 1,000 | Shared |
 | Business | ₹699 | 500 | 3,000 | Shared |
-| Premium | ₹999 | 2,000 | 50,000 | The company's own Resend account, which it pays for |
+| Premium (off sale for now) | ₹999 | 2,000 | 50,000 | The company's own Resend account, which it pays for |
 
 The numbers live in `lib/mailer/plans.ts`.
 
@@ -79,4 +79,6 @@ Tests: `node --test tests/mailer-bounces.cjs`.
 - Yearly prices, automatic renewal, refunds in the app (use Cashfree) and tax invoices.
 - Delivered and clicked numbers for live campaigns; only bounces are reported.
 - A campaign still reaches at most 300 people, and a company's data must fit in one
-  Firestore document (900 KB). Fix both before selling Premium.
+  Firestore document (900 KB). Until both are fixed,
+  Premium is off sale (`onSale: false` in `lib/mailer/plans.ts`): customers
+  can't see or buy it, but you can still set it by hand on the Mailer Plans page.

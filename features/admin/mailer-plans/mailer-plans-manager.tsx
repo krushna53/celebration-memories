@@ -14,7 +14,7 @@ function PlanSelect({ id, value, onChange, disabled, label }: { id?: string; val
     <select id={id} aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={inputClasses}>
       {MAILER_PLANS.map((p) => (
         <option key={p.id} value={p.id}>
-          {p.label} — ₹{n(p.priceInr)}
+          {p.label} — ₹{n(p.priceInr)}{p.onSale ? "" : " (off sale)"}
         </option>
       ))}
     </select>
