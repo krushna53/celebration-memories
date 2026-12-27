@@ -379,8 +379,9 @@ body:has([data-site-header]) {
 .help-bar {
   top: var(--help-bar-offset, 0);
 }
-/* The wedding editor measures its own gap under the header, so there the bar takes real space. */
-body:has([data-under-nav]) .help-bar {
+/* The wedding editor measures its own gap under the header, so there the bar takes real space.
+   (.studio-bar pages already leave the header's height themselves.) */
+body:has([data-under-nav]):not(:has(.studio-bar)) .help-bar {
   top: 0;
   margin-top: var(--help-bar-offset, 0);
 }
