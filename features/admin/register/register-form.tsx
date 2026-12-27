@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
+import { GOOGLE_ACCEPTANCE_PARAM, SIGNUP_ACCEPTANCE } from "@/lib/legal";
 import { EmailAuthDisclosure } from "@/features/auth/email-auth-disclosure";
 import { TermsConsentCheckbox } from "@/components/legal/terms-consent-checkbox";
 
@@ -68,7 +69,7 @@ export function RegisterForm({ eventId, eventLabel, invalidEvent }: RegisterForm
       email,
       password,
       options: {
-        data: { name, draft_event_id: eventId },
+        data: { name, draft_event_id: eventId, ...SIGNUP_ACCEPTANCE },
         // See features/forms/account-form.tsx's doc comment on this same
         // line — routes through /auth/callback so the confirmation
         // link's code actually gets exchanged for a session, instead of
@@ -168,7 +169,7 @@ export function RegisterForm({ eventId, eventLabel, invalidEvent }: RegisterForm
             disabled={!agreedToTerms}
             redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent(
               "/login?verified=1",
-            )}&link_event_id=${encodeURIComponent(eventId)}`}
+            )}&link_event_id=${encodeURIComponent(eventId)}${GOOGLE_ACCEPTANCE_PARAM}`}
           />
         </div>
         <EmailAuthDisclosure variant="dark">

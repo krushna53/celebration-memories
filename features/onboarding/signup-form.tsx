@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, MailCheck, UserPlus } from "lucide-react";
 
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
+import { TermsConsentCheckbox } from "@/components/legal/terms-consent-checkbox";
+import { GOOGLE_ACCEPTANCE_PARAM } from "@/lib/legal";
 import { TurnstileWidget } from "@/features/onboarding/turnstile-widget";
 import { signUpWithEmailAction } from "@/features/onboarding/actions";
 import { homePathForRole, SIGNUP_ROLES, type SignupRole } from "@/lib/signup-role";
@@ -24,6 +26,7 @@ const labelClasses = "text-xs uppercase tracking-[0.15em] text-ivory-100/60";
 export function SignupForm({ captchaSiteKey }: { captchaSiteKey: string | null }) {
   const router = useRouter();
   const [role, setRole] = useState<SignupRole | null>(null);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -38,10 +41,11 @@ export function SignupForm({ captchaSiteKey }: { captchaSiteKey: string | null }
     e.preventDefault();
     setError(null);
     if (!role) return setError("Choose your role first.");
+    if (!agreedToTerms) return setError("Please agree to the Terms and Conditions to continue.");
     if (password !== confirm) return setError("The two passwords don't match.");
     if (captchaSiteKey && !captchaToken) return setError("Please complete the \"I'm not a robot\" check.");
     setLoading(true);
-    const result = await signUpWithEmailAction({ email, password, confirmPassword: confirm, role, captchaToken });
+    const result = await signUpWithEmailAction({ email, password, confirmPassword: confirm, role, agreedToTerms, captchaToken });
     setLoading(false);
     // A CAPTCHA token works once — get a fresh one for any retry.
     setCaptchaReset((n) => n + 1);
@@ -109,17 +113,21 @@ export function SignupForm({ captchaSiteKey }: { captchaSiteKey: string | null }
         </div>
       </fieldset>
 
+      <div className="mt-4">
+        <TermsConsentCheckbox checked={agreedToTerms} onChange={setAgreedToTerms} variant="dark" />
+      </div>
+
       <div className="mt-5">
         <GoogleAuthButton
           label="Sign up with Google"
-          disabled={!role}
+          disabled={!role || !agreedToTerms}
           redirectTo={
             role
-              ? `${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent(homePathForRole(role))}&signup_role=${role}`
+              ? `${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent(homePathForRole(role))}&signup_role=${role}${GOOGLE_ACCEPTANCE_PARAM}`
               : ""
           }
         />
-        {!role ? <p className="mt-2 text-xs text-ivory-100/45">Choose your role to continue.</p> : null}
+        {!role || !agreedToTerms ? <p className="mt-2 text-xs text-ivory-100/45">{role ? "Agree to the terms to continue." : "Choose your role to continue."}</p> : null}
       </div>
 
       <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-ivory-100/40">
@@ -195,17 +203,6 @@ export function SignupForm({ captchaSiteKey }: { captchaSiteKey: string | null }
         <Link href="/login" className="text-gold-300 underline underline-offset-4 hover:text-gold-200">
           Sign in
         </Link>
-      </p>
-      <p className="mt-3 text-xs text-ivory-100/40">
-        By creating an account you agree to our{" "}
-        <Link href="/terms" className="underline">
-          Terms
-        </Link>{" "}
-        and{" "}
-        <Link href="/privacy" className="underline">
-          Privacy Policy
-        </Link>
-        .
       </p>
     </div>
   );

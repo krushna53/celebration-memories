@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { wizardStepHref } from "@/features/start/wizard-steps";
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
+import { GOOGLE_ACCEPTANCE_PARAM, SIGNUP_ACCEPTANCE } from "@/lib/legal";
 import { EmailAuthDisclosure } from "@/features/auth/email-auth-disclosure";
 import { TermsConsentCheckbox } from "@/components/legal/terms-consent-checkbox";
 import { reportAccountCreationErrorAction } from "@/features/start/actions/account-lead";
@@ -141,7 +142,7 @@ export function AccountForm({ token, eventId }: { token: string; eventId: string
       email,
       password,
       options: {
-        data: { name, draft_event_id: eventId },
+        data: { name, draft_event_id: eventId, ...SIGNUP_ACCEPTANCE },
         emailRedirectTo: verificationRedirectTo(),
       },
     });
@@ -250,7 +251,7 @@ export function AccountForm({ token, eventId }: { token: string; eventId: string
             disabled={!agreedToTerms}
             redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent(
               `${wizardStepHref(token, "payment")}?verified=1`,
-            )}&link_event_id=${encodeURIComponent(eventId)}`}
+            )}&link_event_id=${encodeURIComponent(eventId)}${GOOGLE_ACCEPTANCE_PARAM}`}
           />
         </div>
       </div>

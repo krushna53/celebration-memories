@@ -4,7 +4,9 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createFormOwnerAccount, getFormByDraftToken } from "@/services/custom-forms";
 import { SITE_URL } from "@/lib/constants";
+import { LEGAL_VERSION } from "@/lib/legal";
 import { isSignupRole } from "@/lib/signup-role";
+import { saveLegalAcceptance } from "@/services/legal-acceptance";
 import { ensureBusinessOwnerAccess, rememberSignupRole } from "@/services/signup-role";
 
 export const dynamic = "force-dynamic";
@@ -188,6 +190,9 @@ export async function GET(request: Request): Promise<Response> {
       const requested = url.searchParams.get("signup_role");
       const role = await rememberSignupRole(data.user, isSignupRole(requested) ? requested : null);
       if (role === "business_owner") await ensureBusinessOwnerAccess(data.user);
+      // The sign-up form's ticked box: email sign-up saved it on the account, Google sign-up passes ?terms=.
+      // Without either (a plain Google sign-in) nothing is recorded.
+      await saveLegalAcceptance(data.user, url.searchParams.get("terms") === LEGAL_VERSION ? "google-signup" : null).catch(() => false);
     }
   }
 

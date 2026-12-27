@@ -9,6 +9,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { completeBusinessSignupAction } from "@/features/business/actions";
 import { TermsConsentCheckbox } from "@/components/legal/terms-consent-checkbox";
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
+import { GOOGLE_ACCEPTANCE_PARAM, SIGNUP_ACCEPTANCE } from "@/lib/legal";
 import { EmailAuthDisclosure } from "@/features/auth/email-auth-disclosure";
 
 const inputClasses =
@@ -65,7 +66,7 @@ export function BusinessSignupForm() {
       email,
       password,
       options: {
-        data: { name },
+        data: { name, ...SIGNUP_ACCEPTANCE },
         // See features/forms/account-form.tsx's doc comment on this same
         // line — routes through /auth/callback so the confirmation
         // link's code actually gets exchanged for a session, instead of
@@ -163,7 +164,7 @@ export function BusinessSignupForm() {
         <GoogleAuthButton
           label="Continue with Google"
           disabled={!agreedToTerms}
-          redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent("/business/dashboard")}&business=1`}
+          redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent("/business/dashboard")}&business=1${GOOGLE_ACCEPTANCE_PARAM}`}
         />
       </div>
       <EmailAuthDisclosure variant="dark">
