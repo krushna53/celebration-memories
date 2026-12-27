@@ -1,0 +1,20 @@
+[
+ {"id": "intro", "title": "", "caption": "", "voice": "Meet Event Mailer, by Every Moment. Email campaigns for your company events, clients and teams."},
+ {"id": "dashboard", "title": "Dashboard", "caption": "Every campaign and draft in one place", "voice": "The dashboard keeps every campaign and draft in one place."},
+ {"id": "contacts", "title": "Contacts", "caption": "People, roles, companies and events", "voice": "Contacts hold each person's company, role, and the events they belong to."},
+ {"id": "import", "title": "CSV import", "caption": "Invalid and duplicate emails are skipped", "voice": "Have a spreadsheet? Import it as a C S V. Invalid and duplicate emails are skipped for you."},
+ {"id": "pick", "title": "New campaign", "caption": "Greeting, invitation or announcement", "voice": "To start a campaign, pick a type: a festive greeting, an invitation, or an announcement."},
+ {"id": "audience", "title": "Audience", "caption": "Choose lists. Unsubscribed people are left out", "voice": "Choose the event, and the lists to invite. Anyone who has unsubscribed is left out, and duplicates are merged."},
+ {"id": "preview", "title": "Personalised preview", "caption": "See the email as each guest, on desktop or phone", "voice": "Names, dates and venues fill in for every guest. Preview the email as any contact, on desktop or phone."},
+ {"id": "write", "title": "Your style", "caption": "Designed email, personal letter or AI draft", "voice": "Send a designed email, or a simple personal letter. You can also ask A I to write the first draft."},
+ {"id": "send", "title": "Send", "caption": "A status for every recipient", "voice": "Check the recipient count, and send. Then see the status for every person on the list."},
+ {"id": "automations", "title": "Automations", "caption": "Birthdays and work anniversaries, sent for you", "voice": "Automations remember birthdays and work anniversaries. Switch them on once, and the emails go out on the right day."},
+ {"id": "runnow", "title": "Preview the day", "caption": "See who gets what before anything goes", "voice": "You can always check exactly who gets what, before anything is sent."},
+ {"id": "brand", "title": "Brand settings", "caption": "Your logo and colours in every email", "voice": "Add your logo and brand colours, and every email matches your company."},
+ {"id": "social", "title": "Social media", "caption": "LinkedIn, Instagram and email from one page", "voice": "Share a celebration on LinkedIn, Instagram and email from one page. Each network gets its own text and card design, and nothing is posted until you confirm."},
+ {"id": "claude", "title": "", "caption": "", "voice": "You can also connect Event Mailer to Claude, and just ask. Claude lists upcoming birthdays, shows who will get an email, and waits for your yes before anything is sent or posted."},
+ {"id": "compare", "title": "", "caption": "", "voice": "Many other email campaign products are built for marketing newsletters. Event Mailer is built around your company's people and celebrations. It sends birthday and work anniversary emails, reminds H R the day before, and sends from your company's own address."},
+ {"id": "more", "title": "", "caption": "", "voice": "There is more too. A company holiday calendar, reusable templates, an H T M L editor, and sending through Gmail, Microsoft 365, or your own mail server."},
+ {"id": "pricing", "title": "", "caption": "", "voice": "Start free, with up to fifty contacts. Team is three hundred and ninety nine rupees a month. Business is six hundred and ninety nine rupees a month, for up to five hundred contacts. One leading email campaign product starts at eight hundred and forty five rupees for that many contacts, and that is its introductory price."},
+ {"id": "outro", "title": "", "caption": "", "voice": "Event Mailer, by Every Moment. Because every moment matters."}
+]

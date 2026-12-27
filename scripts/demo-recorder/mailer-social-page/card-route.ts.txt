@@ -1,0 +1,8 @@
+import { renderSocialCard } from "@/services/mailer/social-card";
+export async function GET(req: Request) {
+  if (process.env.NODE_ENV !== "development") return new Response(null, { status: 404 });
+  const q = new URL(req.url).searchParams;
+  const birthday = q.get("k") === "birthday";
+  const jpg = await renderSocialCard({ kind: birthday ? "birthday" : "anniversary", names: [birthday ? "Priya Sharma" : "Meera Kapoor"], years: birthday ? [] : [3], companyName: "Acme Industries", brand: null }, q.get("f") as "linkedin");
+  return new Response(new Uint8Array(jpg), { headers: { "content-type": "image/jpeg" } });
+}
