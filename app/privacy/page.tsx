@@ -76,6 +76,14 @@ const ACCOUNTS: Section[] = [
     title: "Payments",
     body: "The plan, amount, date and any phone number you give for the payment. Card, UPI and bank details go to the payment provider shown at checkout; we don't receive them. We keep payment records after an account is closed.",
   },
+  {
+    title: "Consultation calls",
+    body: "Your name, email address, mobile number, the time you chose and what you'd like to talk about. We use them to arrange the call on Google Meet and keep them with the payment record.",
+  },
+  {
+    title: "The chat assistant",
+    body: "The assistant on our website is an AI. What you type goes to OpenAI, which writes the reply; OpenAI may keep it for a limited time to prevent abuse. We don't save your messages: they stay in your browser until you close the tab. We keep a scrambled form of your IP address for a day to stop misuse. Card numbers and one-time codes are removed before anything is sent, but please don't type them.",
+  },
 ];
 
 const COOKIES: Section[] = [

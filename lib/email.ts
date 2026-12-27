@@ -1,7 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 
-import { SITE_NAME, WIZARD_LEAD_NOTIFICATION } from "@/lib/constants";
+import { PAYMENT_ALERT_EMAIL, SITE_NAME, SITE_URL, WIZARD_LEAD_NOTIFICATION } from "@/lib/constants";
 import { buildLeadOutreachWhatsAppUrl } from "@/lib/whatsapp";
 
 /**
@@ -31,7 +31,7 @@ function getFromAddress(): string {
 }
 
 interface SendEmailParams {
-  to: string;
+  to: string | string[];
   subject: string;
   html: string;
 }
@@ -162,7 +162,7 @@ export async function sendPaymentSubmissionNotification(input: {
   const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || "krushnawebworks@gmail.com";
 
   await sendEmail({
-    to: adminEmail,
+    to: [...new Set([PAYMENT_ALERT_EMAIL, adminEmail])],
     subject: `Payment confirmation from ${input.payerName} — ₹${input.amount.toFixed(2)}`,
     html: `
       <p><strong>${escapeHtml(input.payerName)}</strong> says they've made a payment of
@@ -507,13 +507,98 @@ export async function sendMailerPausedNotification(input: { companyEmail: string
   });
 }
 
-/** Event Mailer plan emails to a company (services/mailer/plan-orders.ts): payment received, plan ending. `tellOwner` also tells the platform owner. */
-export async function sendMailerPlanNotification(input: { to: string | null; subject: string; message: string; tellOwner?: boolean }): Promise<void> {
+/** Event Mailer plan emails to a company (services/mailer/plan-orders.ts): payment received, plan ending. */
+export async function sendMailerPlanNotification(input: { to: string | null; subject: string; message: string }): Promise<void> {
   if (input.to) await sendEmail({ to: input.to, subject: `${input.subject} — ${SITE_NAME}`, html: `<p>${escapeHtml(input.message)}</p>` });
-  if (!input.tellOwner) return;
+}
+
+/** "₹99" / "$15.00" from the smallest currency unit. */
+function formatAmount(amountMinor: number, currency: string): string {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: amountMinor % 100 ? 2 : 0 }).format(amountMinor / 100);
+}
+
+/** Tells the platform owner that a customer has paid (services/payment-alerts.ts). Returns whether Resend took it, so it can be retried. */
+export async function sendPaymentAlertEmail(input: {
+  reference: string;
+  item: string;
+  amountMinor: number;
+  currency: string;
+  payerName: string | null;
+  payerEmail: string | null;
+  payerPhone: string | null;
+  details: string[];
+  adminPath: string | null;
+  /** Something the owner has to look at. */
+  note: string | null;
+}): Promise<boolean> {
+  const client = getClient();
+  if (!client) {
+    console.info(`[email skipped — RESEND_API_KEY not set] payment alert ${input.reference}`);
+    return false;
+  }
+  const amount = formatAmount(input.amountMinor, input.currency);
+  const rows: [string, string | null][] = [
+    ["For", input.item],
+    ["Name", input.payerName],
+    ["Email", input.payerEmail],
+    ["Phone", input.payerPhone],
+    ["Reference", input.reference],
+  ];
+  const adminUrl = input.adminPath ? `${SITE_URL.replace(/\/$/, "")}${input.adminPath}` : null;
+  try {
+    const { error } = await client.emails.send(
+      {
+        from: getFromAddress(),
+        to: PAYMENT_ALERT_EMAIL,
+        ...(input.payerEmail ? { replyTo: input.payerEmail } : {}),
+        subject: `${input.note ? "Check this payment" : "Payment received"}: ${amount} for ${input.item}`,
+        html: `
+          <p style="font-size:20px;"><strong>${escapeHtml(amount)}</strong> received on ${SITE_NAME}.</p>
+          ${input.note ? `<p style="background:#fff4e5;padding:10px 12px;border-radius:8px;"><strong>${escapeHtml(input.note)}</strong></p>` : ""}
+          <table style="border-collapse:collapse;font-size:14px;">
+            ${rows.filter(([, value]) => value).map(([label, value]) => `<tr><td style="padding:4px 16px 4px 0;color:#777;">${label}</td><td style="padding:4px 0;">${escapeHtml(value!)}</td></tr>`).join("")}
+          </table>
+          ${input.details.length ? `<ul style="padding-left:18px;color:#333;">${input.details.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
+          ${adminUrl ? `<p><a href="${escapeHtml(adminUrl)}">Open it in the dashboard</a></p>` : ""}
+        `,
+      },
+      // A retry after an unclear failure can't deliver the same alert twice.
+      { idempotencyKey: `payment-alert/${input.reference}` },
+    );
+    if (error) console.error(`Failed to send payment alert ${input.reference}:`, error);
+    return !error;
+  } catch (err) {
+    console.error(`Failed to send payment alert ${input.reference}:`, err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/** A consultation's customer: booked, or its time or link changed (services/consultations.ts). */
+export async function sendConsultationEmail(input: {
+  to: string;
+  name: string;
+  subject: string;
+  intro: string;
+  planName: string;
+  when: string;
+  /** null until the owner has added one. */
+  meetLink: string | null;
+  bookingUrl: string;
+  whatsappUrl: string;
+}): Promise<void> {
   await sendEmail({
-    to: process.env.ADMIN_NOTIFICATION_EMAIL || "krushnawebworks@gmail.com",
-    subject: `${input.subject}: ${input.to ?? "unknown account"}`,
-    html: `<p><strong>${escapeHtml(input.to ?? "Unknown account")}</strong> was told:</p><p>${escapeHtml(input.message)}</p><p>See /admin/mailer-plans.</p>`,
+    to: input.to,
+    subject: `${input.subject} — ${SITE_NAME}`,
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p>${escapeHtml(input.intro)}</p>
+      <p><strong>${escapeHtml(input.planName)}</strong><br />${escapeHtml(input.when)}</p>
+      ${
+        input.meetLink
+          ? `<p><a href="${escapeHtml(input.meetLink)}" style="display:inline-block;background:#272257;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;">Join on Google Meet</a><br /><span style="color:#777;font-size:12px;">${escapeHtml(input.meetLink)}</span></p>`
+          : "<p>We’ll email your Google Meet link before the call.</p>"
+      }
+      <p><a href="${escapeHtml(input.bookingUrl)}">View your booking</a> or <a href="${escapeHtml(input.whatsappUrl)}">message us on WhatsApp</a> if you need another time.</p>
+    `,
   });
 }

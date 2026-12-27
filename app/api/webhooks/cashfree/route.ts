@@ -3,6 +3,7 @@ import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
 import { MAILER_ORDER_PREFIX, reconcileMailerOrder } from "@/services/mailer/plan-orders";
 import { reconcilePlanOrder } from "@/services/plan-orders";
+import { CONSULTATION_ORDER_PREFIX, reconcileConsultation } from "@/services/consultations";
 import { reconcileWeddingPublication, weddingOrderPrefix } from "@/services/wedding-publication-orders";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
   }
   if (typeof remoteId === "string" && remoteId.startsWith(MAILER_ORDER_PREFIX)) {
    await reconcileMailerOrder(remoteId.slice(MAILER_ORDER_PREFIX.length));
+   return NextResponse.json({received:true});
+  }
+  if (typeof remoteId === "string" && remoteId.startsWith(CONSULTATION_ORDER_PREFIX)) {
+   await reconcileConsultation(remoteId.slice(CONSULTATION_ORDER_PREFIX.length));
    return NextResponse.json({received:true});
   }
   const id=typeof remoteId === "string" ? localOrderId(remoteId) : null;

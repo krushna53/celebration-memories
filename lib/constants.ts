@@ -111,6 +111,9 @@ export const WIZARD_LEAD_NOTIFICATION = {
   whatsappDigits: "919987982969",
 } as const;
 
+/** Every payment made to EveryMoment is reported here (services/payment-alerts.ts). */
+export const PAYMENT_ALERT_EMAIL = "info@krushna53.com";
+
 export const NAV_LINKS = [
   { label: "Home", href: "#hero" },
   { label: "Event Details", href: "#details" },

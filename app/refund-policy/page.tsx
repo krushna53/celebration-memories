@@ -26,6 +26,10 @@ const SECTIONS: { title: string; body: string }[] = [
     body: "An Event Mailer plan is paid one month at a time and doesn't renew by itself, so there's nothing to cancel: simply don't pay for another month. You can ask for a full refund within 7 days of paying if you haven't sent any emails since that payment. Your account then moves to the Free plan, and your contacts and campaigns are kept.",
   },
   {
+    title: "Consultation calls",
+    body: "You can ask for a full refund of a consultation up to 24 hours before it starts, or move it to another time by messaging us on WhatsApp. If we have to cancel, or can't agree a new time with you, we refund it in full. After the call has taken place it can't be refunded.",
+  },
+  {
     title: "Promo codes and free access",
     body: "Access granted through a promo code (e.g., a launch offer) was not paid for, so there's nothing to refund if that code is later withdrawn or expires.",
   },

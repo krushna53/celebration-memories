@@ -10,6 +10,7 @@ import { MailerError } from "@/features/mailer/repository/types";
 import { cashfreeSettings } from "@/services/cashfree-settings";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 import { planRef } from "@/services/mailer/plan-usage";
+import { withPaymentAlert } from "@/services/payment-alerts";
 
 /**
  * Paying for a Mailer plan with Cashfree: one month at a time, no automatic
@@ -83,7 +84,17 @@ export async function reconcileMailerOrder(id: string, tenantId?: string): Promi
     if (!isMissing(err) || Date.now() - Date.parse(order.createdAt) < 2 * 60_000) throw err;
     return expire(id);
   }
-  if (isCashfreeOrderPaid(remote, { orderId: remoteId(id), amount: order.amountPaise / 100, currency: order.currency })) return confirm(id);
+  if (isCashfreeOrderPaid(remote, { orderId: remoteId(id), amount: order.amountPaise / 100, currency: order.currency })) {
+    return withPaymentAlert({
+      reference: `mailer:${id}`,
+      item: `Event Mailer ${mailerPlan(order.plan).label} plan, one month`,
+      amountMinor: order.amountPaise,
+      currency: order.currency,
+      payer: { email: await accountEmail(order.tenantId).catch(() => null), phone: order.phone },
+      details: order.environment === "sandbox" ? ["Test payment"] : [],
+      adminPath: "/admin/mailer-plans",
+    }, () => confirm(id));
+  }
   if (remote.order_status === "PAID") throw new Error("The verified payment doesn't match the order.");
   return ["EXPIRED", "TERMINATED"].includes(remote.order_status) ? expire(id) : order.status;
 }
@@ -237,7 +248,7 @@ async function tellAboutPayment(order: PlanOrder): Promise<void> {
     const message = order.status === "paid"
       ? `We received ${amount} for the Event Mailer ${label} plan. It runs until ${planEndsLabel(order.paidUntil!)}. It doesn't renew by itself; we'll remind you before it ends.`
       : `We received ${amount} for the Event Mailer ${label} plan. We need to check it by hand and will contact you.`;
-    await sendMailerPlanNotification({ to: email, subject: "Event Mailer payment received", message, tellOwner: true });
+    await sendMailerPlanNotification({ to: email, subject: "Event Mailer payment received", message });
   } catch (err) {
     console.error("[mailer] couldn't send a payment notice", { name: (err as Error)?.name });
   }

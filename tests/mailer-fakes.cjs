@@ -17,6 +17,7 @@ function load(rel) {
     if (fs.existsSync(f) && fs.statSync(f).isFile()) file = f;
   }
   if (!file) throw new Error(`Cannot resolve ${rel}`);
+  if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
   if (cache.has(file)) return cache.get(file).exports;
   const m = new Module(file);
   m.filename = file;
