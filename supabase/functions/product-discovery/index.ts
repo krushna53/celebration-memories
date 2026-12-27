@@ -1,4 +1,4 @@
-// Weekly scan of EveryMoment's own public pages (Monday 6:00 AM IST, pg_cron: 20261228100000_marketing_manager.sql).
+// Weekly scan of EveryMoment's own public pages (Monday 6:00 AM IST, pg_cron: 20261228130000_marketing_manager.sql).
 // Reads the sitemap, records what is new, changed or gone, and saves the discovery report. Free: no AI calls.
 // Deploy with verify_jwt off; callers prove themselves with the x-cron-secret kept in marketing_automation_settings.
 

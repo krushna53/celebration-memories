@@ -506,7 +506,7 @@ Owner-only `/admin/marketing`: weekly site scan (`product-discovery` Edge
 Function), drafts from a Claude cloud task through `/api/marketing-mcp`
 (owner OAuth, no approve action), publishing via the owner's existing Buffer
 connector. Both approval gates live in the database
-(`20261228100000_marketing_manager.sql`); never bypass `marketing_claim_post`.
+(`20261228130000_marketing_manager.sql`); never bypass `marketing_claim_post`.
 No paid video provider is connected yet. Details: `docs/marketing-manager.md`.
 
 ### Business / Marketplace directory

@@ -8,7 +8,7 @@ const db=new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key);
 insert into auth.users values ('00000000-0000-0000-0000-000000000001');
 create schema cron; create table cron.job(name text,schedule text,command text); create function cron.schedule(a text,b text,c text) returns int language sql as 'insert into cron.job values(a,b,c); select 1';`);
-await db.exec(fs.readFileSync(new URL("../supabase/migrations/20261228100000_marketing_manager.sql",import.meta.url),"utf8")); const A='00000000-0000-0000-0000-000000000001';
+await db.exec(fs.readFileSync(new URL("../supabase/migrations/20261228130000_marketing_manager.sql",import.meta.url),"utf8")); const A='00000000-0000-0000-0000-000000000001';
 const q=async(s,p=[])=>(await db.query(s,p)).rows;
 const one=async(s,p)=>Object.values((await q(s,p))[0])[0];
 const fails=async(s,p,re)=>{await assert.rejects(q(s,p),e=>{assert.match(e.message,re);return true})};

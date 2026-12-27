@@ -24,7 +24,7 @@ Limit to know about: the gates cover this system. Claude's Buffer connector itse
 
 ## Pieces
 
-- `supabase/migrations/20261228100000_marketing_manager.sql`: tables, gates, cron job
+- `supabase/migrations/20261228130000_marketing_manager.sql`: tables, gates, cron job
 - `supabase/functions/product-discovery/`: weekly scan
 - `app/api/marketing-mcp`, `lib/marketing/mcp.ts`: the owner-only Claude connector. It has no approve, budget or settings action
 - `features/admin/marketing/`, `services/marketing.ts`: dashboard

@@ -6,7 +6,7 @@ import { MCP_PROTOCOL_VERSIONS, type JsonRpcMessage, type JsonRpcReply } from "@
  * The marketing manager's Claude connector (app/api/marketing-mcp): what the weekly cloud task may do.
  * Read the brief, draft posts, note what Buffer did, save reports. There is deliberately no approve,
  * budget or settings tool: those need the owner at /admin/marketing. The database enforces the same
- * rules again (supabase/migrations/20261228100000_marketing_manager.sql).
+ * rules again (supabase/migrations/20261228130000_marketing_manager.sql).
  */
 
 /** A problem Claude can fix (bad input, not approved yet), not a server fault. */
