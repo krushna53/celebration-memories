@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { WalkthroughVideo } from "@/features/platform/walkthrough-video";
 import { SITE_URL } from "@/lib/constants";
+import { autopaySwitchedOn } from "@/lib/mailer/autopay";
 import { MAILER_PLANS } from "@/lib/mailer/plans";
 import { BUSINESS_HOME_PATH } from "@/lib/signup-role";
 
@@ -175,7 +176,7 @@ export default function EmailCampaignsPage() {
               <h2 id="plans-heading" className="font-display text-2xl text-navy-950 sm:text-3xl">
                 Simple monthly plans
               </h2>
-              <p className="mt-3 text-sm text-navy-700">Pay for a month at a time. Plans don&rsquo;t renew by themselves.</p>
+              <p className="mt-3 text-sm text-navy-700">{autopaySwitchedOn() ? "Pay automatically every month and turn it off whenever you like, or pay for one month at a time." : "Pay for a month at a time. Plans don’t renew by themselves."}</p>
             </div>
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {plans.map((plan) => (

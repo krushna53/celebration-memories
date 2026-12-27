@@ -1,3 +1,4 @@
+import type { PlanTransaction } from "@/lib/mailer/autopay";
 import type { MailerPlanId, MailerPlanUsage } from "@/lib/mailer/plans";
 import type { EraseResult, PersonExport } from "@/lib/mailer/privacy";
 import type {
@@ -122,6 +123,13 @@ export interface MailerRepository {
   startPlanCheckout(plan: MailerPlanId, phone: string): Promise<{ sessionId: string; environment: string }>;
   /** Live mode only: whether a payment went through. */
   checkPlanPayment(orderId: string): Promise<"pending" | "paid" | "review" | "expired">;
+  /** Live mode only: opens the approval page for monthly automatic payments. `payNowInr` is the amount the customer was shown. */
+  startAutopay(plan: MailerPlanId, phone: string, payNowInr: number): Promise<{ sessionId: string; environment: string }>;
+  checkAutopay(id: string): Promise<"on" | "pending" | "off">;
+  /** "stopping": saved, but Cashfree hasn't confirmed it yet. */
+  stopAutopay(): Promise<"off" | "stopping">;
+  /** Everything the company paid or tried to pay, newest first. */
+  planTransactions(): Promise<PlanTransaction[]>;
 
   /** Mock mode only: wipe everything and restore the demo data (brand included). */
   resetDemoData(): Promise<void>;

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
 import { MAILER_ORDER_PREFIX, reconcileMailerOrder } from "@/services/mailer/plan-orders";
+import { AUTOPAY_PREFIX, reconcileAutopay } from "@/services/mailer/plan-autopay";
 import { reconcilePlanOrder } from "@/services/plan-orders";
 import { CONSULTATION_ORDER_PREFIX, reconcileConsultation } from "@/services/consultations";
 import { reconcileWeddingPublication, weddingOrderPrefix } from "@/services/wedding-publication-orders";
@@ -14,6 +15,12 @@ export async function POST(request: Request) {
   if(!await verifyCashfreeWebhook(raw,request.headers.get("x-webhook-timestamp"),request.headers.get("x-webhook-signature"))) return new Response("Invalid signature",{status:401});
   let payload;
   try {payload=JSON.parse(raw);} catch {return new Response("Invalid JSON",{status:400});}
+  // Automatic payments: the ID's place differs between Cashfree's subscription events.
+  const subscriptionId = payload?.data?.subscription_id ?? payload?.data?.subscription_details?.subscription_id;
+  if (typeof subscriptionId === "string" && subscriptionId.startsWith(AUTOPAY_PREFIX)) {
+   await reconcileAutopay(subscriptionId.slice(AUTOPAY_PREFIX.length));
+   return NextResponse.json({received:true});
+  }
   const remoteId = payload?.data?.order?.order_id;
   if (typeof remoteId === "string" && remoteId.startsWith(weddingOrderPrefix)) {
    await reconcileWeddingPublication(remoteId.slice(weddingOrderPrefix.length));

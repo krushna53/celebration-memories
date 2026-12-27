@@ -43,6 +43,8 @@ import { mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/s
 import { EmailConfigError, listEmailConfigs, loadTransportForConfig, type ConfigTransport } from "@/services/mailer-email-config/store";
 import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
+import { autopaySwitchedOn } from "@/lib/mailer/autopay";
+import { planAutopay } from "@/services/mailer/plan-autopay";
 import { planCheckoutReady, planPayments } from "@/services/mailer/plan-orders";
 import { planLimitsOn, planOf, planRecord, emailsUsed, releaseEmails, reserveEmails, reserveEmailsIn, type Reservation } from "@/services/mailer/plan-usage";
 import { contactLimitMessage, currentPlan, usageMonth, type MailerPlanUsage } from "@/lib/mailer/plans";
@@ -228,19 +230,20 @@ async function exportPersonLive(tenantId: string, email: unknown): Promise<Perso
 async function planUsageLive(tenantId: string): Promise<MailerPlanUsage> {
   return guard(async () => {
     const month = usageMonth(Date.now());
-    const [record, emails, data, health, checkout, payments] = await Promise.all([
+    const [record, emails, data, health, checkout, payments, autopay] = await Promise.all([
       planRecord(tenantId),
       emailsUsed(tenantId, month),
       announcementDeps.readData(tenantId),
       sendingHealth(tenantId),
       planCheckoutReady(),
       planPayments(tenantId),
+      planAutopay(tenantId),
     ]);
     const plan = currentPlan(record, Date.now());
     const paidUntil = plan.id === "free" ? null : (record?.paidUntil ?? null);
     // A plan the owner set by hand is changed by the owner.
     const byHand = plan.id !== "free" && !paidUntil;
-    return { plan: plan.id, contacts: data?.contacts.length ?? 0, emails, month, limitsOn: planLimitsOn(), paidUntil, checkout: checkout && !byHand, payments, shared: { ...totalsOf(health.days), paused: health.paused ? pauseMessage(health.paused) : null } };
+    return { plan: plan.id, contacts: data?.contacts.length ?? 0, emails, month, limitsOn: planLimitsOn(), paidUntil, checkout: checkout && !byHand, payments, autopay, autopayReady: checkout && !byHand && autopaySwitchedOn(), shared: { ...totalsOf(health.days), paused: health.paused ? pauseMessage(health.paused) : null } };
   });
 }
 

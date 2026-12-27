@@ -7,6 +7,8 @@ import { MAILER_PLANS, mailerPlan, planEndsLabel, type MailerPlanId, type Mailer
 import { MAX_BOUNCE_RATE } from "@/lib/mailer/sending-health";
 import { cn } from "@/lib/utils";
 import { useMailer } from "@/features/mailer/mailer-provider";
+import { useMailerNav } from "@/features/mailer/mailer-nav";
+import { AutopayCard } from "@/features/mailer/components/autopay-card";
 import { PlanCheckoutDialog } from "@/features/mailer/components/plan-checkout-dialog";
 import { Card, ErrorText, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 
@@ -58,6 +60,22 @@ const PAYMENT_MESSAGE = {
   expired: "That payment wasn't completed, so nothing was changed.",
 } as const;
 
+const AUTOPAY_MESSAGE = {
+  on: "Automatic payments are on.",
+  pending: "Your approval is still being confirmed. This page updates by itself once it goes through.",
+  off: "Automatic payments weren't turned on.",
+} as const;
+
+/** Coming back from approving automatic payments (?autopay=…). */
+async function autopayResult(run: ReturnType<typeof useMailer>["run"], id: string): Promise<string> {
+  for (let attempt = 1; ; attempt += 1) {
+    const r = await run((repo) => repo.checkAutopay(id));
+    if (!r.ok) return r.error;
+    if (r.value !== "pending" || attempt === 4) return AUTOPAY_MESSAGE[r.value];
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+}
+
 /** Coming back from Cashfree (?order=…): asks a few times, since a payment can take a moment to settle. */
 async function paymentResult(run: ReturnType<typeof useMailer>["run"], orderId: string): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
@@ -71,9 +89,12 @@ async function paymentResult(run: ReturnType<typeof useMailer>["run"], orderId: 
 /** Plan & usage (live mode): plans are paid for here, or set by EveryMoment at /admin/mailer-plans. */
 export function PlanView() {
   const { run } = useMailer();
+  const nav = useMailerNav();
   const [usage, setUsage] = useState<MailerPlanUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<string | null>(null);
+  /** Goes up to load the plan again. */
+  const [version, setVersion] = useState(0);
   const [buying, setBuying] = useState<MailerPlanId | null>(null);
 
   useEffect(() => {
@@ -84,11 +105,13 @@ export function PlanView() {
       if (r.ok) setUsage(r.value);
       else setError(r.error);
     };
-    const orderId = new URLSearchParams(window.location.search).get("order");
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get("order");
+    const autopayId = params.get("autopay");
     void (async () => {
-      if (orderId) {
+      if (orderId || autopayId) {
         setPayment("Checking your payment...");
-        const result = await paymentResult(run, orderId);
+        const result = await (orderId ? paymentResult(run, orderId) : autopayResult(run, autopayId!));
         if (!current) return;
         setPayment(result);
         window.history.replaceState(null, "", `${window.location.pathname}?view=plan`);
@@ -98,7 +121,7 @@ export function PlanView() {
     return () => {
       current = false;
     };
-  }, [run]);
+  }, [run, version]);
 
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!usage) {
@@ -110,6 +133,7 @@ export function PlanView() {
   }
 
   const plan = mailerPlan(usage.plan);
+  const renews = usage.autopay?.state === "on";
   const shown = MAILER_PLANS.filter((p) => p.onSale || p.id === plan.id);
   return (
     <div className="space-y-5">
@@ -122,8 +146,8 @@ export function PlanView() {
       <Card>
         <h2 className="font-medium text-navy-950">{plan.label} plan</h2>
         {usage.paidUntil ? (
-          <p className={cn("mt-1 text-sm", endsSoon(usage.paidUntil) ? "text-red-700" : "text-navy-700/75")}>
-            Paid until {planEndsLabel(usage.paidUntil)}. After that you move to Free, but keep your contacts and campaigns.
+          <p className={cn("mt-1 text-sm", endsSoon(usage.paidUntil) && !renews ? "text-red-700" : "text-navy-700/75")}>
+            Paid until {planEndsLabel(usage.paidUntil)}. {renews ? "The next month is paid automatically." : "After that you move to Free, but keep your contacts and campaigns."}
           </p>
         ) : null}
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
@@ -132,6 +156,16 @@ export function PlanView() {
         </div>
         {!usage.limitsOn ? <p className="mt-3 text-xs text-navy-700/60">For now, only emails sent through EveryMoment sending are limited.</p> : null}
       </Card>
+      {usage.autopay ? (
+        <AutopayCard
+          autopay={usage.autopay}
+          paidUntil={usage.paidUntil}
+          onStopped={(message) => {
+            setPayment(message);
+            setVersion((v) => v + 1);
+          }}
+        />
+      ) : null}
       <div className={cn("grid gap-3", shown.length > 3 ? "sm:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}>
         {shown.map((p) => (
           <Card key={p.id} className={cn(p.id === plan.id && "border-gold-500")}>
@@ -145,7 +179,7 @@ export function PlanView() {
             <p className="mt-3 text-xs font-medium text-gold-600">{p.id === plan.id ? "Your plan" : "\u00a0"}</p>
             {usage.checkout && p.onSale && p.priceInr > 0 ? (
               <button type="button" onClick={() => setBuying(p.id)} className={cn(p.id === plan.id ? secondaryButton : primaryButton, "mt-2 w-full justify-center")}>
-                {p.id === plan.id ? "Add a month" : `Choose ${p.label}`}
+                {p.id !== plan.id ? `Choose ${p.label}` : usage.autopayReady && !usage.autopay ? "Add a month or pay automatically" : "Add a month"}
               </button>
             ) : null}
           </Card>
@@ -154,9 +188,14 @@ export function PlanView() {
       <p className="text-xs text-navy-700/60">Prices are for one month. One campaign reaches up to 300 people on every plan.</p>
       {usage.payments.length > 0 ? (
         <Card>
-          <h2 className="font-medium text-navy-950">Payments</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium text-navy-950">Latest payments</h2>
+            <button type="button" onClick={() => nav({ name: "payments" })} className="text-sm font-medium text-gold-600 underline underline-offset-2">
+              Payment history
+            </button>
+          </div>
           <ul className="mt-2 divide-y divide-navy-950/[0.07] text-sm">
-            {usage.payments.map((p) => (
+            {usage.payments.slice(0, 3).map((p) => (
               <li key={p.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
                 <span className="text-navy-950">
                   {planEndsLabel(p.paidAt)} · {mailerPlan(p.plan).label} · ₹{n(p.amountInr)}

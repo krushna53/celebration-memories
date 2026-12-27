@@ -23,7 +23,7 @@ const MAILER_PASSAGES = (): Passage[] => [
   },
   {
     title: "Event Mailer prices",
-    text: MAILER_PLANS.filter((p) => p.onSale).map((p) => `${p.label}: ₹${p.priceInr} a month, up to ${p.maxContacts} contacts and ${p.emailsPerMonth} emails a month.`).join(" ") + " You pay for one month at a time and it doesn't renew by itself.",
+    text: MAILER_PLANS.filter((p) => p.onSale).map((p) => `${p.label}: ₹${p.priceInr} a month, up to ${p.maxContacts} contacts and ${p.emailsPerMonth} emails a month.`).join(" ") + " You pay for one month at a time. It only renews by itself if you turn on automatic payments under Plan & usage, where that is offered, and you can turn them off at any time.",
   },
   {
     title: "Event Mailer: do I need a Resend account?",

@@ -1,4 +1,5 @@
 import type { EmailProviderId } from "@/types/mailer-email-config";
+import type { PlanAutopay } from "@/lib/mailer/autopay";
 import { AUTOMATION_TIMEZONE } from "@/lib/mailer/automations";
 import type { SendingTotals } from "@/lib/mailer/sending-health";
 
@@ -6,7 +7,7 @@ import type { SendingTotals } from "@/lib/mailer/sending-health";
  * Event Mailer plans. Pure (no server imports), so the Plan page, the owner's
  * page and the server all read the same numbers. A plan is assigned by the
  * platform owner at /admin/mailer-plans, or paid for a month at a time
- * (services/mailer/plan-orders.ts).
+ * (services/mailer/plan-orders.ts), by hand or automatically (plan-autopay.ts).
  *
  * Free, Team and Business send through EveryMoment's shared Resend account;
  * Premium companies add their own Resend account (and pay Resend for it).
@@ -114,6 +115,8 @@ export interface PlanPayment {
   status: "paid" | "review";
   paidAt: string;
   paidUntil: string | null;
+  /** Taken by the monthly automatic payment. */
+  automatic: boolean;
 }
 
 /** What the Plan page shows. */
@@ -131,6 +134,10 @@ export interface MailerPlanUsage {
   /** Plans can be paid for online here. */
   checkout: boolean;
   payments: PlanPayment[];
+  /** The monthly automatic payment, while it's on. */
+  autopay: PlanAutopay | null;
+  /** Automatic payments can be turned on here. */
+  autopayReady: boolean;
   /** EveryMoment sending over the last 30 days; `paused` says why nothing goes out. */
   shared: SendingTotals & { paused: string | null };
 }

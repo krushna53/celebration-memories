@@ -45,7 +45,7 @@ export function MailerPlansManager({ companies, payments }: { companies: MailerC
 
   function changePlan(c: MailerCompany, nextPlan: string) {
     const until = c.paidUntil && Date.parse(c.paidUntil) > Date.now() ? c.paidUntil : null;
-    if (until && !window.confirm(`${c.email} paid until ${planEndsLabel(until)}. Setting the plan by hand removes that date, and the plan then never ends. Continue?`)) return;
+    if (until && !window.confirm(`${c.email} paid until ${planEndsLabel(until)}. Setting the plan by hand removes that date, and the plan then never ends.${c.autopay ? " It also turns off their automatic payments." : ""} Continue?`)) return;
     save(c.email, nextPlan);
   }
 
@@ -89,7 +89,7 @@ export function MailerPlansManager({ companies, payments }: { companies: MailerC
                 <p className="truncate text-sm font-medium text-navy-950">{c.name ?? c.email}</p>
                 <p className="truncate text-xs text-navy-700/60">
                   {c.email}
-                  {c.paidUntil ? ` · paid until ${planEndsLabel(c.paidUntil)}` : c.assigned ? "" : " · no plan assigned, treated as Free"}
+                  {c.paidUntil ? ` · paid until ${planEndsLabel(c.paidUntil)}${c.autopay ? ", pays automatically" : ""}` : c.assigned ? "" : " · no plan assigned, treated as Free"}
                 </p>
               </div>
               <div className="text-sm text-navy-700/75">
@@ -120,6 +120,7 @@ export function MailerPlansManager({ companies, payments }: { companies: MailerC
               <li key={p.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
                 <span className="min-w-0 text-navy-950 [overflow-wrap:anywhere]">
                   {planEndsLabel(p.paidAt)} · {companies.find((c) => c.id === p.tenantId)?.email ?? "deleted account"} · {mailerPlan(p.plan).label} · ₹{n(p.amountInr)}
+                  {p.automatic ? " · automatic" : ""}
                 </span>
                 <span className={p.status === "review" ? "font-medium text-red-700" : "text-navy-700/60"}>{p.status === "review" ? "Needs you" : `until ${planEndsLabel(p.paidUntil!)}`}</span>
               </li>

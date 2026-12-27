@@ -3,6 +3,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { configuredBackendName } from "@/services/mailer-email-config/backend";
 import { releaseUnusedSharedDomains } from "@/services/mailer-email-config/shared-sending";
+import { forgetAutopays } from "@/services/mailer/plan-autopay";
 import { forgetPayer } from "@/services/mailer/plan-orders";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 
@@ -12,7 +13,7 @@ import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
  * their encrypted passwords, LinkedIn / Instagram connections, plan and
  * usage, the shared-sending domain, and uploaded images.
  *
- * Plan payments are kept for the accounts, without the phone number.
+ * Automatic payments are cancelled. Plan payments are kept for the accounts, without the phone number.
  *
  * Throws when something couldn't be deleted, so the caller can stop before
  * removing the account; running it again picks up what's left.
@@ -42,6 +43,7 @@ export async function deleteMailerCompany(tenantId: string): Promise<void> {
     if (configuredBackendName() === "firestore") {
       // Best effort by design: if Resend can't be reached the domain stays reserved (a domain name, no personal data).
       await releaseUnusedSharedDomains(tenantId, []);
+      await forgetAutopays(tenantId);
       await forgetPayer(tenantId);
       const company = mailerTenantDoc(tenantId);
       await mailerFirestore().recursiveDelete(company);

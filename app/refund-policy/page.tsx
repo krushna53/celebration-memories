@@ -23,7 +23,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "Event Mailer plans",
-    body: "An Event Mailer plan is paid one month at a time and doesn't renew by itself, so there's nothing to cancel: simply don't pay for another month. You can ask for a full refund within 7 days of paying if you haven't sent any emails since that payment. Your account then moves to the Free plan, and your contacts and campaigns are kept.",
+    body: "An Event Mailer plan is paid one month at a time. A one-time payment doesn't renew by itself. If you turned on automatic payments, you can turn them off at any time under Plan & usage in the Mailer: you keep the plan for the days you've paid for, and nothing more is taken. For one-time and automatic payments alike, you can ask for a full refund within 7 days of paying if you haven't sent any emails since that payment. Your account then moves to the Free plan, and your contacts and campaigns are kept.",
   },
   {
     title: "Consultation calls",

@@ -13,7 +13,8 @@ import {
   sendAutomationTestLive,
   sendCampaignLive,
 } from "@/services/mailer/live-mailer";
-import { checkPlanPayment, startPlanCheckout } from "@/services/mailer/plan-orders";
+import { checkAutopay, startAutopay, stopAutopay } from "@/services/mailer/plan-autopay";
+import { checkPlanPayment, planTransactions, startPlanCheckout } from "@/services/mailer/plan-orders";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
 
 /**
@@ -52,6 +53,18 @@ export async function handleMailerCall(
     }
     if (method === "checkPlanPayment") {
       return { success: true, data: await checkPlanPayment(tenantId, args[0]) };
+    }
+    if (method === "planTransactions") {
+      return { success: true, data: await planTransactions(tenantId) };
+    }
+    if (method === "startAutopay") {
+      return { success: true, data: await startAutopay(tenantId, args[0], args[1], ctx.email ?? null, args[2]) };
+    }
+    if (method === "checkAutopay") {
+      return { success: true, data: await checkAutopay(tenantId, args[0]) };
+    }
+    if (method === "stopAutopay") {
+      return { success: true, data: await stopAutopay(tenantId) };
     }
     if (method === "requestLogoUpload") {
       return { success: true, data: await createMailerLogoUpload(tenantId, args[0]) };

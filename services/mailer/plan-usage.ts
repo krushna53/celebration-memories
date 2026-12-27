@@ -31,6 +31,8 @@ export function planLimitsOn(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 export const planRef = (tenantId: string) => mailerTenantDoc(tenantId).collection("billing").doc("plan");
+/** The automatic payment that's on (services/mailer/plan-autopay.ts); no document when it's off. */
+export const autopayRef = (tenantId: string) => mailerTenantDoc(tenantId).collection("billing").doc("autopay");
 const usageRef = (tenantId: string, month: string) => mailerTenantDoc(tenantId).collection("usage").doc(month);
 
 const countOf = (value: unknown) => (typeof value === "number" && value > 0 ? value : 0);

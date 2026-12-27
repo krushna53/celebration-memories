@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { currentPlan, usageMonth, type MailerPlanId } from "@/lib/mailer/plans";
 import { totalsOf, type SendingPause, type SendingTotals } from "@/lib/mailer/sending-health";
 import { sendingHealth } from "@/services/mailer/shared-health";
+import { autopayRef } from "@/services/mailer/plan-usage";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 
 /** The owner's list of Mailer companies: every account with Mailer data, email settings or a plan. */
@@ -17,6 +18,8 @@ export interface MailerCompany {
   assigned: boolean;
   /** The last paid day, when the company pays online. */
   paidUntil: string | null;
+  /** Pays automatically every month. */
+  autopay: boolean;
   emails: number;
   /** EveryMoment sending, last 30 days. */
   shared: SendingTotals;
@@ -39,9 +42,9 @@ export async function listMailerCompanies(): Promise<MailerCompany[]> {
   const companies = await Promise.all(
     known.map(async (ref) => {
       const doc = mailerTenantDoc(ref.id);
-      const [plan, usage, health] = await Promise.all([doc.collection("billing").doc("plan").get(), doc.collection("usage").doc(month).get(), sendingHealth(ref.id)]);
+      const [plan, usage, health, autopay] = await Promise.all([doc.collection("billing").doc("plan").get(), doc.collection("usage").doc(month).get(), sendingHealth(ref.id), autopayRef(ref.id).get()]);
       const account = accounts.get(ref.id)!;
-      return { id: ref.id, email: account.email, name: account.name, plan: currentPlan(plan.data(), Date.now()).id, assigned: plan.exists, paidUntil: (plan.get("paidUntil") as string | undefined) ?? null, emails: Number(usage.get("emails") ?? 0), shared: totalsOf(health.days), paused: health.paused };
+      return { id: ref.id, email: account.email, name: account.name, plan: currentPlan(plan.data(), Date.now()).id, assigned: plan.exists, paidUntil: (plan.get("paidUntil") as string | undefined) ?? null, autopay: autopay.exists, emails: Number(usage.get("emails") ?? 0), shared: totalsOf(health.days), paused: health.paused };
     }),
   );
   return companies.sort((a, b) => Number(Boolean(b.paused)) - Number(Boolean(a.paused)) || a.email.localeCompare(b.email));

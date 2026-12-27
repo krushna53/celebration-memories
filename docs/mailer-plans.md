@@ -39,7 +39,7 @@ The numbers live in `lib/mailer/plans.ts`.
 
 Companies pay under Plan & usage with Cashfree, using the credentials in `/admin/billing`.
 
-- One payment is one month, without automatic renewal. The same plan is extended from
+- One payment is one month. The same plan is extended from
   its end; another plan starts now and the days left are converted by price.
 - A reminder email goes out 3 days before the end, from the `mailer-automations` job.
   3 days after the end the company is on Free. Nothing is deleted: with limits on, it
@@ -53,6 +53,35 @@ Companies pay under Plan & usage with Cashfree, using the credentials in `/admin
   phone number.
 
 Tests: `node --test tests/mailer-checkout.cjs`.
+
+## Automatic monthly payments
+
+Companies can approve monthly payments by UPI Autopay or card (Cashfree Subscriptions).
+Off until `MAILER_AUTOPAY=on`. Before switching it on:
+
+1. Ask Cashfree to enable **Subscriptions** for the merchant account, with UPI and card.
+2. In the Cashfree dashboard, add `https://<your site>/api/webhooks/cashfree` as the
+   webhook for the subscription events (status changed, auth status, payment success,
+   payment failed, payment cancelled). Without it the half-hourly job still notices, hours later.
+3. Try it with Cashfree test credentials in development first, above all that the first
+   month's price is accepted as the set-up payment and isn't refunded.
+
+How it works (`services/mailer/plan-autopay.ts`, rules in `lib/mailer/autopay.ts`):
+
+- **First payment:** the month's price is taken while approving, and the monthly charges
+  start the day before that month ends. With 7 or more paid days left on the same plan,
+  only ₹1 is taken, which Cashfree refunds. Charges never fall after the 28th.
+- **Amount:** fixed at the price when it was turned on. Raising a price doesn't change
+  existing automatic payments; those companies have to turn it on again.
+- **Turning off:** under Plan & usage. It's saved first and repeated to Cashfree until
+  confirmed. The paid days stay. It also turns off when you set a plan by hand, or when
+  the company deletes its account.
+- **Another plan:** the new automatic payment replaces the old one, once it's approved.
+- **Failed charges:** the company gets an email and can add a month by hand.
+- **Payment history:** a page in the Mailer with every payment, failed ones included, and a CSV download.
+
+Data: `mailerAutopays` (kept after an account is deleted, without the phone number);
+each payment is in `mailerPlanOrders`. Tests: `node --test tests/mailer-autopay.cjs`.
 
 ## Bounces and spam reports
 
@@ -76,7 +105,7 @@ Tests: `node --test tests/mailer-bounces.cjs`.
 
 ## Not built yet
 
-- Yearly prices, automatic renewal, refunds in the app (use Cashfree) and tax invoices.
+- Yearly prices, refunds in the app (use Cashfree) and tax invoices.
 - Delivered and clicked numbers for live campaigns; only bounces are reported.
 - A campaign still reaches at most 300 people, and a company's data must fit in one
   Firestore document (900 KB). Until both are fixed,
