@@ -1,0 +1,199 @@
+{
+ "url": "https://everymoment.in/designs/others",
+ "output": "event-page.mp4",
+ "steps": [
+  {
+   "caption": "Make your own event page",
+   "wait": 1300
+  },
+  {
+   "scrollBy": 620,
+   "ms": 1500,
+   "wait": 500
+  },
+  {
+   "showTap": "button:has-text('Create your event')",
+   "goto": "https://everymoment.in/start/DRAFT_TOKEN/occasion",
+   "wait": 700
+  },
+  {
+   "caption": "1 · Choose the occasion",
+   "tapSelector": "button:has(span:text-is('Birthday'))",
+   "leaves": true,
+   "wait": 900
+  },
+  {
+   "caption": "2 · Choose what to make",
+   "scrollBy": 180,
+   "ms": 700,
+   "wait": 700
+  },
+  {
+   "tapSelector": "button:text-is('Continue')",
+   "leaves": true,
+   "wait": 700
+  },
+  {
+   "tapSelector": "button:has-text('No, not yet')",
+   "leaves": true,
+   "wait": 500
+  },
+  {
+   "clear": [
+    "Occasion",
+    "Who is this",
+    "Tagline",
+    "Hosted by",
+    "Venue name",
+    "Address"
+   ],
+   "wait": 50
+  },
+  {
+   "caption": "3 · Add the names, date & venue",
+   "field": {
+    "label": "Occasion",
+    "text": "60th Birthday"
+   },
+   "wait": 250
+  },
+  {
+   "field": {
+    "label": "Who is this",
+    "text": "Meera Joshi"
+   },
+   "wait": 250
+  },
+  {
+   "field": {
+    "label": "Tagline",
+    "text": "60 Years of Love"
+   },
+   "wait": 250
+  },
+  {
+   "field": {
+    "label": "Hosted by",
+    "text": "Rohan Joshi"
+   },
+   "wait": 350
+  },
+  {
+   "field": {
+    "label": "Starts",
+    "fill": "2027-02-14"
+   },
+   "wait": 200
+  },
+  {
+   "field": {
+    "label": "Starts",
+    "nth": 1,
+    "fill": "11:00"
+   },
+   "wait": 200
+  },
+  {
+   "field": {
+    "label": "Ends",
+    "fill": "2027-02-14"
+   },
+   "wait": 150
+  },
+  {
+   "field": {
+    "label": "Ends",
+    "nth": 1,
+    "fill": "15:00"
+   },
+   "wait": 400
+  },
+  {
+   "field": {
+    "label": "Venue name",
+    "text": "The Rosewood Garden",
+    "delay": 30
+   },
+   "wait": 250
+  },
+  {
+   "field": {
+    "label": "Address",
+    "text": "Sample Road, Pune",
+    "delay": 30
+   },
+   "wait": 500
+  },
+  {
+   "tapSelector": "button:has-text('Save & Continue')",
+   "leaves": true,
+   "settle": 4000,
+   "wait": 600
+  },
+  {
+   "caption": "4 · Add RSVP questions & photos, or skip them",
+   "scrollBy": 420,
+   "ms": 1300,
+   "wait": 900
+  },
+  {
+   "goto": "https://everymoment.in/start/DRAFT_TOKEN/gallery",
+   "wait": 1500
+  },
+  {
+   "caption": "5 · Pick a design",
+   "goto": "https://everymoment.in/start/DRAFT_TOKEN/template",
+   "wait": 500
+  },
+  {
+   "scrollBy": 1500,
+   "ms": 2200,
+   "wait": 500
+  },
+  {
+   "scrollTo": "#__pick",
+   "ms": 1600,
+   "wait": 300
+  },
+  {
+   "tapSelector": "#__pick button:has-text(\"Use this template\"), #__pick button:has-text(\"Selected\")",
+   "wait": 1600
+  },
+  {
+   "caption": "6 · See your page before you pay",
+   "goto": "https://everymoment.in/start/DRAFT_TOKEN/preview/golden-confetti",
+   "settle": 5000,
+   "wait": 2200
+  },
+  {
+   "scrollBy": 700,
+   "ms": 1700,
+   "wait": 900
+  },
+  {
+   "scrollBy": 700,
+   "ms": 1700,
+   "wait": 900
+  },
+  {
+   "scrollBy": 700,
+   "ms": 1700,
+   "wait": 900
+  },
+  {
+   "caption": "7 · Create an account, choose a plan & share",
+   "goto": "https://everymoment.in/start/DRAFT_TOKEN/review",
+   "wait": 900
+  },
+  {
+   "scrollBy": 220,
+   "ms": 900,
+   "wait": 1700
+  }
+ ],
+ "endCard": {
+  "title": "Your event page, one link for every guest",
+  "cta": "Create yours · free to try",
+  "url": "everymoment.in/start"
+ }
+}

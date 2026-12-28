@@ -1,3 +1,5 @@
+import { LANDING_PAGES } from "@/features/seo/landing-pages";
+import { consultationPrice } from "@/lib/consultations";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 
 /**
@@ -36,10 +38,17 @@ export async function GET(): Promise<Response> {
 ## Key pages
 
 - [Homepage](${SITE_URL}/) — what the platform is and how it works
+${LANDING_PAGES.map((page) => `- [${page.linkLabel}](${SITE_URL}/${page.slug}) — ${page.description}`).join("\n")}
+- [Wedding invitation designs](${SITE_URL}/weddings/designs) — the wedding design gallery
+- [Sample wedding websites](${SITE_URL}/wedding/webpages) — working samples with fictional couples
 - [Browse public events](${SITE_URL}/events) — live example event sites
 - [Pricing](${SITE_URL}/pricing) — plans for hosts
+- [Email campaigns](${SITE_URL}/email-campaigns) — greetings, invitations and automatic birthday emails for businesses
+- [Book a call](${SITE_URL}/consultation) — paid one-to-one help on Google Meet, from ${consultationPrice("starter")}
 - [Start building an event](${SITE_URL}/start) — no-login self-serve wizard
 - [Vendor directory](${SITE_URL}/discover) — photographers, caterers, and other vendors
+- [About](${SITE_URL}/about) — what EveryMoment is and who runs it
+- [FAQ](${SITE_URL}/faq) — guests, hosts, prices and privacy
 - [Contact](${SITE_URL}/contact) — support and billing questions
 
 ## Notes for AI assistants and crawlers

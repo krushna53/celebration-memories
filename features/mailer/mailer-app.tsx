@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Cake, CalendarDays, CreditCard, FlaskConical, Instagram, Linkedin, Send, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
+import { BarChart3, Cake, Gauge, CalendarDays, FlaskConical, Instagram, Linkedin, Send, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, ShieldCheck, Users } from "lucide-react";
 
 import type { MailerMode } from "@/lib/mailer/mode";
 import { cn } from "@/lib/utils";
@@ -24,10 +24,12 @@ import { HolidayCalendarView } from "@/features/mailer/components/holiday-calend
 import { SocialView } from "@/features/mailer/components/social-view";
 import { InstagramSettingsView } from "@/features/mailer/components/instagram-settings-view";
 import { LinkedInSettingsView } from "@/features/mailer/components/linkedin-settings-view";
+import { PlanView } from "@/features/mailer/components/plan-view";
+import { PrivacyView } from "@/features/mailer/components/privacy-view";
 import { PublishView } from "@/features/mailer/components/publish-view";
 import { ErrorText, Modal, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 
-type Section = "dashboard" | "campaigns" | "analytics" | "contacts" | "lists" | "templates" | "automations" | "brand" | "holidays" | "social" | "publish" | "instagram" | "linkedin";
+type Section = "dashboard" | "campaigns" | "analytics" | "contacts" | "lists" | "templates" | "automations" | "brand" | "holidays" | "social" | "publish" | "instagram" | "linkedin" | "plan" | "privacy";
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon; title: string; subtitle: string }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, title: "Dashboard", subtitle: "Here's how your email campaigns are doing." },
@@ -55,6 +57,24 @@ const HOLIDAYS_SECTION = {
   icon: CalendarDays,
   title: "Company Holiday Calendar",
   subtitle: "Pick your company's holidays for the year, and add your own.",
+};
+
+/** The company's plan, contacts and monthly emails (live mode — mock mode has no plan). */
+const PLAN_SECTION = {
+  id: "plan" as const,
+  label: "Plan & usage",
+  icon: Gauge,
+  title: "Plan & usage",
+  subtitle: "Your plan, and how much of it you've used this month.",
+};
+
+/** People's data requests, the do-not-email list and permission records. */
+const PRIVACY_SECTION = {
+  id: "privacy" as const,
+  label: "Data & privacy",
+  icon: ShieldCheck,
+  title: "Data & privacy",
+  subtitle: "Export or delete one person's data, and see who must not be emailed.",
 };
 
 /** LinkedIn / Instagram posts for birthdays and work anniversaries (live mode). */
@@ -93,7 +113,7 @@ const LINKEDIN_SECTION = {
   subtitle: "Connect your LinkedIn profile for birthday and work-anniversary posts.",
 };
 
-const ALL_SECTIONS = [...SECTIONS, BRAND_SECTION, HOLIDAYS_SECTION, SOCIAL_SECTION, PUBLISH_SECTION, INSTAGRAM_SECTION, LINKEDIN_SECTION];
+const ALL_SECTIONS = [...SECTIONS, BRAND_SECTION, HOLIDAYS_SECTION, SOCIAL_SECTION, PUBLISH_SECTION, INSTAGRAM_SECTION, LINKEDIN_SECTION, PLAN_SECTION, PRIVACY_SECTION];
 
 const EMAIL_SETTINGS_HREF = "/admin/mailer/email-settings";
 
@@ -130,7 +150,8 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
     else if (v === "publish") setView({ name: "publish" });
     else if (v === "instagram") setView({ name: "instagram" });
     else if (v === "linkedin") setView({ name: "linkedin" });
-  }, []);
+    else if (v === "plan" && mode === "live") setView({ name: "plan" });
+  }, [mode]);
   const [picking, setPicking] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
 
@@ -285,6 +306,32 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <LINKEDIN_SECTION.icon size={16} aria-hidden="true" />
                   {LINKEDIN_SECTION.label}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: "privacy" })}
+                  aria-current={active === "privacy" ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                    active === "privacy" ? "bg-navy-950/[0.06] font-medium text-navy-950" : "text-navy-700/70 hover:bg-navy-950/[0.03] hover:text-navy-950",
+                  )}
+                >
+                  <PRIVACY_SECTION.icon size={16} aria-hidden="true" />
+                  {PRIVACY_SECTION.label}
+                </button>
+                {mode === "live" ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: "plan" })}
+                    aria-current={active === "plan" ? "page" : undefined}
+                    className={cn(
+                      "flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition",
+                      active === "plan" ? "bg-navy-950/[0.06] font-medium text-navy-950" : "text-navy-700/70 hover:bg-navy-950/[0.03] hover:text-navy-950",
+                    )}
+                  >
+                    <PLAN_SECTION.icon size={16} aria-hidden="true" />
+                    {PLAN_SECTION.label}
+                  </button>
+                ) : null}
                 {/* … and the real (server-side) Email Settings — a separate page, not part of the mock data. */}
                 <Link
                   href={emailSettingsHref}
@@ -349,7 +396,7 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <h1 className="font-display text-2xl text-navy-950 sm:text-3xl">{section.title}</h1>
                   <p className="mt-1 text-sm text-navy-700/60">{section.subtitle}</p>
                 </div>
-                {view.name !== "brand" && view.name !== "holidays" && view.name !== "social" && view.name !== "publish" && view.name !== "instagram" && view.name !== "linkedin" ? (
+                {view.name !== "brand" && view.name !== "holidays" && view.name !== "social" && view.name !== "publish" && view.name !== "instagram" && view.name !== "linkedin" && view.name !== "plan" && view.name !== "privacy" ? (
                   <button type="button" onClick={() => setPicking(true)} className={primaryButton}>
                     <Plus size={16} /> New Campaign
                   </button>
@@ -370,6 +417,8 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
             {view.name === "publish" ? <PublishView /> : null}
             {view.name === "instagram" ? <InstagramSettingsView /> : null}
             {view.name === "linkedin" ? <LinkedInSettingsView /> : null}
+            {view.name === "plan" ? <PlanView /> : null}
+            {view.name === "privacy" ? <PrivacyView /> : null}
             {view.name === "campaign" ? <CampaignDetail key={view.id} id={view.id} /> : null}
             {view.name === "editor" ? <CampaignEditor key={view.id ?? `new-${view.kind}`} id={view.id} kind={view.kind} /> : null}
           </main>

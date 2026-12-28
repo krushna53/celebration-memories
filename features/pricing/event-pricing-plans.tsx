@@ -3,57 +3,9 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 
+import { ADD_ONS, EVENT_PLAN_CARDS, ORGANISER_PLANS } from "@/features/pricing/plan-data";
+import { MAILER_PLANS } from "@/lib/mailer/plans";
 import { cn } from "@/lib/utils";
-
-const plans = [
-  { name: "Free", price: "₹0", usd: "$0", guests: "50 guests", storage: "250 MB", team: "Owner only", plan: null },
-  { name: "Celebration", price: "₹999", usd: "$15", guests: "300 guests", storage: "5 GB", team: "3 team members", plan: "celebration" },
-  { name: "Studio", price: "₹2,499", usd: "$35", guests: "1,000 guests", storage: "25 GB", team: "10 team members", plan: "studio" },
-  {
-    name: "Corporate Event",
-    price: "₹4,999",
-    usd: "$69",
-    guests: "2,000 attendees",
-    storage: "50 GB",
-    team: "20 team members",
-    plan: "corporate",
-    extras: ["Check-in desk for your team", "Printable event report", "\"Powered by\" your business"],
-  },
-] as const;
-
-/**
- * For anyone running events for others — wedding planners, agencies,
- * corporate events teams. Sold by enquiry until subscription checkout
- * exists; branding itself (/admin/branding) works on every account today.
- */
-const ORGANISER_PLANS = [
-  {
-    name: "Organiser Starter",
-    price: "₹1,999 / month",
-    annual: "or ₹19,999 / year",
-    features: ["5 active events", "300 guests per event", "Your logo and \"Powered by\" on every event", "Client logins, check-in desk, event report", "10 GB shared storage"],
-  },
-  {
-    name: "Organiser Pro",
-    price: "₹4,999 / month",
-    annual: "or ₹49,999 / year",
-    features: ["20 active events", "1,000 guests per event", "Your brand in your clients' dashboard too", "Everything in Starter", "50 GB shared storage · priority WhatsApp support"],
-    highlight: true,
-  },
-  {
-    name: "White-label",
-    price: "From ₹1,50,000 / year",
-    annual: "custom volume",
-    features: ["EveryMoment branding removed", "Your own domain", "Custom event and guest limits", "Dedicated support"],
-  },
-];
-
-const ADD_ONS = [
-  { name: "Personal attendee reels", price: "₹49 each · 100 for ₹3,999" },
-  { name: "Extra slideshow video renders", price: "₹199 each" },
-  { name: "AI host on the event site", price: "₹999 per event" },
-  { name: "Extra storage", price: "₹99 per 10 GB / month" },
-];
 
 const ORGANISER_WHATSAPP_URL =
   "https://wa.me/919987982969?text=" + encodeURIComponent("Hi, I organise events and would like to know more about the Organiser plans.");
@@ -62,7 +14,7 @@ export function EventPricingPlans() {
   return <>
     <p className="text-center text-navy-700">Pay once for one event. Paid plans include 12 months. No auto-renewal.</p>
     <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-      {plans.map((plan, index) => <article key={plan.name} className={cn("flex flex-col rounded-2xl border bg-white p-6", index === 1 ? "border-gold-500 shadow-md" : "border-navy-950/10")}>
+      {EVENT_PLAN_CARDS.map((plan, index) => <article key={plan.name} className={cn("flex flex-col rounded-2xl border bg-white p-6", index === 1 ? "border-gold-500 shadow-md" : "border-navy-950/10")}>
         <h2 className="font-display text-2xl text-navy-950">{plan.name}</h2>
         <p className="mt-4 font-display text-4xl text-navy-950">{plan.price}<span className="ml-2 font-sans text-sm text-navy-700">{index ? "/ event" : "forever"}</span></p>
         <p className="mt-2 text-sm text-navy-700">USD: {plan.usd}{index ? " / event · enquire" : ""}</p>
@@ -96,6 +48,24 @@ export function EventPricingPlans() {
         </article>)}
       </div>
       <p className="mt-4 text-center text-xs text-navy-700">Organiser plans are set up with you directly while self-serve sign-up is being built. Annual billing saves about two months.</p>
+    </section>
+
+    <section id="email-campaigns" className="mt-14 scroll-mt-24" aria-labelledby="email-plans-heading">
+      <div className="text-center">
+        <p className="text-xs uppercase tracking-[0.3em] text-gold-600">For businesses</p>
+        <h2 id="email-plans-heading" className="mt-2 font-display text-2xl text-navy-950 sm:text-3xl">Email Campaigns</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-sm text-navy-700">Greetings, invitations and automatic birthday emails for your clients and team. A separate plan from your event page.</p>
+      </div>
+      <div className="mt-7 grid gap-5 md:grid-cols-3">
+        {MAILER_PLANS.filter(plan => plan.onSale).map((plan) => <article key={plan.id} className="rounded-2xl border border-navy-950/10 bg-white p-6">
+          <h3 className="font-display text-xl text-navy-950">{plan.label}</h3>
+          <p className="mt-3 font-display text-2xl text-navy-950">₹{plan.priceInr.toLocaleString("en-IN")}<span className="ml-1 font-sans text-sm text-navy-700">/ month</span></p>
+          <ul className="mt-5 space-y-2.5 text-sm text-navy-700">
+            {[`Up to ${plan.maxContacts.toLocaleString("en-IN")} contacts`, `${plan.emailsPerMonth.toLocaleString("en-IN")} emails a month`, `${plan.aiPerMonth.toLocaleString("en-IN")} AI requests a month`].map(feature => <li key={feature} className="flex gap-2"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gold-600"/>{feature}</li>)}
+          </ul>
+        </article>)}
+      </div>
+      <p className="mt-4 text-center text-xs text-navy-700">An AI request is one email, post or greeting written with AI, or one new AI holiday search. <Link href="/email-campaigns" className="underline">See Email Campaigns</Link>.</p>
     </section>
 
     <section className="mt-10 rounded-2xl border border-navy-950/10 bg-white p-6" aria-labelledby="add-ons-heading">

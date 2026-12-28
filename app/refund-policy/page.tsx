@@ -22,6 +22,14 @@ const SECTIONS: { title: string; body: string }[] = [
     body: "If you're on a paid plan and haven't meaningfully used it (e.g., published a live site, sent invitations, or accepted guest RSVPs/uploads), you can request a full refund within 7 days of the charge. After a site has gone live and been shared with guests, or once a one-time payment has been used to publish a site for an event, we generally can't offer a refund, since the service — hosting a working, shareable site — has already been delivered. We'll still review requests made in good faith on a case-by-case basis, for example a genuine billing error or duplicate charge.",
   },
   {
+    title: "Event Mailer plans",
+    body: "An Event Mailer plan is paid one month at a time and doesn't renew by itself, so there's nothing to cancel: simply don't pay for another month. You can ask for a full refund within 7 days of paying if you haven't sent any emails since that payment. Your account then moves to the Free plan, and your contacts and campaigns are kept.",
+  },
+  {
+    title: "Consultation calls",
+    body: "You can ask for a full refund of a consultation up to 24 hours before it starts, or move it to another time by messaging us on WhatsApp. If we have to cancel, or can't agree a new time with you, we refund it in full. After the call has taken place it can't be refunded.",
+  },
+  {
     title: "Promo codes and free access",
     body: "Access granted through a promo code (e.g., a launch offer) was not paid for, so there's nothing to refund if that code is later withdrawn or expires.",
   },
@@ -44,7 +52,7 @@ export default function RefundPolicyPage() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} footerVariant="minimal">
       <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Legal"
             title="Cancellation & Refund Policy"
             description="How to cancel a plan, and what's refundable."

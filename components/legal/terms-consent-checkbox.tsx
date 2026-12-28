@@ -66,7 +66,19 @@ export function TermsConsentCheckbox({
         >
           Terms and Conditions
         </Link>
-        .
+        . Our{" "}
+        <Link
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "underline underline-offset-2",
+            isDark ? "text-gold-300 hover:text-gold-200" : "text-gold-600 hover:text-gold-700",
+          )}
+        >
+          Privacy Notice
+        </Link>{" "}
+        explains how we use your data.
       </span>
     </label>
   );

@@ -1,0 +1,87 @@
+/* All sizes use cqw (container query width) so the mini-invite scales
+   with the thumbnail at every breakpoint. */
+.wrap {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.overlay {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  transform-origin: top center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  font-family: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+}
+
+/* the block may be a little taller than its box; nothing in it gets squashed */
+.overlay > * {
+  flex: none;
+}
+
+.motif {
+  display: block;
+  margin: 0 auto 1cqw;
+}
+
+.greeting {
+  font-size: 2.5cqw;
+  line-height: 1.2;
+  margin-bottom: 1.1cqw;
+}
+
+.name {
+  font-style: italic;
+  font-weight: 600;
+  font-size: 5.3cqw;
+  line-height: 1;
+}
+
+.amp {
+  font-style: italic;
+  font-size: 3.4cqw;
+  line-height: 1;
+  margin: 0.4cqw 0;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  margin: 1.6cqw 0 1.2cqw;
+}
+.divider b {
+  width: 4.5cqw;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+.divider i {
+  display: block;
+  width: 1.1cqw;
+  height: 1.1cqw;
+  transform: rotate(45deg);
+}
+
+.date {
+  font-family: Georgia, serif;
+  font-weight: 600;
+  font-size: 2.1cqw;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+}
+
+.city {
+  font-family: Arial, sans-serif;
+  font-size: 1.25cqw;
+  line-height: 1.2;
+  letter-spacing: 0.32em;
+  margin-top: 0.8cqw;
+  opacity: 0.8;
+}

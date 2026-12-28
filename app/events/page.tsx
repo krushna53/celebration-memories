@@ -54,7 +54,7 @@ export default async function PublicEventsDirectoryPage() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
       <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Open Invitations"
             title="Public Celebrations"
             description="Browse events that have chosen to be openly listed — birthdays, weddings, anniversaries, and more. Private events stay off this page and are shared only by direct link."

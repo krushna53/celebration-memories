@@ -1,9 +1,14 @@
 "use server";
 
-import { getCurrentAdmin } from "@/services/admin-auth";
+import { mailerAccount } from "@/services/mailer/terms-gate";
+import { withAiRequest } from "@/services/mailer/plan-usage";
+import { MailerError } from "@/features/mailer/repository/types";
+import { getMailerMode } from "@/lib/mailer/mode";
+import type { CurrentAdmin } from "@/services/admin-auth";
 import { CAMPAIGN_KINDS, type CampaignKind } from "@/types/mailer";
 import { normalizeHex } from "@/lib/mailer/brand";
 import { AiEmailError, generateEmailFromPrompt, type GeneratedEmail } from "@/lib/mailer/ai-email";
+import { cleanPeople, type KnownPerson } from "@/lib/mailer/ai-names";
 import {
   AiSocialError,
   COPY_TONES,
@@ -15,6 +20,11 @@ import {
   type EmailAudience,
 } from "@/lib/mailer/ai-social";
 
+/** Counts the request against the company's monthly AI limit. Not for the platform owner, or demo mode (which has no plans). */
+function counted<T>(admin: CurrentAdmin, request: () => Promise<T>): Promise<T> {
+  return admin.role === "owner" || getMailerMode() !== "live" ? request() : withAiRequest(admin.id, request);
+}
+
 export type CelebrationCopyResult = { success: true; data: CelebrationCopy } | { success: false; error: string };
 
 /**
@@ -25,6 +35,8 @@ export async function generateCelebrationCopyAction(input: {
   platform: CopyPlatform;
   kind: "birthday" | "anniversary";
   names: string[];
+  /** Contact names, so they can be hidden from the AI. */
+  people?: KnownPerson[];
   years: number[];
   companyName: string;
   tone: CopyTone;
@@ -32,9 +44,8 @@ export async function generateCelebrationCopyAction(input: {
   current?: string;
   emailTo?: EmailAudience;
 }): Promise<CelebrationCopyResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
 
   const platform: CopyPlatform = input?.platform === "instagram" || input?.platform === "email" ? input.platform : "linkedin";
   const tone: CopyTone = COPY_TONES.some((t) => t.tone === input?.tone) ? input.tone : "professional";
@@ -42,20 +53,21 @@ export async function generateCelebrationCopyAction(input: {
   const years = (Array.isArray(input?.years) ? input.years : []).map((y) => Math.max(0, Math.min(80, Math.round(Number(y) || 0)))).slice(0, 20);
 
   try {
-    const data = await generateCelebrationCopy({
+    const data = await counted(account.admin, () => generateCelebrationCopy({
       platform,
       kind: input?.kind === "birthday" ? "birthday" : "anniversary",
       names,
+      people: cleanPeople(input?.people),
       years,
       companyName: String(input?.companyName ?? "").slice(0, 120),
       tone,
       instruction: typeof input?.instruction === "string" ? input.instruction : "",
       current: typeof input?.current === "string" ? input.current : "",
       emailTo: input?.emailTo === "celebrants" || input?.emailTo === "everyone" ? input.emailTo : "team",
-    });
+    }));
     return { success: true, data };
   } catch (err) {
-    if (err instanceof AiSocialError) return { success: false, error: err.message };
+    if (err instanceof AiSocialError || err instanceof MailerError) return { success: false, error: err.message };
     console.error("[mailer] AI celebration copy failed", err);
     return { success: false, error: "Couldn't write it. Please try again." };
   }
@@ -78,13 +90,13 @@ export async function generateCampaignSocialCopyAction(input: {
   tone: CopyTone;
   instruction?: string;
   current?: string;
+  people?: KnownPerson[];
 }): Promise<CampaignCopyResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
   try {
-    const data = await generateCampaignSocialCopy({
+    const data = await counted(account.admin, () => generateCampaignSocialCopy({
       platform: input?.platform === "instagram" ? "instagram" : "linkedin",
       kind: s(input?.kind, 40),
       subject: s(input?.subject, 300),
@@ -95,10 +107,11 @@ export async function generateCampaignSocialCopyAction(input: {
       tone: COPY_TONES.some((t) => t.tone === input?.tone) ? input.tone : "professional",
       instruction: s(input?.instruction, 500),
       current: s(input?.current, 4000),
-    });
+      people: cleanPeople(input?.people),
+    }));
     return { success: true, data };
   } catch (err) {
-    if (err instanceof AiSocialError) return { success: false, error: err.message };
+    if (err instanceof AiSocialError || err instanceof MailerError) return { success: false, error: err.message };
     console.error("[mailer] AI campaign post failed", err);
     return { success: false, error: "Couldn't write it. Please try again." };
   }
@@ -117,10 +130,10 @@ export async function generateEmailAction(input: {
   kind: CampaignKind;
   currentHtml?: string | null;
   brand?: { primaryColor: string; secondaryColor: string; hasLogo: boolean } | null;
+  people?: KnownPerson[];
 }): Promise<GenerateEmailResult> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return { success: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { success: false, error: "Only the company's admin account can use the Mailer." };
+  const account = await mailerAccount();
+  if (!account.ok) return { success: false, error: account.error };
 
   const prompt = typeof input?.prompt === "string" ? input.prompt : "";
   const kind = CAMPAIGN_KINDS.some((k) => k.kind === input?.kind) ? input.kind : "announcement";
@@ -129,15 +142,16 @@ export async function generateEmailAction(input: {
   const brand = primary && secondary ? { primaryColor: primary, secondaryColor: secondary, hasLogo: Boolean(input.brand?.hasLogo) } : null;
 
   try {
-    const data = await generateEmailFromPrompt({
+    const data = await counted(account.admin, () => generateEmailFromPrompt({
       prompt,
       kind,
       currentHtml: typeof input?.currentHtml === "string" ? input.currentHtml : null,
       brand,
-    });
+      people: cleanPeople(input?.people),
+    }));
     return { success: true, data };
   } catch (err) {
-    if (err instanceof AiEmailError) return { success: false, error: err.message };
+    if (err instanceof AiEmailError || err instanceof MailerError) return { success: false, error: err.message };
     console.error("[mailer] AI email generation failed", err);
     return { success: false, error: "Couldn't generate the email. Please try again." };
   }

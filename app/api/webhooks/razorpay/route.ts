@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
     payload?: {
       payment_link?: { entity?: { id: string; amount: number; currency: string; notes?: Record<string, string> } };
       subscription?: { entity?: { id: string; notes?: Record<string, string> } };
-      payment?: { entity?: { amount: number; currency: string } };
+      payment?: { entity?: { id: string; amount: number; currency: string } };
     };
   };
   try {
@@ -94,6 +94,7 @@ export async function POST(request: Request): Promise<Response> {
           amount: payload.payload?.payment?.entity?.amount ?? 0,
           currency: payload.payload?.payment?.entity?.currency ?? "INR",
           externalId: subscription?.id ?? null,
+          chargeId: payload.payload?.payment?.entity?.id ?? null,
         });
       } else {
         console.error("Razorpay subscription webhook missing notes.eventId", subscription?.id);

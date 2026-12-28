@@ -1,8 +1,10 @@
-import { weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { LANDING_PAGES } from "@/features/seo/landing-pages";
+import { otherDesignsHref, weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 import Link from "next/link";
 import { Heart } from "lucide-react";
 
 import { BUILDER, SITE_NAME } from "@/lib/constants";
+import { CookieSettingsButton } from "@/features/analytics/cookie-consent";
 
 interface FooterProps {
   /** Set only when the active template is a community submission — see templates/CommunityTemplate. */
@@ -35,6 +37,7 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
   {
     heading: "Explore",
     links: [
+      ...LANDING_PAGES.map((page) => ({ href: `/${page.slug}`, label: page.linkLabel })),
       { href: "/guide", label: "Visitor Guide" },
       { href: "/roles", label: "Who Can Do What" },
     ],
@@ -44,6 +47,9 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
     links: [
       { href: "/pricing", label: "Pricing" },
       { href: weddingDesignsHref, label: "Wedding Designs" },
+      { href: otherDesignsHref, label: "Sample Events" },
+      { href: weddingInvitationsHref, label: "Wedding Invitations & Reels" },
+      { href: "/email-campaigns", label: "Email Campaigns" },
       { href: "/", label: "Build Your Own Celebration Site" },
       { href: "/templates/submit", label: "Submit a Template" },
     ],
@@ -60,6 +66,9 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
   {
     heading: "Support",
     links: [
+      { href: "/about", label: "About EveryMoment" },
+      { href: "/faq", label: "FAQ" },
+      { href: "/consultation", label: "Book a Call" },
       { href: "/contact", label: "Contact Us" },
       { href: "/donate", label: "Support & Contribute" },
     ],
@@ -117,6 +126,7 @@ export function Footer({ designerCredit, variant = "full" }: FooterProps = {}) {
           <p className="text-sm text-ivory-100/40">
             &copy; {new Date().getFullYear()} {SITE_NAME}. All rights reserved.
           </p>
+          <CookieSettingsButton className="tap-target mt-2 text-sm text-ivory-100/70 underline underline-offset-2 hover:text-gold-300" />
           {designerCredit ? (
             <p className="mt-2 text-sm text-ivory-100/50">
               Template design by{" "}

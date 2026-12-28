@@ -42,9 +42,11 @@ export interface EmailTransport {
    * Optional: many separate emails in one request (each has its own single
    * "to" — no CC/BCC). All or nothing: resolves with one message id per
    * email, in order, or throws an EmailDeliveryError for the whole batch.
+   * The exception is `errors`: emails held back before sending (a blocked
+   * address), with the reason in the same position.
    * `idempotencyKey` makes a retried request not send twice.
    */
-  sendBatch?(emails: OutgoingEmail[], options?: { idempotencyKey?: string }): Promise<{ messageIds: (string | null)[] }>;
+  sendBatch?(emails: OutgoingEmail[], options?: { idempotencyKey?: string }): Promise<{ messageIds: (string | null)[]; errors?: (string | null)[] }>;
   /** How many emails one sendBatch call may carry. */
   batchLimit?: number;
   close(): void;

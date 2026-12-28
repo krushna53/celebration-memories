@@ -1,6 +1,7 @@
 import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { sendPaymentAlert } from "@/services/payment-alerts";
 
 export type BillingProviderRecord = "stripe" | "razorpay" | "ccavenue" | "promo" | "free";
 export type BillingPlanRecord = "one_time" | "subscription";
@@ -35,6 +36,8 @@ export async function recordWizardPayment(params: {
   amount: number;
   currency: string;
   externalId?: string | null;
+  /** The single charge, when externalId is a subscription that is charged again and again. */
+  chargeId?: string | null;
   promoCode?: string | null;
 }): Promise<void> {
   const { error } = await supabaseAdmin().from("wizard_payments").insert({
@@ -49,6 +52,25 @@ export async function recordWizardPayment(params: {
   });
 
   if (error) console.error("recordWizardPayment failed:", error.message);
+  if (params.amount > 0) await alertOwner(params);
+}
+
+/** Promo and free activations have no amount, so only real payments get here. */
+async function alertOwner(params: Parameters<typeof recordWizardPayment>[0]): Promise<void> {
+  const db = supabaseAdmin();
+  const [{ data: event }, { data: host }] = await Promise.all([
+    db.from("events").select("slug, honoree_name").eq("id", params.eventId).maybeSingle<{ slug: string; honoree_name: string }>(),
+    db.from("admins").select("name, email").eq("event_id", params.eventId).limit(1).maybeSingle<{ name: string | null; email: string }>(),
+  ]);
+  await sendPaymentAlert({
+    reference: `${params.provider}:${params.chargeId ?? params.externalId ?? `${params.eventId}:${new Date().toISOString()}`}`,
+    item: params.plan === "subscription" ? "Event subscription" : "Event website",
+    amountMinor: params.amount,
+    currency: params.currency,
+    payer: { name: host?.name, email: host?.email },
+    details: event ? [`Event: ${event.honoree_name} (/events/${event.slug})`] : [],
+    adminPath: "/admin/billing",
+  });
 }
 
 interface WizardPaymentRow {

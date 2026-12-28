@@ -23,7 +23,7 @@
 .custom[data-decoration="simple"] section::before,
 .custom[data-decoration="simple"] :is(section, section h2)::after { display: none; }
 .custom[data-decoration="florals"] :is([id="welcome"], [id="closing"]) {
-  background-image: url("/punjabi-wedding/fresh-flowers.webp");
+  background-image: var(--flora, url("/punjabi-wedding/fresh-flowers.webp"));
   background-repeat: no-repeat;
   background-position: center bottom;
   background-size: min(55%, 24rem) auto;

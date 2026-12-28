@@ -7,6 +7,8 @@ import { CheckCircle2, Loader2, UserPlus } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { createFormOwnerAccountAction } from "@/features/forms/builder-actions";
 import { GoogleAuthButton } from "@/features/admin/auth/google-auth-button";
+import { TermsConsentCheckbox } from "@/components/legal/terms-consent-checkbox";
+import { GOOGLE_ACCEPTANCE_PARAM, SIGNUP_ACCEPTANCE } from "@/lib/legal";
 import { EmailAuthDisclosure } from "@/features/auth/email-auth-disclosure";
 
 const inputClasses =
@@ -41,11 +43,16 @@ export function FormOwnerAccountForm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
+    if (!agreedToTerms) {
+      setError("Please agree to the Terms and Conditions to continue.");
+      return;
+    }
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
@@ -56,7 +63,7 @@ export function FormOwnerAccountForm({ token }: { token: string }) {
       email,
       password,
       options: {
-        data: { name },
+        data: { name, ...SIGNUP_ACCEPTANCE },
         // Routes through /auth/callback (not straight to /login) so the
         // confirmation link's PKCE `code` actually gets exchanged for a
         // session server-side — see that route's doc comment. Pointing
@@ -125,11 +132,13 @@ export function FormOwnerAccountForm({ token }: { token: string }) {
         form_token branch creates the form_owners row, claims this form,
         and lands them straight on their responses dashboard.
       */}
+      <TermsConsentCheckbox checked={agreedToTerms} onChange={setAgreedToTerms} variant="light" />
       <GoogleAuthButton
         label="Continue with Google"
+        disabled={!agreedToTerms}
         redirectTo={`${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent(
           "/forms/dashboard",
-        )}&form_token=${encodeURIComponent(token)}`}
+        )}&form_token=${encodeURIComponent(token)}${GOOGLE_ACCEPTANCE_PARAM}`}
       />
       <EmailAuthDisclosure variant="light">
         <form onSubmit={onSubmit} className="grid gap-3">
@@ -164,7 +173,7 @@ export function FormOwnerAccountForm({ token }: { token: string }) {
           ) : null}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !agreedToTerms}
             className="flex items-center justify-center gap-2 rounded-full bg-gold-500 px-5 py-2.5 text-sm font-medium text-navy-950 transition-luxury duration-200 hover:brightness-110 disabled:opacity-60"
           >
             {loading ? <Loader2 className="animate-spin" size={16} /> : "Create Account"}

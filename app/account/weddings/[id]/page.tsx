@@ -3,12 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/layout/site-shell";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { startGuidedWeddingCheckout, startWeddingEditCheckout } from "@/features/weddings/guided-actions";
-import { getGuidedWedding } from "@/features/weddings/guided-store";
+import { GARDEN_TEMPLATE, getGuidedWedding } from "@/features/weddings/guided-store";
 import { WeddingCheckoutForm } from "@/features/weddings/checkout-form";
 import { EditCountdown } from "@/features/weddings/edit-countdown";
 import { GuidedPublishForm } from "@/features/weddings/publish-form";
 import { OpenAdminButton } from "@/features/weddings/open-admin-button";
-import { weddingDesignSlugFor, weddingPreviewCatalog } from "@/features/weddings/preview-catalog";
+import { guidedDesignSlug, weddingPreviewCatalog, weddingWebsiteCatalog } from "@/features/weddings/preview-catalog";
+import { buildInvitation, formDefaults, slugFor } from "@/features/sacred-garden/lib/invitation-form";
 import { getClientUser } from "@/features/client-access/server";
 import { SITE_NAME } from "@/lib/constants";
 import { slugify } from "@/lib/slug";
@@ -36,14 +37,16 @@ export default async function GuidedWeddingPage({ params, searchParams }: {
   }
   const { event, paid, published, orders, canEdit, editableUntil } = found;
   const design = event.designConfig ?? {};
-  const designSlug = weddingDesignSlugFor(design.weddingTheme, design.openingStyle);
-  const designLabel = weddingPreviewCatalog.find((item) => item.slug === designSlug)?.label ?? "Your custom design";
+  const designSlug = guidedDesignSlug(event);
+  const website = event.templateSlug === GARDEN_TEMPLATE;
+  const designLabel = website ? `${weddingWebsiteCatalog.find((item) => item.slug === designSlug)?.label ?? "Wedding"} website` : weddingPreviewCatalog.find((item) => item.slug === designSlug)?.label ?? "Your custom design";
   const priceLabel = weddingPublicationPriceLabelFor(designSlug);
   const justReturned = orders.find((order) => order.id === query.order);
   const pending = justReturned?.status === "pending";
   const inReview = orders.some((order) => order.status === "review");
   const unlocked = justReturned?.kind === "edit" && justReturned.status === "paid";
-  const names = [design.bride, design.groom].filter(Boolean).join(" & ") || event.honoreeName;
+  const needsSeal = designSlug === "sacred-garden" && paid && canEdit && !buildInvitation({ ...formDefaults, ...design }).envelope.ready;
+  const names = website ? event.honoreeName : [design.bride, design.groom].filter(Boolean).join(" & ") || event.honoreeName;
   const editHref = `/account/weddings/${event.id}/edit`;
   const editDays = published && !canEdit ? (await getEditWindowSettings()).unlockDays : 0;
 
@@ -56,6 +59,9 @@ export default async function GuidedWeddingPage({ params, searchParams }: {
           <Link href={`/account/weddings/${event.id}/preview`} target="_blank" className="mt-2 inline-block text-sm text-[#70252b] underline">
             Preview your invitation
           </Link>
+          {needsSeal && <p className="mt-4 rounded-lg bg-[#fdf1d8] px-3 py-2 text-sm">
+            Your website includes a wax seal with your initials. <Link href={editHref} className="font-semibold text-[#70252b] underline">Make your seal</Link>
+          </p>}
           {inReview && <p className="mt-4 rounded-lg bg-stone-100 px-3 py-2 text-sm">A payment needs a manual check. Contact EveryMoment and we&rsquo;ll sort it out.</p>}
           {pending && <p className="mt-4 rounded-lg bg-stone-100 px-3 py-2 text-sm">Payment confirmation is pending. Refresh this page in a moment.</p>}
 
@@ -90,7 +96,7 @@ export default async function GuidedWeddingPage({ params, searchParams }: {
               <p className="text-lg font-semibold">Thank you for your payment!</p>
               <p className="mt-1 text-stone-700">Check your details, then choose a web address and publish your invitation for your guests.</p>
               <Link href={editHref} className="mt-3 inline-block text-sm text-[#70252b] underline">Edit details before publishing</Link>
-              <GuidedPublishForm eventId={event.id} suggestion={slugify(`${names} wedding`)} />
+              <GuidedPublishForm eventId={event.id} suggestion={(website && slugFor(design)) || slugify(`${names} wedding`)} />
             </div>
             : <div className="mt-6">
               <p className="text-lg font-semibold">{priceLabel} <span className="text-sm font-normal">one-time publication fee</span></p>

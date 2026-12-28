@@ -25,6 +25,11 @@ export class SupabaseMailerRepository implements MailerRepository {
   listEvents = async () => notReady();
   saveContact = async () => notReady();
   deleteContact = async () => notReady();
+  erasePerson = async () => notReady();
+  exportPerson = async () => notReady();
+  addDoNotEmail = async () => notReady();
+  setPublicPosts = async () => notReady();
+  setRetention = async () => notReady();
   importContacts = async () => notReady();
   saveList = async () => notReady();
   deleteList = async () => notReady();
@@ -42,6 +47,9 @@ export class SupabaseMailerRepository implements MailerRepository {
   sendAutomationTest = async () => notReady();
   resetAutomationDay = async () => notReady();
   saveBrandSettings = async () => notReady();
+  planUsage = async () => notReady();
+  startPlanCheckout = async () => notReady();
+  checkPlanPayment = async () => notReady();
   uploadLogo = async () => notReady();
   uploadContactPhoto = async () => notReady();
   resetDemoData = async () => notReady();

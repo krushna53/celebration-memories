@@ -355,3 +355,33 @@ img[srcset*="%2Fmedia%2F"] {
   -webkit-touch-callout: none;
   user-select: none;
 }
+
+/*
+ * The "Are you feeling stuck?" bar (features/concierge/concierge-help-banner.tsx) is the first
+ * thing in <body>, exactly where the fixed site header sits, so the header covered its phone field.
+ * Where that header exists, draw the bar just below it. `top` moves only the bar: page content
+ * stays put, because pages already leave room at the top for the header.
+ */
+body:has([data-site-header]) {
+  --help-bar-offset: 4.25rem;
+}
+@media (min-width: 640px) {
+  body:has([data-site-header]) {
+    --help-bar-offset: 4.75rem;
+  }
+}
+@media (min-width: 1280px) {
+  body:has([data-site-header]) {
+    /* The header is 60px until the sign-in state loads, then 66px: tuck the bar's padding under it. */
+    --help-bar-offset: 3.75rem;
+  }
+}
+.help-bar {
+  top: var(--help-bar-offset, 0);
+}
+/* The wedding editor measures its own gap under the header, so there the bar takes real space.
+   (.studio-bar pages already leave the header's height themselves.) */
+body:has([data-under-nav]):not(:has(.studio-bar)) .help-bar {
+  top: 0;
+  margin-top: var(--help-bar-offset, 0);
+}

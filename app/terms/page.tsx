@@ -2,6 +2,9 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { BUILDER, SITE_NAME } from "@/lib/constants";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
+import { legalDateLabel, LEGAL_VERSION } from "@/lib/legal";
+import { GRACE_DAYS } from "@/lib/mailer/plans";
+import { MAX_BOUNCE_RATE } from "@/lib/mailer/sending-health";
 
 export const metadata = {
   title: `Terms & Conditions — ${"EveryMoment"}`,
@@ -27,11 +30,31 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "Payment",
-    body: "Paid plans are processed by a third-party payment processor (Razorpay and/or Stripe, depending on what's configured) or, where offered, by direct UPI/bank transfer confirmed manually. We never see or store your card, UPI, or bank credentials — they're handled entirely by the payment processor. Prices are shown in USD and INR for reference; the amount actually charged is the one shown at checkout in your selected currency.",
+    body: "Paid plans are processed by a third-party payment processor (Razorpay, Cashfree and/or Stripe, depending on what's configured) or, where offered, by direct UPI/bank transfer confirmed manually. We never see or store your card, UPI, or bank credentials — they're handled entirely by the payment processor. Prices are shown in USD and INR for reference; the amount actually charged is the one shown at checkout in your selected currency.",
   },
   {
     title: "Promo codes",
     body: "Promo codes (e.g., a launch offer) may grant free or discounted access, are limited in number of redemptions, may be withdrawn or expire at any time, and have no cash value.",
+  },
+  {
+    title: "Event Mailer: plans and payment",
+    body: `A paid Event Mailer plan lasts one month from each payment and doesn't renew by itself. Paying again for the same plan adds a month. Choosing another plan starts it straight away, with the unused days converted by price. If you don't pay again within ${GRACE_DAYS} days after a plan ends, you move to the Free plan; your contacts and campaigns are kept. Each plan has limits on contacts and emails, shown on the Plan & usage page.`,
+  },
+  {
+    title: "Event Mailer: who you may email",
+    body: "Your company decides who to email and why, and is responsible for having a lawful reason for each person, giving them any notice the law requires, and recording its reason truthfully. Don't upload bought or scraped lists, data about children, or sensitive data such as health, financial, caste or religious details. Don't remove or hide the unsubscribe link, and don't email people who have unsubscribed. Name someone in a public LinkedIn or Instagram post only if they've agreed.",
+  },
+  {
+    title: "Event Mailer: bounces, spam reports and pausing",
+    body: `If you send through EveryMoment sending, we may block an address that bounces permanently or reports spam, for every company that uses it. Sending pauses automatically when about ${MAX_BOUNCE_RATE * 100}% of your emails over 30 days bounce, or after repeated spam reports, because it affects delivery for everyone. We may also pause an account we reasonably believe is sending unwanted email. If you use your own email provider, its rules apply too.`,
+  },
+  {
+    title: "Event Mailer: your contacts' data",
+    body: "We handle your contacts' data only to provide the Event Mailer to you, on your instructions, as described in our Privacy Notice. If the law requires a separate data processing agreement between us, contact us before you add contacts.",
+  },
+  {
+    title: "Event Mailer: AI and connected accounts",
+    body: "Text suggested by AI can be wrong, so check it before you send or publish. You're responsible for what you send, and for posts published to the LinkedIn, Instagram or Claude accounts you connect.",
   },
   {
     title: "Your content",
@@ -104,7 +127,7 @@ export default function TermsPage() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} footerVariant="minimal">
       <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Legal"
             title="Terms & Conditions"
             description="The terms that apply to using the platform and purchasing a plan."
@@ -128,7 +151,7 @@ export default function TermsPage() {
             blanket &ldquo;you may never build anything similar&rdquo; clause, but a lawyer should confirm this for
             your situation — especially before onboarding a client or vendor who&rsquo;ll see enough of the backend
             or business model that a separately signed NDA would be worth having in addition to this click-through
-            agreement. Effective date: the date this page was last updated.
+            agreement. Effective date: {legalDateLabel(LEGAL_VERSION)}.
           </p>
         </div>
       </div>

@@ -36,8 +36,14 @@ function formatAddress(a: EmailAddress): string {
 
 export const RESEND_BATCH_LIMIT = 100;
 
+/** Comes back in Resend's webhooks. Letters, digits, _ and - only. */
+export interface ResendTag {
+  name: string;
+  value: string;
+}
+
 /** One email in Resend's API shape — always a single "to", never CC/BCC. */
-function toPayload(email: OutgoingEmail): Record<string, unknown> {
+function toPayload(email: OutgoingEmail, tags?: ResendTag[]): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     from: formatAddress(email.from),
     to: [email.to],
@@ -47,6 +53,7 @@ function toPayload(email: OutgoingEmail): Record<string, unknown> {
   };
   if (email.replyTo) payload.replyTo = formatAddress(email.replyTo);
   if (email.headers && Object.keys(email.headers).length) payload.headers = email.headers;
+  if (tags?.length) payload.tags = tags;
   return payload;
 }
 
@@ -54,7 +61,7 @@ const fail = (error: unknown): never => {
   throw new EmailDeliveryError(sanitizeResendError(error));
 };
 
-export function createResendTransport(apiKey: string, fromEmail: string, client?: ResendTransportClient): EmailTransport {
+export function createResendTransport(apiKey: string, fromEmail: string, client?: ResendTransportClient, tags?: ResendTag[]): EmailTransport {
   const resend: ResendTransportClient = client ?? (new Resend(apiKey) as unknown as ResendTransportClient);
   const fromDomain = emailDomain(normalizeEmail(fromEmail));
 
@@ -97,7 +104,7 @@ export function createResendTransport(apiKey: string, fromEmail: string, client?
     },
 
     async send(email) {
-      const payload = toPayload(email);
+      const payload = toPayload(email, tags);
       let result: ResendResult<{ id: string }>;
       try {
         result = await resend.emails.send(payload);
@@ -123,7 +130,7 @@ export function createResendTransport(apiKey: string, fromEmail: string, client?
       }
       let result: ResendResult<{ data: { id: string }[] }>;
       try {
-        result = await resend.batch.send(emails.map(toPayload), options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined);
+        result = await resend.batch.send(emails.map((email) => toPayload(email, tags)), options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined);
       } catch (err) {
         return fail(err);
       }

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 
 import { SITE_URL } from "@/lib/constants";
+import { SIGNUP_ACCEPTANCE } from "@/lib/legal";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { supabaseServer } from "@/lib/supabase/server";
 import { verifyCaptcha } from "@/lib/turnstile";
@@ -31,9 +32,11 @@ export async function signUpWithEmailAction(input: {
   password: string;
   confirmPassword: string;
   role: SignupRole;
+  agreedToTerms: boolean;
   captchaToken: string | null;
 }): Promise<Result<{ needsConfirmation: boolean; next: string }>> {
   if (!isSignupRole(input.role)) return { success: false, error: "Choose your role." };
+  if (input.agreedToTerms !== true) return { success: false, error: "Please agree to the Terms and Conditions to continue." };
   const email = normalizeEmail(typeof input.email === "string" ? input.email : "");
   if (!isValidEmail(email)) return { success: false, error: "Enter a valid email address." };
   const password = typeof input.password === "string" ? input.password : "";
@@ -52,7 +55,7 @@ export async function signUpWithEmailAction(input: {
     email,
     password,
     options: {
-      data: { signup_role: input.role },
+      data: { signup_role: input.role, ...SIGNUP_ACCEPTANCE },
       emailRedirectTo: `${await publicOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });

@@ -6,7 +6,9 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { AccountSignIn } from "@/features/account/account-sign-in";
 import { ConsentButtons } from "@/features/chatgpt-app/consent-buttons";
 import { consentAppFor, type ConsentApp } from "@/features/mailer/mcp-oauth";
-import { isMailerAdmin } from "@/services/mailer/mcp-consent";
+import { AcceptTerms } from "@/features/legal/accept-terms";
+import { mailerAdmin } from "@/services/mailer/mcp-consent";
+import { mustAgreeFirst } from "@/services/mailer/terms-gate";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -66,10 +68,15 @@ export default async function OAuthConsentPage({ searchParams }: { searchParams:
       redirect(details.redirect_url);
     } else {
       const app = consentAppFor(details.client.id, details.redirect_uri);
-      const notAdmin = app === "mailer" && !(await isMailerAdmin(details.user.id));
+      const admin = app === "mailer" ? await mailerAdmin(details.user.id) : null;
+      const notAdmin = app === "mailer" && !admin;
       const canAllow = Boolean(app) && !notAdmin;
       const access = app ? ACCESS[app] : null;
-      body = (
+      // Agreeing refreshes this page, which then asks about the connection.
+      const askTerms = admin !== null && (await mustAgreeFirst(admin.role));
+      body = askTerms ? (
+        <AcceptTerms />
+      ) : (
         <div className="rounded-2xl border border-navy-950/10 bg-white p-8">
           <h1 className="font-display text-2xl text-navy-950">
             Connect {details.client.name || (app ? APP_NAME[app] : "this app")} to {app === "mailer" ? "your Event Mailer" : "EveryMoment"}
@@ -84,6 +91,7 @@ export default async function OAuthConsentPage({ searchParams }: { searchParams:
                 {access.can.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
+                {admin?.role === "owner" && <li>As the platform owner: read EveryMoment&rsquo;s own marketing plan and draft posts. Only you can approve them, in the admin</li>}
               </ul>
               <h2 className="mt-4 text-sm font-semibold text-navy-950">It won&rsquo;t be able to</h2>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-navy-700/80">

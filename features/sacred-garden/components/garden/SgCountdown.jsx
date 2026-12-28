@@ -52,7 +52,7 @@ export default function SgCountdown({ id = "sg-countdown", title = "The Celebrat
   return <Artboard id={id} height={257} mHeight={247} pt={15} pb={15} label="Countdown">
     <El x={-40} y={23} w={531} h={170} m={{ x: -10, y: 24, w: 470 }} appear={{ style: "fadeinup", dur: 1, dist: 100 }}>
       <div ref={box} className={`${s.timer} ${seen ? s.seen : ""}`} role="timer" aria-live="off">
-        {labels.map((label, i) => <div key={label} className={s.unit} style={{ "--i": i }}>
+        {labels.map((label, i) => <div key={i} className={s.unit} style={{ "--i": i }}>
           {i > 0 && <span className={s.sep} aria-hidden="true">:</span>}
           <div className={s.block}>
             <span className={s.wrap}><Flip value={values[i]} /></span>

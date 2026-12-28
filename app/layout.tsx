@@ -13,7 +13,7 @@ import {
   quicksand,
 } from "@/lib/fonts";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
-import { ClarityScript } from "@/features/analytics/clarity-script";
+import { CookieConsent } from "@/features/analytics/cookie-consent";
 import { ServiceWorkerRegister } from "@/features/pwa/service-worker-register";
 import { ChunkErrorReload } from "@/features/pwa/chunk-error-reload";
 import { TopProgressBar } from "@/components/layout/top-progress-bar";
@@ -37,6 +37,14 @@ export const metadata: Metadata = {
   description:
     "A premium, mobile-first invitation platform for birthdays, weddings, anniversaries, memorials, and more — unique guest links, live RSVP, and a shared wall of photos, videos, and messages.",
   metadataBase: new URL(SITE_URL),
+  // "./" resolves to the page's own path, so every page names one address for
+  // itself and ?ref=/utm_ copies of a link don't compete with it in search.
+  alternates: { canonical: "./" },
+  // Ownership codes from Google Search Console / Bing Webmaster Tools; no tag when unset.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+  },
   openGraph: {
     title: SITE_NAME,
     description: "Premium digital invitations and shared guest memories for any celebration.",
@@ -76,7 +84,7 @@ export default function RootLayout({
         <TopProgressBar />
         <ConciergeHelpBanner />
         {children}
-        <ClarityScript />
+        <CookieConsent />
         <ServiceWorkerRegister />
         <ChunkErrorReload />
         <MediaProtection />

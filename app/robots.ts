@@ -43,6 +43,7 @@ const PUBLIC_DISALLOW = [
   "/client-access/invite",
   "/client-dashboard",
   "/client-dashboard/*",
+  "/consultation/booking/*",
   "/event-day",
   "/event-day/*",
   "/games",

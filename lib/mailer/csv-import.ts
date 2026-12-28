@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 
-import { CONTACT_ROLES, normalizeRoles, type MailerContactInput } from "@/types/mailer";
+import { CONTACT_ROLES, normalizeRoles, type MailerContact, type MailerContactInput } from "@/types/mailer";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { normalizeDateInput } from "@/lib/mailer/automations";
 
@@ -25,6 +25,8 @@ const HEADER_ALIASES: Record<keyof ParsedRow, string[]> = {
   dateOfBirth: ["dob", "dateofbirth", "date_of_birth", "birthday", "birthdate", "birth_date"],
   joiningDate: ["joiningdate", "joining_date", "dateofjoining", "date_of_joining", "doj", "joindate", "join_date", "startdate", "start_date"],
   department: ["department", "dept", "team", "division"],
+  subscribed: ["subscribed"],
+  publicPosts: ["publicposts", "public_posts", "agreedtopublicposts"],
 };
 
 interface ParsedRow {
@@ -40,6 +42,10 @@ interface ParsedRow {
   dateOfBirth: string;
   joiningDate: string;
   department: string;
+  /** "No" imports them as unsubscribed; anything else, or no column, as subscribed. */
+  subscribed: string;
+  /** Only a clear "Yes" counts as agreeing to be named in public posts. */
+  publicPosts: string;
 }
 
 export type ImportRowOutcome = "imported" | "invalid_email" | "missing_email" | "duplicate_in_file" | "duplicate_existing";
@@ -104,7 +110,7 @@ export function analyzeContactCsv(
   const rows: ImportRowReport[] = [];
 
   parsed.data.forEach((record, index) => {
-    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "", department: "" };
+    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "", department: "", subscribed: "", publicPosts: "" };
     for (const [field, key] of mapping) row[key] = String(record[field] ?? "").trim();
 
     const line = index + 2;
@@ -138,7 +144,8 @@ export function analyzeContactCsv(
         dateOfBirth: normalizeDateInput(row.dateOfBirth) ?? "",
         joiningDate: normalizeDateInput(row.joiningDate) ?? "",
         department: row.department,
-        subscribed: true,
+        subscribed: !/^(no|n|false|0|unsubscribed)$/i.test(row.subscribed),
+        publicPosts: /^(yes|y|true|1)$/i.test(row.publicPosts),
       });
     }
   });
@@ -162,10 +169,10 @@ export const IMPORT_OUTCOME_LABELS: Record<ImportRowOutcome, string> = {
  * Phone numbers like "+91 98..." are left alone.
  */
 export function exportContactsCsv(
-  contacts: readonly Pick<
+  contacts: readonly (Pick<
     MailerContactInput,
     "firstName" | "lastName" | "email" | "company" | "phone" | "roles" | "dateOfBirth" | "joiningDate" | "department" | "subscribed"
-  >[],
+  > & Pick<MailerContact, "publicPostsAgreedAt">)[],
 ): string {
   const label = new Map(CONTACT_ROLES.map((r) => [r.role, r.label]));
   const safe = (value: string | undefined) => {
@@ -183,16 +190,17 @@ export function exportContactsCsv(
     c.joiningDate ?? "",
     safe(c.department),
     c.subscribed ? "Yes" : "No",
+    c.publicPostsAgreedAt ? "Yes" : "No",
   ]);
   return Papa.unparse({
-    fields: ["First Name", "Last Name", "Email", "Company", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed"],
+    fields: ["First Name", "Last Name", "Email", "Company", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed", "Public Posts"],
     data: rows,
   }) + "\n";
 }
 
 /** A small file people can download to see the expected columns. */
-export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date
-Ananya,Iyer,ananya.iyer@globex.example,Globex Corp,+91 98200 11111,Client; Partner,,
-Rahul,Mehta,rahul.mehta@initech.example,Initech,+91 98200 22222,Employee; Subscriber,1994-08-21,2022-04-01
-Pooja,Nair,pooja.nair@initech.example,Initech,,HR; Employee,15/02/1990,01/06/2019
+export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Public Posts
+Ananya,Iyer,ananya.iyer@globex.example,Globex Corp,+91 98200 11111,Client; Partner,,,
+Rahul,Mehta,rahul.mehta@initech.example,Initech,+91 98200 22222,Employee; Subscriber,1994-08-21,2022-04-01,Yes
+Pooja,Nair,pooja.nair@initech.example,Initech,,HR; Employee,15/02/1990,01/06/2019,No
 `;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
@@ -31,21 +32,13 @@ export async function CategoryDirectory({
   const activeCategorySlug = subcategorySlug ?? categorySlug;
   const category = await getCategoryBySlug(activeCategorySlug);
 
-  if (!category) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-32 text-center sm:px-6">
-        <p className="font-display text-2xl text-navy-950">Category not found</p>
-        <p className="mt-2 text-sm text-navy-700/70">
-          <Link href="/discover" className="text-gold-600 underline underline-offset-2">
-            Browse everything on Discover
-          </Link>
-        </p>
-      </div>
-    );
-  }
+  // These routes catch every unknown address on the site (/anything), so an
+  // unknown category or city must be a real 404, not an "empty" 200 page.
+  if (!category) notFound();
 
   const [allCategories, allCities] = await Promise.all([listAllCategories(), listAllCities()]);
   const topLevel = category.parentId ? allCategories.find((c) => c.id === category.parentId) : category;
+  if (citySlug && !allCities.some((c) => c.slug === citySlug)) notFound();
   const siblings = allCategories.filter((c) => c.parentId === topLevel?.id);
 
   const page = Number(searchParams.page) || 1;
@@ -102,7 +95,7 @@ export async function CategoryDirectory({
         </nav>
 
         <div className="mt-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Discover"
             title={`${category.name}${citySlug ? ` in ${allCities.find((c) => c.slug === citySlug)?.name ?? citySlug}` : ""}`}
             description={category.description ?? `Browse verified ${category.name.toLowerCase()} for your event.`}

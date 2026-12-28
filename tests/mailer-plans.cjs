@@ -1,169 +1,183 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Event Mailer plans: lib/mailer/plans.ts (pure) and services/mailer/subscription.ts
-// (limits, trial start, owner exemption) against a tiny fake Supabase client.
-const { test } = require('node:test');
+// Event Mailer plans + EveryMoment (shared) sending — run with: node --test tests/mailer-plans.cjs
+// The real services run against an in-memory Firestore and a fake Resend, so this is offline and sends nothing.
+const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const Module = require('node:module');
-const ts = require('typescript');
+const { load, mail, docs, db, reset } = require('./mailer-fakes.cjs');
 
-const root = path.join(__dirname, '..');
+const store = load('services/mailer-email-config/store');
+const live = load('services/mailer/live-mailer');
+const usage = load('services/mailer/plan-usage');
+const { usageMonth } = load('lib/mailer/plans');
 
-function makeLoader(stubs = {}) {
-  const cache = new Map();
-  function load(rel) {
-    if (stubs[rel]) return stubs[rel];
-    let file = null;
-    for (const c of [`${rel}.ts`, `${rel}.tsx`, rel]) {
-      const f = path.join(root, c);
-      if (fs.existsSync(f) && fs.statSync(f).isFile()) file = f;
-    }
-    if (!file) throw new Error(`Cannot resolve ${rel}`);
-    if (cache.has(file)) return cache.get(file).exports;
-    const m = new Module(file);
-    m.filename = file;
-    m.paths = Module._nodeModulePaths(path.dirname(file));
-    cache.set(file, m);
-    const req = m.require.bind(m);
-    m.require = (n) => (n === 'server-only' ? {} : n.startsWith('@/') ? load(n.slice(2)) : req(n));
-    m._compile(
-      ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-        fileName: file,
-      }).outputText,
-      file,
-    );
-    return m.exports;
+beforeEach(reset);
+
+const input = (over = {}) => ({ label: 'HR', provider: 'shared', senderName: 'HR Team', fromEmail: 'hr@acme.example', replyToEmail: '', replyToName: '', smtpHost: '', smtpPort: 465, encryption: 'ssl', smtpUsername: '', authEnabled: false, newPassword: '', dkimSelector: '', isDefault: true, sendingEnabled: true, ...over });
+const verifyDomains = () => mail.domains.forEach((d) => { d.status = 'verified'; d.records.forEach((r) => (r.status = 'verified')); });
+const setUsed = (t, emails) => docs.set(`mailerTenants/${t}/usage/${usageMonth(Date.now())}`, { emails });
+
+async function company(t, over) {
+  const c = await store.saveEmailConfig(t, t, input(over));
+  verifyDomains();
+  assert.equal((await store.testEmailConfigConnection(t, t, c.id)).ok, true);
+  assert.equal((await store.sendEmailConfigTestEmail(t, t, c.id, 'me@acme.example')).ok, true);
+  mail.sent = [];
+  return c;
+}
+const person = (i) => ({ firstName: `P${i}`, lastName: 'X', email: `p${i}@people.example`, company: '', phone: '', eventIds: [], roles: ['employee'], dateOfBirth: '', joiningDate: '', department: '', subscribed: true });
+async function campaign(t, count, from = 0) {
+  const people = await live.runMailerMethod(t, 'importContacts', [Array.from({ length: count }, (_, i) => person(from + i)), null]);
+  assert.equal(people.length, count);
+  return live.runMailerMethod(t, 'saveCampaign', [{ kind: 'announcement', name: `C${from}`, eventId: null, templateId: null, subject: 'Hi', preheader: '', body: 'Hello', ctaLabel: '', ctaUrl: '', senderName: '', audience: { listIds: [], contactIds: people.map((p) => p.id), eventIds: [], roles: [] } }]);
+}
+const send = (t, c) => live.sendCampaignLive(t, c.id, null, 'https://x.example');
+
+test('shared sending needs no key from the company, and only works once its domain is verified', async () => {
+  const c = await store.saveEmailConfig('a', 'a', input());
+  assert.equal(c.hasPassword, false);
+  assert.equal(c.authEnabled, false);
+  const before = await store.testEmailConfigConnection('a', 'a', c.id);
+  assert.equal(before.ok, false);
+  assert.match(before.message, /isn't verified yet/);
+  assert.equal((await store.sendEmailConfigTestEmail('a', 'a', c.id, 'me@acme.example')).ok, false);
+  assert.equal(mail.sent.length, 0);
+  assert.equal(await usage.emailsUsed('a'), 0); // the refused test was given back
+  verifyDomains();
+  assert.equal((await store.getSharedDomain('a', 'a', c.id, true)).verified, true);
+  assert.equal((await store.testEmailConfigConnection('a', 'a', c.id)).ok, true);
+  assert.equal((await store.sendEmailConfigTestEmail('a', 'a', c.id, 'me@acme.example')).ok, true);
+  assert.equal(mail.sent[0].key, 're_shared_key_123');
+  assert.equal(await usage.emailsUsed('a'), 1);
+});
+
+test("one company can never use another company's domain, verified or not", async () => {
+  await store.saveEmailConfig('a', 'a', input());
+  await assert.rejects(store.saveEmailConfig('b', 'b', input({ fromEmail: 'ceo@acme.example' })), /already in use by another account/);
+  verifyDomains();
+  await assert.rejects(store.saveEmailConfig('b', 'b', input({ fromEmail: 'ceo@acme.example' })), /already in use by another account/);
+  assert.equal((await store.listEmailConfigs('b')).length, 0);
+
+  // Even with b's stored configuration tampered to point at a's domain, nothing is sent.
+  const own = await company('b', { fromEmail: 'hr@bolt.example' });
+  await db.collection('mailerTenants/b/emailConfigs').doc(own.id).update({ from_email: 'ceo@acme.example' });
+  const c = await campaign('b', 1);
+  await send('b', c);
+  assert.equal(mail.sent.length, 0);
+});
+
+test('mailbox domains, a second domain, and a domain already in our Resend account are refused', async () => {
+  await assert.rejects(store.saveEmailConfig('a', 'a', input({ fromEmail: 'acme@gmail.com' })), /own domain/);
+  await store.saveEmailConfig('a', 'a', input());
+  await assert.rejects(store.saveEmailConfig('a', 'a', input({ fromEmail: 'x@other.example' })), /one domain per company/);
+  mail.domains.set('ours', { id: 'ours', name: 'everymoment.example', status: 'verified', records: [] });
+  await assert.rejects(store.saveEmailConfig('b', 'b', input({ fromEmail: 'x@everymoment.example' })));
+  assert.equal(docs.has('mailerSharedDomains/everymoment.example'), false);
+});
+
+test('changing or deleting a shared configuration frees its domain', async () => {
+  const c = await store.saveEmailConfig('a', 'a', input());
+  await store.saveEmailConfig('a', 'a', input({ fromEmail: 'hr@new.example' }), c.id);
+  assert.deepEqual([...mail.domains.values()].map((d) => d.name), ['new.example']);
+  await store.deleteEmailConfig('a', 'a', c.id);
+  assert.equal(mail.domains.size, 0);
+  assert.equal(docs.has('mailerSharedDomains/new.example'), false);
+});
+
+test('EveryMoment sending is not offered without the key', async () => {
+  const key = process.env.MAILER_SHARED_RESEND_API_KEY;
+  delete process.env.MAILER_SHARED_RESEND_API_KEY;
+  try {
+    await assert.rejects(store.saveEmailConfig('a', 'a', input()), /isn't set up on this server/);
+  } finally {
+    process.env.MAILER_SHARED_RESEND_API_KEY = key;
   }
-  return load;
-}
-
-const DAY = 86_400_000;
-
-/** A minimal stand-in for the supabase-js query builder over in-memory tables. */
-function fakeSupabase(tables, { missing = false } = {}) {
-  const rpcCalls = [];
-  function from(name) {
-    const filters = [];
-    let op = 'select';
-    let payload = null;
-    const q = {
-      select() { return q; },
-      eq(col, val) { filters.push((r) => r[col] === val); return q; },
-      gt() { return q; },
-      lte() { return q; },
-      limit() { return q; },
-      upsert(row) { op = 'upsert'; payload = row; return q; },
-      update(row) { op = 'update'; payload = row; return q; },
-      insert(row) { op = 'insert'; payload = row; return q; },
-      async maybeSingle() {
-        if (missing && name.startsWith('mailer_')) return { data: null, error: { code: 'PGRST205' } };
-        const rows = (tables[name] ??= []);
-        if (op === 'upsert') {
-          if (!rows.some((r) => r.user_id === payload.user_id)) rows.push({ ...payload });
-          return { data: rows.find((r) => r.user_id === payload.user_id), error: null };
-        }
-        return { data: rows.find((r) => filters.every((f) => f(r))) ?? null, error: null };
-      },
-    };
-    return q;
-  }
-  return {
-    client: { from, rpc: async (fn, args) => (rpcCalls.push({ fn, args }), { data: null, error: null }) },
-    rpcCalls,
-  };
-}
-
-function loadService(tables, opts) {
-  const fake = fakeSupabase(tables, opts);
-  const load = makeLoader({
-    'lib/supabase/admin': { supabaseAdmin: () => fake.client },
-    'services/cashfree-settings': { cashfreeSettings: async () => ({ appId: 'x', secretKey: 'y', environment: 'sandbox' }) },
-    'lib/email': { sendMailerRenewalReminder: async () => {} },
-  });
-  return { svc: load('services/mailer/subscription'), plans: load('lib/mailer/plans'), fake };
-}
-
-test('plans: order ids round-trip and never collide with event-plan ids', () => {
-  const plans = makeLoader()('lib/mailer/plans');
-  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
-  const remote = plans.mailerCashfreeOrderId(id);
-  assert.equal(remote, 'ems_0f8fad5bd9cb469fa16570867728950e');
-  assert.ok(remote.length <= 45);
-  assert.equal(plans.localMailerOrderId(remote), id);
-  assert.equal(plans.localMailerOrderId('em_0f8fad5bd9cb469fa16570867728950e'), null);
-  assert.equal(plans.isMailerPlan('growth'), true);
-  assert.equal(plans.isMailerPlan('celebration'), false);
 });
 
-test('plans: entitlement states — trial, active, expired, none', () => {
-  const plans = makeLoader()('lib/mailer/plans');
-  const now = Date.UTC(2026, 11, 23);
-  const iso = (ms) => new Date(ms).toISOString();
-  assert.equal(plans.entitlementFrom(null, 0, now).state, 'expired');
-  const trial = plans.entitlementFrom({ plan: 'starter', is_trial: true, period_end: iso(now + 5 * DAY) }, 10, now);
-  assert.equal(trial.state, 'trial');
-  assert.equal(trial.daysLeft, 5);
-  assert.equal(trial.limits.emailsPerMonth, 5000);
-  const active = plans.entitlementFrom({ plan: 'business', is_trial: false, period_end: iso(now + 30 * DAY) }, 0, now);
-  assert.equal(active.state, 'active');
-  assert.equal(active.limits.contacts, 20000);
-  assert.equal(plans.entitlementFrom({ plan: 'growth', is_trial: false, period_end: iso(now - 1) }, 0, now).state, 'expired');
-  assert.equal(plans.usageMonth(Date.UTC(2026, 11, 31, 20)), '2027-01'); // 01:30 on 1 Jan in India
+test('a campaign counts towards the month, gives failures back, and is refused whole when it does not fit', async () => {
+  await company('a'); // 1 test email used
+  mail.failFor.add('p1@people.example');
+  const sent = await send('a', await campaign('a', 10));
+  assert.equal(sent.recipients.filter((r) => r.status === 'sent').length, 9);
+  assert.equal(await usage.emailsUsed('a'), 10);
+
+  setUsed('a', 45); // Free: 50
+  mail.sent = [];
+  const big = await campaign('a', 6, 100);
+  await assert.rejects(send('a', big), /Free plan includes 50 emails a month and has 5 left — this needs 6/);
+  assert.equal(mail.sent.length, 0);
+  const data = await live.runMailerMethod('a', 'load', []);
+  assert.equal(data.campaigns.find((c) => c.id === big.id).status, 'draft');
+  await usage.setPlan('a', 'team', 'owner');
+  await send('a', big);
+  assert.equal(mail.sent.length, 6);
 });
 
-test('limits: the platform owner is never limited', async () => {
-  const { svc } = loadService({ admins: [{ id: 'own', role: 'owner' }] });
-  const ent = await svc.requireMailerSend('own', 10_000_000);
-  assert.equal(ent.state, 'unlimited');
+test('two campaigns at the same moment cannot both use the last of the allowance', async () => {
+  await company('a');
+  const [one, two] = [await campaign('a', 30), await campaign('a', 30, 100)];
+  const results = await Promise.allSettled([send('a', one), send('a', two)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(mail.sent.length, 30);
+  assert.equal(await usage.emailsUsed('a'), 31);
 });
 
-test('limits: a new Business Owner gets a 14-day Starter trial, then email caps apply', async () => {
-  const tables = { admins: [{ id: 'u1', role: 'client' }], mailer_usage: [{ user_id: 'u1', month: makeLoader()('lib/mailer/plans').usageMonth(), emails: 4990 }] };
-  const { svc } = loadService(tables);
-  const ent = await svc.getMailerEntitlement('u1');
-  assert.equal(ent.state, 'trial');
-  assert.equal(ent.plan, 'starter');
-  assert.ok(ent.daysLeft === 14);
-  assert.equal(tables.mailer_subscriptions.length, 1);
-  await svc.requireMailerSend('u1', 10);
-  await assert.rejects(() => svc.requireMailerSend('u1', 11), /5,000 emails this month \(10 left\)/);
+test('automatic birthday emails send what fits and log the rest', async () => {
+  await company('a');
+  await live.runMailerMethod('a', 'importContacts', [[0, 1, 2].map((i) => ({ ...person(i), dateOfBirth: '1990-05-10' })), null]);
+  const data = await live.runMailerMethod('a', 'load', []);
+  const { automationSettingsOf } = load('lib/mailer/automations');
+  const settings = automationSettingsOf(data);
+  settings.rules.birthday.enabled = true;
+  await live.runMailerMethod('a', 'saveAutomationSettings', [settings]);
+  setUsed('a', 48);
+  const run = await live.runAutomationsLive('a', { date: '2026-05-10', origin: 'https://x.example', parts: { personal: true, announcements: false } });
+  assert.deepEqual(run.entries.map((e) => e.status).sort(), ['failed', 'sent', 'sent']);
+  assert.match(run.entries.find((e) => e.status === 'failed').error, /50 emails a month/);
+  assert.equal(await usage.emailsUsed('a'), 50);
 });
 
-test('limits: an ended plan blocks sending, new contacts and posting, but not editing', async () => {
-  const tables = {
-    admins: [{ id: 'u2', role: 'client' }],
-    mailer_subscriptions: [{ user_id: 'u2', plan: 'growth', is_trial: false, period_end: new Date(Date.now() - DAY).toISOString() }],
-  };
-  const { svc } = loadService(tables);
-  await assert.rejects(() => svc.requireMailerSend('u2', 1), /plan has ended/);
-  await assert.rejects(() => svc.requireContactRoom('u2', 10, 1), /plan has ended/);
-  await svc.requireContactRoom('u2', 10, 0);
-  await assert.rejects(() => svc.requireActivePlan('u2'), /plan has ended/);
+test('team announcements stop at the allowance too', async () => {
+  await company('a');
+  await live.runMailerMethod('a', 'importContacts', [[0, 1, 2, 3, 4].map((i) => ({ ...person(i), dateOfBirth: i ? '' : '1990-05-12' })), null]);
+  const { automationSettingsOf } = load('lib/mailer/automations');
+  const { ANNOUNCEMENT_KINDS } = load('lib/mailer/announcements');
+  const settings = automationSettingsOf(await live.runMailerMethod('a', 'load', []));
+  for (const k of ANNOUNCEMENT_KINDS) settings.rules[k].enabled = true;
+  await live.runMailerMethod('a', 'saveAutomationSettings', [settings]);
+  setUsed('a', 48);
+  const run = await live.runAutomationsLive('a', { date: '2026-05-12', origin: 'https://x.example', parts: { personal: false, announcements: true } });
+  assert.ok(run.entries.length > 0);
+  assert.equal(mail.sent.length, 2);
+  assert.equal(await usage.emailsUsed('a'), 50);
 });
 
-test('limits: contacts and social accounts follow the plan', async () => {
-  const tables = {
-    admins: [{ id: 'u3', role: 'client' }],
-    mailer_subscriptions: [{ user_id: 'u3', plan: 'starter', is_trial: false, period_end: new Date(Date.now() + 10 * DAY).toISOString() }],
-  };
-  const { svc } = loadService(tables);
-  await svc.requireContactRoom('u3', 999, 1);
-  await assert.rejects(() => svc.requireContactRoom('u3', 1000, 1), /allows 1,000 contacts/);
-  await svc.requireSocialRoom('u3', 0);
-  await assert.rejects(() => svc.requireSocialRoom('u3', 1), /allows 1 social media account/);
+test('Premium cannot put its 50,000 emails on the shared account', async () => {
+  await usage.setPlan('a', 'premium', 'owner');
+  setUsed('a', 2_999);
+  assert.equal((await usage.reserveEmails('a', 1, { provider: 'shared' })).granted, 1);
+  await assert.rejects(usage.reserveEmails('a', 1, { provider: 'shared' }), /Add your own Resend account/);
+  process.env.MAILER_PLAN_LIMITS = 'on';
+  assert.equal((await usage.reserveEmails('a', 300, { provider: 'resend' })).granted, 300);
 });
 
-test('limits: until the migration is applied, accounts stay unlimited', async () => {
-  const { svc } = loadService({ admins: [{ id: 'u4', role: 'client' }] }, { missing: true });
-  const ent = await svc.requireMailerSend('u4', 1_000_000);
-  assert.equal(ent.state, 'unlimited');
+test("with limits off, a company's own account and its contacts are not limited", async () => {
+  setUsed('a', 9_999);
+  assert.equal((await usage.reserveEmails('a', 300, { provider: 'google' })).granted, 300);
+  assert.equal((await usage.reserveEmails('a', 300, { provider: 'resend' })).granted, 300);
+  await campaign('a', 60);
 });
 
-test('usage: sent emails are added with the month; zero is not recorded', async () => {
-  const { svc, fake, plans } = loadService({ admins: [] });
-  await svc.recordMailerEmails('u5', 0);
-  await svc.recordMailerEmails('u5', 42);
-  assert.deepEqual(fake.rpcCalls, [{ fn: 'add_mailer_usage', args: { uid: 'u5', usage_month: plans.usageMonth(), sent: 42 } }]);
+test('with limits on, contacts and own-account emails follow the plan, and own Resend needs Premium', async () => {
+  process.env.MAILER_PLAN_LIMITS = 'on';
+  await campaign('a', 50);
+  await assert.rejects(live.runMailerMethod('a', 'saveContact', [person(99)]), /Free plan allows 50 contacts/);
+  const first = (await live.runMailerMethod('a', 'load', [])).contacts[0];
+  await live.runMailerMethod('a', 'saveContact', [{ ...first, firstName: 'Edited' }, first.id]);
+  await assert.rejects(usage.reserveEmails('a', 51, { provider: 'google' }), /50 emails a month/);
+  await usage.setPlan('a', 'business', 'owner');
+  await assert.rejects(usage.reserveEmails('a', 1, { provider: 'resend' }), /isn't part of your plan/);
+  await live.runMailerMethod('a', 'saveContact', [person(99)]);
+  const plan = await live.runMailerMethod('a', 'planUsage', []);
+  assert.deepEqual([plan.plan, plan.contacts, plan.limitsOn], ['business', 51, true]);
+  await assert.rejects(usage.setPlan('a', 'gold', 'owner'), /Pick a plan/);
 });

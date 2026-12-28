@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { MailerError } from "@/features/mailer/repository/types";
 import { appOrigin } from "@/services/mailer/live-call";
+import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 import { completeConnection, isSocialProvider } from "@/services/mailer/social-accounts";
 
 /**
@@ -39,6 +40,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
 
   const admin = await getCurrentAdmin();
   if (!admin || (admin.role !== "owner" && admin.role !== "client")) return NextResponse.redirect(`${origin}/login`);
+  const terms = await mailerTermsProblem(admin);
+  if (terms) return fail(terms);
   if (!isSocialProvider(provider)) return fail("Unknown network.");
   if (url.searchParams.get("error")) {
     return fail(url.searchParams.get("error_description") ?? "The connection was cancelled.");

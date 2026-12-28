@@ -2,6 +2,7 @@ import "server-only";
 import OpenAI from "openai";
 
 import { NETWORK_TEXT_MAX } from "@/lib/mailer/social";
+import { createNameMask, PLACEHOLDER_RULES, type KnownPerson, type NameMask } from "@/lib/mailer/ai-names";
 import { COPY_TONES, type CopyTone } from "@/lib/mailer/ai-social-tones";
 
 export { COPY_TONES, type CopyTone };
@@ -13,7 +14,8 @@ export { COPY_TONES, type CopyTone };
  * post with hashtags, or a team email (subject, preview line, body, button).
  * Each platform has its own instructions and output shape; nothing is
  * shared between them. The result only fills the editor — nothing is
- * posted or sent from here.
+ * posted or sent from here. OpenAI gets placeholders instead of people's
+ * names (lib/mailer/ai-names.ts).
  */
 
 export class AiSocialError extends Error {}
@@ -32,6 +34,8 @@ export interface CelebrationCopyParams {
   platform: CopyPlatform;
   kind: "birthday" | "anniversary";
   names: string[];
+  /** The company's contacts, so their names are hidden from the AI too. */
+  people?: readonly KnownPerson[];
   /** Work anniversaries: years per person (same order as names). */
   years: number[];
   companyName: string;
@@ -99,11 +103,6 @@ const SCHEMAS: Record<CopyPlatform, Record<string, unknown>> = {
   },
 };
 
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
 const EMAIL_TO: Record<EmailAudience, { opening: string; body: string; cta: string }> = {
   celebrants: {
     opening: "You write a short, personal email from the company straight to the colleague being celebrated, wishing them.",
@@ -131,22 +130,23 @@ export function copyInstructions(platform: CopyPlatform, emailTo: EmailAudience 
           .replace("{{EMAIL_CTA}}", EMAIL_TO[emailTo].cta)
       : RULES[platform];
   return `${rules}
-Write in the language the admin's extra wishes are written in (English, Hindi, Hinglish…); if there are none, write in English.`;
+Write in the language the admin's extra wishes are written in (English, Hindi, Hinglish…); if there are none, write in English.
+${PLACEHOLDER_RULES}`;
 }
 
-export function copyInput(p: CelebrationCopyParams): string {
+export function copyInput(p: CelebrationCopyParams, hide: NameMask): string {
   const people =
     p.kind === "anniversary"
-      ? p.names.map((n, i) => `${n} (${p.years[i] ?? "?"} year${p.years[i] === 1 ? "" : "s"})`).join(", ")
-      : p.names.join(", ");
+      ? hide.celebrated.map((n, i) => `${n} (${p.years[i] ?? "?"} year${p.years[i] === 1 ? "" : "s"})`).join(", ")
+      : hide.celebrated.join(", ");
   const parts = [
     `Occasion: ${p.kind === "birthday" ? "birthday" : "work anniversary"}.`,
-    `Celebrating: ${people || joinNames(p.names)}.`,
+    `Celebrating: ${people}.`,
     `Company: ${p.companyName.trim() || "(not given — don't name the company)"}.`,
     `Tone: ${TONE_HINT[p.tone]}.`,
   ];
-  if (p.instruction?.trim()) parts.push(`Extra wishes from the admin: ${p.instruction.trim().slice(0, INSTRUCTION_MAX)}`);
-  if (p.current?.trim()) parts.push(`Improve this current draft rather than starting over:\n${p.current.trim().slice(0, CURRENT_MAX)}`);
+  if (p.instruction?.trim()) parts.push(`Extra wishes from the admin: ${hide.mask(p.instruction.trim().slice(0, INSTRUCTION_MAX))}`);
+  if (p.current?.trim()) parts.push(`Improve this current draft rather than starting over:\n${hide.mask(p.current.trim().slice(0, CURRENT_MAX))}`);
   return parts.join("\n");
 }
 
@@ -176,9 +176,10 @@ export async function generateCelebrationCopy(params: CelebrationCopyParams, com
     run = defaultComplete(apiKey);
   }
 
+  const hide = createNameMask(params.names, params.people ?? []);
   let raw: string;
   try {
-    raw = await run({ instructions: copyInstructions(params.platform, params.emailTo), input: copyInput(params), schema: SCHEMAS[params.platform], name: `${params.platform}_copy` });
+    raw = await run({ instructions: copyInstructions(params.platform, params.emailTo), input: copyInput(params, hide), schema: SCHEMAS[params.platform], name: `${params.platform}_copy` });
   } catch (err) {
     throw new AiSocialError(`Write with AI failed: ${err instanceof Error ? err.message : "unknown error"}`);
   }
@@ -190,17 +191,17 @@ export async function generateCelebrationCopy(params: CelebrationCopyParams, com
   }
 
   if (params.platform === "email") {
-    const body = str(parsed.body);
+    const body = hide.unmask(str(parsed.body));
     if (!body) throw new AiSocialError("The AI returned an empty email. Please try again.");
     return {
       platform: "email",
-      subject: str(parsed.subject).slice(0, 200),
-      preheader: str(parsed.preheader).slice(0, 200),
+      subject: hide.unmask(str(parsed.subject)).slice(0, 200),
+      preheader: hide.unmask(str(parsed.preheader)).slice(0, 200),
       body: body.slice(0, 10_000),
-      ctaLabel: str(parsed.ctaLabel).slice(0, 60),
+      ctaLabel: hide.unmask(str(parsed.ctaLabel)).slice(0, 60),
     };
   }
-  const text = str(parsed.text);
+  const text = hide.unmask(str(parsed.text));
   if (!text) throw new AiSocialError("The AI returned an empty post. Please try again.");
   // Trim to the network's limit at a line break if possible, so hashtags aren't cut mid-word.
   const max = NETWORK_TEXT_MAX[params.platform];
@@ -211,6 +212,8 @@ export async function generateCelebrationCopy(params: CelebrationCopyParams, com
 // --- Campaign posts (Campaign editor → "Also share on") ----------------------------
 
 export interface CampaignCopyParams {
+  /** The company's contacts, so their names are hidden from the AI. */
+  people?: readonly KnownPerson[];
   platform: "linkedin" | "instagram";
   /** The campaign type: "diwali", "new_year", "announcement". */
   kind: string;
@@ -228,7 +231,7 @@ export interface CampaignCopyParams {
 
 const CAMPAIGN_RULES: Record<"linkedin" | "instagram", string> = {
   linkedin: `You write a public LinkedIn post for a company, based on an email it is sending (a festival greeting or an announcement).
-- It is PUBLIC: never greet a person ("Dear Alka", "Hi there"), never include recipient names, {{tokens}}, unsubscribe text or email phrasing ("this email", "reply to").
+- It is PUBLIC: never greet a person ("Dear colleague", "Hi there"), never include recipient names, {{tokens}}, unsubscribe text or email phrasing ("this email", "reply to").
 - Professional and sincere; 1–3 short paragraphs, 300–1,000 characters. A strong first line.
 - At most 2 emoji. No @mentions. No links.
 - End with 3–5 relevant hashtags on their own line.
@@ -257,22 +260,23 @@ export async function generateCampaignSocialCopy(params: CampaignCopyParams, com
     if (!apiKey) throw new AiSocialError("Write with AI isn't configured — add OPENAI_API_KEY to enable it.");
     run = defaultComplete(apiKey);
   }
+  const hide = createNameMask([], params.people ?? []);
   const strip = (t: string) => t.replace(/\{\{\s*[\w.]+\s*\}\}/g, "").trim();
   const parts = [
     `Type: ${KIND_LABEL[params.kind] ?? "announcement"}.`,
     `Company: ${params.companyName.trim() || "(not given — don't name the company)"}.`,
-    `The card image says: "${params.headline.trim()}"${params.subline.trim() ? ` / "${params.subline.trim()}"` : ""}.`,
-    `Email subject: ${strip(params.subject).slice(0, 300)}`,
-    `Email message:\n${strip(params.message).slice(0, 4000)}`,
+    `The card image says: "${hide.mask(params.headline.trim())}"${params.subline.trim() ? ` / "${hide.mask(params.subline.trim())}"` : ""}.`,
+    `Email subject: ${hide.mask(strip(params.subject).slice(0, 300))}`,
+    `Email message:\n${hide.mask(strip(params.message).slice(0, 4000))}`,
     `Tone: ${TONE_HINT[params.tone]}.`,
   ];
-  if (params.instruction?.trim()) parts.push(`Extra wishes from the admin: ${params.instruction.trim().slice(0, INSTRUCTION_MAX)}`);
-  if (params.current?.trim()) parts.push(`Improve this current draft rather than starting over:\n${params.current.trim().slice(0, CURRENT_MAX)}`);
+  if (params.instruction?.trim()) parts.push(`Extra wishes from the admin: ${hide.mask(params.instruction.trim().slice(0, INSTRUCTION_MAX))}`);
+  if (params.current?.trim()) parts.push(`Improve this current draft rather than starting over:\n${hide.mask(params.current.trim().slice(0, CURRENT_MAX))}`);
 
   let raw: string;
   try {
     raw = await run({
-      instructions: `${CAMPAIGN_RULES[params.platform]}\nWrite in the language the admin's extra wishes are written in (English, Hindi, Hinglish…); if there are none, use the email's language.`,
+      instructions: `${CAMPAIGN_RULES[params.platform]}\nWrite in the language the admin's extra wishes are written in (English, Hindi, Hinglish…); if there are none, use the email's language.\n${PLACEHOLDER_RULES}`,
       input: parts.join("\n"),
       schema: SCHEMAS[params.platform],
       name: `campaign_${params.platform}_copy`,
@@ -286,7 +290,7 @@ export async function generateCampaignSocialCopy(params: CampaignCopyParams, com
   } catch {
     throw new AiSocialError("The AI's answer was cut off. Please try again.");
   }
-  const text = str(parsed.text);
+  const text = hide.unmask(str(parsed.text));
   if (!text) throw new AiSocialError("The AI returned an empty post. Please try again.");
   const max = NETWORK_TEXT_MAX[params.platform];
   const fitted = text.length <= max ? text : text.slice(0, text.lastIndexOf("\n", max) > max * 0.6 ? text.lastIndexOf("\n", max) : max).trim();

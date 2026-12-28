@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getMailerMode } from "@/lib/mailer/mode";
 import { todayIn, upcomingOccasions } from "@/lib/mailer/automations";
 import { handleMcpMessage, McpToolError, type JsonRpcMessage, type McpDeps, type McpDraft, type McpEmailOutcome, type McpSenderCheck } from "@/lib/mailer/mcp";
+import { leftOutOfPosts } from "@/lib/mailer/privacy";
 import { canSendWith, EMAIL_CONFIG_STATE_LABELS, emailConfigState } from "@/lib/mailer/email-config/status";
 import {
   checkEmailConfigDomain,
@@ -26,6 +27,8 @@ import { ensureSocialDrafts, listSocialPosts, publishSocialPost, updateSocialCap
 import { bearerChallenge, verifyAccessToken } from "@/features/chatgpt-app/auth";
 import { MAILER_RESOURCE_METADATA_URL } from "@/features/mailer/mcp-oauth";
 import { mailerVerifyDeps } from "@/services/chatgpt-app-auth";
+import { mailerAdmin, type MailerAdmin } from "@/services/mailer/mcp-consent";
+import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -80,7 +83,7 @@ function challenge(hadToken: boolean): Response {
   );
 }
 
-type Caller = { tenantId: string } | { error: Response };
+type Caller = { admin: MailerAdmin } | { error: Response };
 
 /** Who is calling, as the Mailer tenant (admin id) whose data the tools use. */
 async function callerOf(req: Request): Promise<Caller> {
@@ -89,8 +92,8 @@ async function callerOf(req: Request): Promise<Caller> {
 
   const fixed = fixedToken();
   if (fixed && sameSecret(token, fixed.token)) {
-    const tenantId = await tenantFor(fixed.email);
-    return tenantId ? { tenantId } : { error: rpcError(403, -32003, "MAILER_MCP_ADMIN_EMAIL isn't an owner/client admin.") };
+    const admin = await adminByEmail(fixed.email);
+    return admin ? { admin } : { error: rpcError(403, -32003, "MAILER_MCP_ADMIN_EMAIL isn't an owner/client admin.") };
   }
 
   let result: Awaited<ReturnType<typeof verifyAccessToken>>;
@@ -100,9 +103,9 @@ async function callerOf(req: Request): Promise<Caller> {
     return { error: rpcError(503, -32004, "Couldn't check the sign-in right now. Try again in a minute.") };
   }
   if (!result.ok) return { error: challenge(true) };
-  const tenantId = await adminTenant(result.caller.userId);
-  if (!tenantId) return { error: rpcError(403, -32003, "This EveryMoment account isn't an Event Mailer admin. Sign in with your company's Mailer account.") };
-  return { tenantId };
+  const admin = await mailerAdmin(result.caller.userId);
+  if (!admin) return { error: rpcError(403, -32003, "This EveryMoment account isn't an Event Mailer admin. Sign in with your company's Mailer account.") };
+  return { admin };
 }
 
 /** Browsers send an Origin; a page on another site must never reach this. */
@@ -116,21 +119,14 @@ function originAllowed(req: Request): boolean {
   }
 }
 
-async function tenantFor(email: string): Promise<string | null> {
+async function adminByEmail(email: string): Promise<MailerAdmin | null> {
   const { data, error } = await supabaseAdmin()
     .from("admins")
     .select("id, role")
     .ilike("email", email)
     .maybeSingle<{ id: string; role: string }>();
   if (error || !data || (data.role !== "owner" && data.role !== "client")) return null;
-  return data.id;
-}
-
-/** A signed-in user's own Mailer: their admin id, if they are an owner or client admin. */
-async function adminTenant(userId: string): Promise<string | null> {
-  const { data, error } = await supabaseAdmin().from("admins").select("id, role").eq("id", userId).maybeSingle<{ id: string; role: string }>();
-  if (error || !data || (data.role !== "owner" && data.role !== "client")) return null;
-  return data.id;
+  return { id: data.id, role: data.role };
 }
 
 function nameOf(c: { firstName: string; lastName: string }): string {
@@ -240,7 +236,8 @@ function depsFor(tenantId: string): McpDeps {
       shown(async () => {
         const d = await data();
         if (!d) throw new MailerError("Add your contacts in the Mailer first.");
-        return (await ensureSocialDrafts(tenantId, d, date)).filter((p) => p.status !== "dismissed").map(toDraft);
+        const posts = await ensureSocialDrafts(tenantId, d, date);
+        return { drafts: posts.filter((p) => p.status !== "dismissed").map(toDraft), leftOut: leftOutOfPosts(d, date).map((p) => p.name) };
       }),
     updateCaption: (id, caption) => shown(async () => toDraft(await updateSocialCaption(tenantId, id, caption))),
     publish: (id, networks) =>
@@ -313,7 +310,7 @@ export async function POST(req: Request): Promise<Response> {
   if (getMailerMode() !== "live" || configuredBackendName() !== "firestore") {
     return rpcError(503, -32002, "The Event Mailer connector works in live mode only.");
   }
-  const { tenantId } = caller;
+  const tenantId = caller.admin.id;
 
   let body: unknown;
   try {
@@ -323,8 +320,16 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const deps = depsFor(tenantId);
+  // Listing the tools is fine; using one needs the company's agreement to the terms.
+  const isCall = (m: unknown) => (m as JsonRpcMessage | null)?.method === "tools/call";
+  const terms = (Array.isArray(body) ? body : [body]).some(isCall) ? await mailerTermsProblem(caller.admin) : null;
   const run = async (m: unknown) => {
     try {
+      if (terms && isCall(m)) {
+        const id = (m as JsonRpcMessage).id;
+        const text = `${terms} ${await appOrigin()}/admin/mailer`;
+        return { jsonrpc: "2.0" as const, id: typeof id === "string" || typeof id === "number" ? id : null, result: { content: [{ type: "text", text }], isError: true } };
+      }
       return await handleMcpMessage(m as JsonRpcMessage, deps);
     } catch (err) {
       console.error("[mcp] tool failed", { name: (err as Error)?.name, message: (err as Error)?.message });

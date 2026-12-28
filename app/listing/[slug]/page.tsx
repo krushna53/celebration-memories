@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { SiteShell } from "@/components/layout/site-shell";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { ListingDetail } from "@/features/discover/listing-detail";
-import { getListingBySlug } from "@/services/marketplace-listings";
+import { getListingBySlug, isDemoListing } from "@/services/marketplace-listings";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: ListingPageProps): Promise<Me
   return {
     title: `${listing.displayName} — EveryMoment Discover`,
     description: listing.tagline ?? listing.aiSummary ?? listing.description ?? undefined,
+    robots: isDemoListing(slug) ? { index: false, follow: true } : undefined,
   };
 }
 

@@ -1,3 +1,5 @@
+import type { MailerPlanId, MailerPlanUsage } from "@/lib/mailer/plans";
+import type { EraseResult, PersonExport } from "@/lib/mailer/privacy";
 import type {
   AutomationKind,
   AutomationPreview,
@@ -43,10 +45,20 @@ export interface MailerRepository {
 
   listEvents(): Promise<MailerEvent[]>;
 
-  /** Throws MailerError when the email is invalid or another contact already uses it. */
+  /** Throws MailerError when the email is invalid, another contact already uses it, or it's on the do-not-email list (unless `resubscribe`). */
   saveContact(input: MailerContactInput, id?: string): Promise<MailerContact>;
-  deleteContact(id: string): Promise<void>;
-  /** Adds already-validated, de-duplicated contacts (lib/mailer/csv-import.ts), optionally to a list. */
+  /** Erases the person from sent campaigns and logs too. `doNotEmail` also puts their address on the do-not-email list. */
+  deleteContact(id: string, options?: { doNotEmail?: boolean }): Promise<EraseResult>;
+  /** The same by address, for people who are no longer (or never were) a contact. */
+  erasePerson(email: string, options?: { doNotEmail?: boolean }): Promise<EraseResult>;
+  /** Everything held about one person. */
+  exportPerson(email: string): Promise<PersonExport>;
+  addDoNotEmail(email: string): Promise<void>;
+  /** Records that these contacts agreed (or no longer agree) to be named in public posts. */
+  setPublicPosts(contactIds: string[], agreed: boolean): Promise<void>;
+  /** Deletes old data after `months` (RETENTION_MONTHS), starting now. 0 keeps it. */
+  setRetention(months: number): Promise<void>;
+  /** Adds already-validated, de-duplicated contacts (lib/mailer/csv-import.ts), optionally to a list. People on the do-not-email list come in unsubscribed. */
   importContacts(inputs: MailerContactInput[], listId?: string | null): Promise<MailerContact[]>;
 
   saveList(input: MailerListInput, id?: string): Promise<MailerList>;
@@ -116,6 +128,13 @@ export interface MailerRepository {
    * contact's photoUrl: inline in mock mode, public Storage in live mode.
    */
   uploadContactPhoto(png: Blob): Promise<string>;
+
+  /** The company's plan and this month's usage (null in mock mode, which has no plan). */
+  planUsage(): Promise<MailerPlanUsage | null>;
+  /** Live mode only: opens a payment for one month of a plan. */
+  startPlanCheckout(plan: MailerPlanId, phone: string): Promise<{ sessionId: string; environment: string }>;
+  /** Live mode only: whether a payment went through. */
+  checkPlanPayment(orderId: string): Promise<"pending" | "paid" | "review" | "expired">;
 
   /** Mock mode only: wipe everything and restore the demo data (brand included). */
   resetDemoData(): Promise<void>;

@@ -5,7 +5,7 @@ import type { EventCategory } from "@/types/event";
 
 interface ShareWishesSectionProps {
   eventSlug: string;
-  /** Who the wishes are for — "Kunal & Aanchal", "Mahesh J. Shah"… */
+  /** Who the wishes are for — "Nikhil & Rhea", "Mahesh J. Shah"… */
   honoreeName: string;
   /** Picks family vs. corporate eyebrow copy (lib/event-segment.ts); omitted = family. */
   category?: EventCategory | null;

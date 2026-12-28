@@ -1,12 +1,14 @@
 "use server";
 
-import type { EmailConfigInput, EmailConfigView } from "@/types/mailer-email-config";
-import { getCurrentAdmin, type CurrentAdmin } from "@/services/admin-auth";
+import type { EmailConfigInput, EmailConfigView, SharedDomainView } from "@/types/mailer-email-config";
+import type { CurrentAdmin } from "@/services/admin-auth";
+import { mailerAccount } from "@/services/mailer/terms-gate";
 import { EmailDeliveryError } from "@/services/mailer-email-config/transport";
 import {
   checkEmailConfigDomain,
   deleteEmailConfig,
   EmailConfigError,
+  getSharedDomain,
   listEmailConfigs,
   saveEmailConfig,
   sendEmailConfigTestEmail,
@@ -27,10 +29,9 @@ import {
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 
 async function requireCompanyAdmin(): Promise<CurrentAdmin> {
-  const admin = await getCurrentAdmin();
-  if (!admin) throw new EmailConfigError("Please sign in again.");
-  if (admin.role !== "client" && admin.role !== "owner") throw new EmailConfigError("Only the company's admin account can manage email settings.");
-  return admin;
+  const account = await mailerAccount();
+  if (!account.ok) throw new EmailConfigError(account.error);
+  return account.admin;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,6 +102,16 @@ export async function checkEmailConfigDomainAction(id: string): Promise<Result<E
   try {
     const admin = await requireCompanyAdmin();
     return { success: true, data: await checkEmailConfigDomain(admin.id, admin.id, requireId(id)) };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/** EveryMoment sending: the DNS records to publish. `check` asks Resend to look at them again. */
+export async function sharedDomainAction(id: string, check: boolean): Promise<Result<SharedDomainView>> {
+  try {
+    const admin = await requireCompanyAdmin();
+    return { success: true, data: await getSharedDomain(admin.id, admin.id, requireId(id), check === true) };
   } catch (err) {
     return failure(err);
   }

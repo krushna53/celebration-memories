@@ -707,6 +707,8 @@ together on `/admin/invitees`.
 hesitate or give up) — create a free project at clarity.microsoft.com,
 copy its project ID, and set `NEXT_PUBLIC_CLARITY_PROJECT_ID` in your
 env. Leave it blank to skip; the site works identically either way.
+Clarity loads only after a visitor accepts it (`features/analytics/cookie-consent.tsx`),
+and never on dashboards.
 
 There's also a self-hosted, no-account-needed **Visitor Funnel** on the
 admin Overview page — page views → engaged with the RSVP form →

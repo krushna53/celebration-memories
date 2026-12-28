@@ -83,13 +83,15 @@ function comparable(key: string, value: unknown) {
 /** Customer events with an editing window, as the platform owner manages them at /admin/editing. */
 export interface EditWindowEvent {
   id: string; title: string; slug: string; status: "draft" | "active"; guidedWedding: boolean; paidWedding: boolean;
+  /** A Sacred Garden website sold on its own: its price includes wax seals. */
+  website: boolean;
   hostEmail: string | null; editableUntil: string | null; namesChangedAt: string | null; timezone: string;
 }
 
 export async function listEditWindowEvents(): Promise<EditWindowEvent[]> {
   const db = supabaseAdmin();
   const { data, error } = await db.from("events")
-    .select("id,honoree_name,event_title,slug,status,guided_wedding,owner_user_id,editable_until,wedding_names_changed_at,timezone,created_at")
+    .select("id,honoree_name,event_title,slug,status,template_slug,guided_wedding,owner_user_id,editable_until,wedding_names_changed_at,timezone,created_at")
     .or("editable_until.not.is.null,and(guided_wedding.eq.true,owner_user_id.not.is.null)")
     .order("created_at", { ascending: false }).limit(300);
   if (error) throw error;
@@ -113,6 +115,7 @@ export async function listEditWindowEvents(): Promise<EditWindowEvent[]> {
   }));
   return data.map((row) => ({
     id: row.id, title: row.event_title || row.honoree_name, slug: row.slug, status: row.status, guidedWedding: row.guided_wedding,
+    website: row.guided_wedding && row.template_slug === "sacred-garden",
     paidWedding: paidIds.has(row.id), hostEmail: hostEmail.get(row.id) ?? null, editableUntil: row.editable_until,
     namesChangedAt: row.wedding_names_changed_at, timezone: row.timezone,
   }));

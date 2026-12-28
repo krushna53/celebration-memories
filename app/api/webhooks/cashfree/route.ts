@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
 import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
+import { CONSULTATION_ORDER_PREFIX, reconcileConsultation } from "@/services/consultations";
+import { MAILER_ORDER_PREFIX, reconcileMailerOrder } from "@/services/mailer/plan-orders";
 import { reconcilePlanOrder } from "@/services/plan-orders";
 import { reconcileWeddingPublication, weddingOrderPrefix } from "@/services/wedding-publication-orders";
-import { localMailerOrderId, MAILER_ORDER_PREFIX } from "@/lib/mailer/plans";
-import { reconcileMailerOrder } from "@/services/mailer/subscription";
+import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
  if (Number(request.headers.get("content-length")) > 100_000) return new Response("Too large",{status:413});
@@ -20,8 +20,11 @@ export async function POST(request: Request) {
    return NextResponse.json({received:true});
   }
   if (typeof remoteId === "string" && remoteId.startsWith(MAILER_ORDER_PREFIX)) {
-   const mailerId = localMailerOrderId(remoteId);
-   if (mailerId) await reconcileMailerOrder(mailerId);
+   await reconcileMailerOrder(remoteId.slice(MAILER_ORDER_PREFIX.length));
+   return NextResponse.json({received:true});
+  }
+  if (typeof remoteId === "string" && remoteId.startsWith(CONSULTATION_ORDER_PREFIX)) {
+   await reconcileConsultation(remoteId.slice(CONSULTATION_ORDER_PREFIX.length));
    return NextResponse.json({received:true});
   }
   const id=typeof remoteId === "string" ? localOrderId(remoteId) : null;

@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Link2,
   ListChecks,
+  Mail,
   MessageCircle,
   Palette,
   PartyPopper,
@@ -21,12 +22,14 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
+import { otherDesignsHref } from "@/features/weddings/preview-catalog";
+import { PLATFORM_NAV_LINKS } from "@/features/platform/nav-links";
 import { SiteShell } from "@/components/layout/site-shell";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { BUILDER, SUPPORT } from "@/lib/constants";
+import { MAILER_PLANS } from "@/lib/mailer/plans";
 import { getPlatformVideoSettings } from "@/services/platform-video-settings";
 import { FeatureVideoSection } from "@/features/platform/feature-video-section";
 import { TestimonialsSection } from "@/features/testimonials/testimonials-section";
@@ -34,6 +37,12 @@ import { VideoTestimonialSection } from "@/features/testimonials/video-testimoni
 import { HowItWorksSection } from "@/features/platform/how-it-works-section";
 import { StartBuildingButton } from "@/features/start/start-building-button";
 import { SampleEventsGrid } from "@/features/platform/sample-events-grid";
+
+// Most pages import the menu from here; it lives in nav-links.ts so client components can use it too.
+export { PLATFORM_NAV_LINKS };
+
+/** "5 on Free, 50 on Team and 150 on Business", from the plans themselves. */
+const EMAIL_AI_LIMITS = new Intl.ListFormat("en-GB").format(MAILER_PLANS.filter((p) => p.onSale).map((p) => `${p.aiPerMonth} on ${p.label}`));
 
 const LIVE_FEATURES = [
   {
@@ -120,6 +129,12 @@ const LIVE_FEATURES = [
     description:
       "Share a time-blocked run of show and the menu — buffet or à la carte, with dietary tags — on a page guests can check right from their phone on the big day.",
   },
+  {
+    icon: Mail,
+    title: "Email campaigns for business",
+    description:
+      `Greetings, invitations and automatic birthday emails for clients and teams, on a separate plan. AI can write the first draft. Monthly AI requests: ${EMAIL_AI_LIMITS}.`,
+  },
 ];
 
 /**
@@ -164,27 +179,6 @@ const FEATURE_GROUPS = [
 ] as const;
 
 /**
- * Shared nav for every platform-level (non-event) page — Pricing,
- * Roles, Template submission, Contact, Privacy, and
- * the Visitor Guide. These pages have no #hero/#details/... sections,
- * so they must never fall back to Navbar's default event-page anchors
- * (see components/layout/navbar.tsx's NAV_LINKS) — that mismatch used
- * to leave every platform page's header pointing at anchors that don't
- * exist on it.
- */
-export const PLATFORM_NAV_LINKS = [
-  // one entry for both design galleries: wedding designs and the other sample events are tabs on it (DesignTabs)
-  { label: "Designs", href: weddingDesignsHref },
-  { label: "Corporate", href: "/corporate" },
-  { label: "AI Image Tool", href: "/ai-invitation-image" },
-  { label: "Build RSVP / Form", href: "/forms/new" },
-  { label: "Discover", href: "/discover" },
-  { label: "Templates", href: "/templates/submit" },
-  { label: "Who Can Do What", href: "/roles" },
-  { label: "Contact", href: "/contact" },
-] as const;
-
-/**
  * The platform's own marketing/info content — not tied to any one
  * event. Rendered as the site root (app/page.tsx) now that the platform
  * is positioned for multiple clients rather than one event; the
@@ -199,9 +193,13 @@ export async function PlatformMarketingContent() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin transparentUntilScroll>
       <div className="bg-navy-950 pb-24 pt-32 text-ivory-50 sm:pt-40">
         <div className="mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-          <Reveal>
+          {/* Not in <Reveal>: that hides the text until JavaScript has loaded, and this is the first thing people see. */}
+          <div>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl">
-              EveryMoment
+              EveryMoment{" "}
+              <span className="mt-3 block text-2xl leading-snug sm:text-3xl lg:text-4xl">
+                Digital invitations, wedding websites &amp; RSVP
+              </span>
             </h1>
             <p className="mt-3 font-display text-xl italic text-gold-300 sm:text-2xl">
               Every Moment Matters.
@@ -234,7 +232,7 @@ export async function PlatformMarketingContent() {
                 Try the free AI Image tool
               </Link>
             </p>
-          </Reveal>
+          </div>
         </div>
       </div>
 

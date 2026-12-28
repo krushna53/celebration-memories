@@ -35,7 +35,7 @@ function load(rel) {
     return name.startsWith('@/') ? load(name.slice(2)) : req(name);
   };
   const out = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX }, fileName: file,
   }).outputText;
   m._compile(out, file);
   return m.exports;
@@ -117,6 +117,8 @@ class FakeDeliveryError extends Error {
 }
 const smtpCalls = [];
 let sendFailure = null;
+// Every company here has agreed to the terms (tests/legal.cjs covers those that haven't).
+db.client.auth = { admin: { getUserById: async (id) => ({ data: { user: { id, app_metadata: { legal_acceptances: [{ version: load('lib/legal').LEGAL_VERSION, at: '2026-12-27T00:00:00Z', via: 'mailer' }] } } }, error: null }) } };
 stubs.set('lib/supabase/admin', { supabaseAdmin: () => db.client });
 stubs.set('services/mailer-email-config/transport', {
   EmailDeliveryError: FakeDeliveryError,

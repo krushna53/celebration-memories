@@ -43,6 +43,8 @@ export interface EmailProviderPreset {
    * to the preset's values.
    */
   apiOnly?: boolean;
+  /** EveryMoment's shared account: the company enters no key or password at all. */
+  noCredential?: boolean;
 }
 
 /** Development only (Mailpit) — listed just before "custom", which must stay last (getProvider's fallback). */
@@ -193,6 +195,29 @@ export const EMAIL_PROVIDERS: readonly EmailProviderPreset[] = [
     limitsNote: "Resend limits sending by plan (the free plan allows 100 emails a day and 3,000 a month) and to a few requests per second.",
     caution: null,
     apiOnly: true,
+  },
+  {
+    id: "shared",
+    label: "EveryMoment sending",
+    // Kept only so the stored row is complete — sent through Resend's API with EveryMoment's own key.
+    host: "smtp.resend.com",
+    port: 465,
+    encryption: "ssl",
+    username: "",
+    usernameHint: "Not needed.",
+    passwordLabel: "Password",
+    passwordHint: "Not needed.",
+    allowsNoAuth: true,
+    spfInclude: null,
+    dkimSelector: "resend",
+    dnsHelp: [
+      "Publish every record listed under \"Your domain\" above, exactly as shown, where your domain's DNS is managed.",
+      "DMARC: a TXT record at _dmarc.yourdomain, e.g. v=DMARC1; p=none; rua=mailto:dmarc@yourdomain.",
+    ],
+    limitsNote: "No email account needed — we send for you, from your own company domain. Your plan sets how many emails you can send each month.",
+    caution: null,
+    apiOnly: true,
+    noCredential: true,
   },
   LOCAL_PROVIDER,
   {

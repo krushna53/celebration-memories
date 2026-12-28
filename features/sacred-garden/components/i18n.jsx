@@ -10,10 +10,10 @@ export function useLang() {
   return useContext(LangCtx);
 }
 
-/** Returns t("key") in the current language (English when no provider is present). */
+/** Returns t("key") in the current language (English when no provider is present); the couple's own `words` win. */
 export function useT() {
-  const { lang } = useContext(LangCtx);
-  return (key) => STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
+  const { lang, words } = useContext(LangCtx);
+  return (key) => words?.[key] ?? STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
 }
 
 /** Compact globe button; tapping it opens the language list above it. */

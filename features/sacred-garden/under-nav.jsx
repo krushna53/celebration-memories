@@ -11,7 +11,7 @@ export default function UnderNav({ children }) {
   const [space, setSpace] = useState({ nav: 66, pad: 66 });
   useLayoutEffect(() => {
     const measure = () => {
-      const header = document.querySelector("body > header");
+      const header = document.querySelector("[data-site-header]");
       const nav = header ? Math.round(header.getBoundingClientRect().height) : 0;
       const top = ref.current ? Math.round(ref.current.getBoundingClientRect().top + window.scrollY) : 0;
       setSpace({ nav, pad: Math.max(0, nav - top) });
@@ -21,5 +21,5 @@ export default function UnderNav({ children }) {
     seen.observe(document.body);
     return () => seen.disconnect();
   }, []);
-  return <div ref={ref} style={{ "--sg-nav": `${space.nav}px`, paddingTop: space.pad }}>{children}</div>;
+  return <div ref={ref} data-under-nav style={{ "--sg-nav": `${space.nav}px`, paddingTop: space.pad }}>{children}</div>;
 }

@@ -18,6 +18,7 @@ import {
   updateSocialCaptionAction,
   type SocialPageData,
 } from "@/features/mailer/social-actions";
+import { LeftOutNote } from "@/features/mailer/components/left-out-note";
 import { Card, ErrorText, Field, inputClasses, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -156,11 +157,13 @@ export function SocialView() {
         <p className="pb-2 text-xs text-navy-700/60">Drafts appear for anyone with a birthday or work anniversary on this day. Nothing is posted until you click Post now.</p>
       </Card>
 
+      {page ? <LeftOutNote people={page.leftOut} /> : null}
+
       {loading && !page ? (
         <p className="flex items-center gap-2 text-sm text-navy-700/60">
           <Loader2 size={15} className="animate-spin" /> Preparing drafts…
         </p>
-      ) : page && page.posts.length === 0 ? (
+      ) : page && page.posts.length === 0 ? page.leftOut.length ? null : (
         <Card>
           <p className="text-sm text-navy-700/70">Nobody has a birthday or work anniversary on {formatMailerDate(date)}.</p>
         </Card>
@@ -171,7 +174,7 @@ export function SocialView() {
       {page ? <CaptionTemplates settings={page.settings} onSaved={(settings) => setPage((p) => (p ? { ...p, settings } : p))} /> : null}
 
       <p className="text-xs text-navy-700/55">
-        Posts are public and show people&rsquo;s names. Make sure your colleagues are happy to be featured.
+        Posts are public and show people&rsquo;s names. Only people who agreed are included.
       </p>
     </div>
   );

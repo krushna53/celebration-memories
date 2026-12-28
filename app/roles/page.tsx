@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 
@@ -7,6 +8,12 @@ import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { BUILDER } from "@/lib/constants";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
+
+export const metadata: Metadata = {
+  title: "What Hosts, Guests and Vendors Can Do | EveryMoment",
+  description:
+    "What each person can do on EveryMoment: guests RSVP and share photos without an account, hosts build and manage the event, vendors list their business.",
+};
 
 interface Persona {
   eyebrow: string;
@@ -121,7 +128,7 @@ export default function RolesPage() {
     <SiteShell honoreeName="EveryMoment" navLinks={PLATFORM_NAV_LINKS} showLogin>
       <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
-          <SectionHeading
+          <SectionHeading as="h1"
             eyebrow="Who Uses This Platform"
             title="One Site, Three Kinds of Access"
             description="Every EveryMoment site works the same way underneath: guests never need an account, hosts get a full dashboard for their own event, and the platform owner keeps the guest-sensitive tools to themselves."

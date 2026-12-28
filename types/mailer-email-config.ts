@@ -11,8 +11,10 @@
  * "local" = Mailpit on this computer, for development only (lib/mailer/email-config/local-smtp.ts).
  * "resend" sends through Resend's HTTP API with the company's own API key
  * (services/mailer-email-config/resend-transport.ts), not SMTP.
+ * "shared" sends through EveryMoment's own Resend account, from the company's
+ * verified domain (services/mailer-email-config/shared-sending.ts).
  */
-export type EmailProviderId = "google" | "microsoft" | "ses" | "sendgrid" | "brevo" | "resend" | "local" | "custom";
+export type EmailProviderId = "google" | "microsoft" | "ses" | "sendgrid" | "brevo" | "resend" | "shared" | "local" | "custom";
 /** "none" (no TLS) is only ever accepted for the local Mailpit provider. */
 export type SmtpEncryption = "ssl" | "starttls" | "none";
 export type ConnectionStatus = "untested" | "ok" | "failed";
@@ -33,6 +35,21 @@ export interface DomainCheck {
   dmarc: DnsRecordCheck;
   overall: DnsRecordStatus;
   checkedAt: string;
+}
+
+/** One DNS record a company publishes to use EveryMoment sending. */
+export interface SharedDomainRecord {
+  type: string;
+  name: string;
+  value: string;
+  priority: number | null;
+  verified: boolean;
+}
+
+export interface SharedDomainView {
+  domain: string;
+  verified: boolean;
+  records: SharedDomainRecord[];
 }
 
 export interface EmailConfigView {
