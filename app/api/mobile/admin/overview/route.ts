@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  * screen. Shape depends on role, same split as the web dashboard:
  * - "client" (Organiser) — scoped to their one event, so this returns
  *   that event's own at-a-glance stats directly.
- * - "owner" (Event Manager) — every active event, so this returns the
+ * - "owner" (Event Manager) — the active events this account itself owns
+ *   (never other customers' events, same rule as the website). Returns the
  *   list; the app calls ../event/[eventId]/overview once they pick one
  *   (see that route for the per-event stats, shared with this one).
  */
@@ -25,8 +26,13 @@ export async function GET(request: Request) {
   }
 
   if (admin.role === "owner") {
-    const events = await listAllActiveEvents();
-    return NextResponse.json({ role: "owner", events: events.map(e => ({ id: e.id, slug: e.slug, honoreeName: e.honoreeName })) });
+    const events = (await listAllActiveEvents()).filter((e) => admin.ownedEventIds.includes(e.id));
+    return NextResponse.json({
+      role: "owner",
+      events: events.map(({ id, slug, honoreeName, eventTitle, category, visibility, createdAt }) => ({
+        id, slug, honoreeName, eventTitle, category, visibility, createdAt,
+      })),
+    });
   }
 
   if (admin.role !== "client" || !admin.eventId) {

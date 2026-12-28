@@ -1,20 +1,19 @@
 import "server-only";
 import { NextResponse } from "next/server";
 
+import { submitRsvpAction } from "@/features/rsvp/actions";
+import type { ConfiguredRsvpValues } from "@/features/rsvp/rsvp-config-fields";
 import { getInviteeByToken } from "@/services/invitees";
-import { submitRsvp } from "@/services/rsvps";
 import { logRsvpStarted } from "@/services/tracking";
-import { rsvpFormSchema } from "@/types/rsvp";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Public, token-gated RSVP submission for the companion mobile app.
- * Mirrors features/rsvp/actions.ts's server action: re-resolves the
- * invitee from the token server-side (the request body's token is the
- * only thing trusted — an inviteeId is never accepted directly), reuses
- * the exact same rsvpFormSchema + submitRsvp used by the web RSVP form
- * so the two clients can never validate differently.
+ * Public, token-gated RSVP submission for the companion mobile app. Goes
+ * through the website's own submitRsvpAction, so the host's custom form,
+ * the confirmation email, host notifications and WhatsApp opt-in apply
+ * here too. That action re-validates everything against the event's form,
+ * and re-resolves the guest from the token (an inviteeId is never accepted).
  */
 export async function POST(request: Request) {
   let body: unknown;
@@ -24,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { token, ...formFields } = (body ?? {}) as { token?: string };
+  const { token, ...values } = (body ?? {}) as { token?: string } & ConfiguredRsvpValues;
   if (!token || typeof token !== "string") {
     return NextResponse.json({ error: "Missing invitation token." }, { status: 400 });
   }
@@ -34,24 +33,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "This invitation link is not valid." }, { status: 404 });
   }
 
-  const parsed = rsvpFormSchema.safeParse(formFields);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Please check the RSVP details." },
-      { status: 422 },
-    );
-  }
-
   await logRsvpStarted(found.event.id, "token");
 
-  try {
-    await submitRsvp(found.invitee.id, parsed.data);
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to save RSVP." },
-      { status: 500 },
-    );
+  const result = await submitRsvpAction(token, values);
+  if (!result.success) {
+    return NextResponse.json({ error: result.error }, { status: 422 });
   }
-
   return NextResponse.json({ success: true });
 }

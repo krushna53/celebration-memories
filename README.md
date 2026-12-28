@@ -65,6 +65,9 @@ a new deploy.
 
 ## Mobile app
 
+A separate native app (Expo) lives in `../mobile-app` and talks to `app/api/mobile/*`.
+It is planned to replace the Capacitor shells below.
+
 The entire site — guest experience and the full `/admin` dashboard — is
 also installable/shippable as a mobile app, without a separate codebase
 to maintain. Two layers, both wrapping the same live deployed site

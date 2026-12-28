@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { currentIpHash, isLockedOut, recordFailure } from "@/services/abuse-guard";
+import { isMobileSessionExpired } from "@/lib/mobile-session";
 import { generateInviteToken } from "@/lib/tokens";
 import type { AdminRole, CurrentAdmin, EventMembership } from "@/services/admin-auth";
 import { listOwnedEventIds } from "@/services/admin-auth";
@@ -160,18 +161,22 @@ export async function loginWithMobileAccessCode(code: string): Promise<MobileLog
   return { success: true, sessionToken, admin: await toCurrentAdmin(data) };
 }
 
-/** Resolves a mobile session token (the app's `Authorization: Bearer <token>` header) back to an admin, bumping last_used_at. Returns null for a missing/invalid/revoked token. */
+/** Resolves a mobile session token (the app's `Authorization: Bearer <token>` header) back to an admin, bumping last_used_at. Returns null for a missing/invalid/revoked token, or one unused for MOBILE_SESSION_IDLE_DAYS. */
 export async function getAdminByMobileSessionToken(token: string): Promise<CurrentAdmin | null> {
   if (!token) return null;
   const client = supabaseAdmin();
 
   const { data, error } = await client
     .from("admin_mobile_sessions")
-    .select("admin_id, admins(id, email, name, role, event_id)")
+    .select("admin_id, last_used_at, admins(id, email, name, role, event_id)")
     .eq("token", token)
-    .maybeSingle<{ admin_id: string; admins: AdminRow | null }>();
+    .maybeSingle<{ admin_id: string; last_used_at: string | null; admins: AdminRow | null }>();
 
   if (error || !data?.admins) return null;
+  if (isMobileSessionExpired(data.last_used_at)) {
+    await client.from("admin_mobile_sessions").delete().eq("token", token);
+    return null;
+  }
 
   void client
     .from("admin_mobile_sessions")

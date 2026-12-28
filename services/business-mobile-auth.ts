@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { currentIpHash, isLockedOut, recordFailure } from "@/services/abuse-guard";
+import { isMobileSessionExpired } from "@/lib/mobile-session";
 import { generateInviteToken } from "@/lib/tokens";
 import type { CurrentBusinessAccount } from "@/services/business-auth";
 
@@ -123,11 +124,15 @@ export async function getBusinessAccountByMobileSessionToken(token: string): Pro
 
   const { data, error } = await client
     .from("business_mobile_sessions")
-    .select("business_account_id, business_accounts(id, email, name, phone)")
+    .select("business_account_id, last_used_at, business_accounts(id, email, name, phone)")
     .eq("token", token)
-    .maybeSingle<{ business_account_id: string; business_accounts: BusinessAccountRow | null }>();
+    .maybeSingle<{ business_account_id: string; last_used_at: string | null; business_accounts: BusinessAccountRow | null }>();
 
   if (error || !data?.business_accounts) return null;
+  if (isMobileSessionExpired(data.last_used_at)) {
+    await client.from("business_mobile_sessions").delete().eq("token", token);
+    return null;
+  }
 
   void client
     .from("business_mobile_sessions")
