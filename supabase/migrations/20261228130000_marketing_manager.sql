@@ -574,6 +574,8 @@ select cron.schedule('marketing-product-discovery', '30 0 * * 1', $$
     url := '<SUPABASE_URL>/functions/v1/product-discovery',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-secret', (select cron_secret from public.marketing_automation_settings)),
-    body := '{}'::jsonb)
+    body := '{}'::jsonb,
+    -- The scan takes about half a minute; pg_net gives up after 5 seconds by default.
+    timeout_milliseconds := 120000)
   where (select enabled from public.marketing_automation_settings);
 $$);
