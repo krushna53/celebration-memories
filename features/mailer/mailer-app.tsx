@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Cake, CalendarDays, FlaskConical, Instagram, Linkedin, Send, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
+import { BarChart3, Cake, CalendarDays, CreditCard, FlaskConical, Instagram, Linkedin, Send, Share2, LayoutDashboard, LayoutTemplate, ListChecks, Loader2, Mail, Palette, Plus, RotateCcw, Settings, Users } from "lucide-react";
 
 import type { MailerMode } from "@/lib/mailer/mode";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { MailerProvider, useMailerStatus } from "@/features/mailer/mailer-provid
 import type { MailerCall } from "@/features/mailer/repository";
 import { MailerNavContext, type MailerView } from "@/features/mailer/mailer-nav";
 import { CampaignsView, DashboardView, NewCampaignTiles } from "@/features/mailer/components/campaigns-view";
+import { PlanBanner } from "@/features/mailer/components/plan-banner";
 import { CampaignEditor } from "@/features/mailer/components/campaign-editor";
 import { CampaignDetail } from "@/features/mailer/components/campaign-detail";
 import { AnalyticsView } from "@/features/mailer/components/analytics-view";
@@ -292,6 +293,15 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <Settings size={16} aria-hidden="true" />
                   Email Settings
                 </Link>
+                {mode === "mock" ? null : (
+                  <Link
+                    href="/account/profile"
+                    className="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-navy-700/70 transition hover:bg-navy-950/[0.03] hover:text-navy-950"
+                  >
+                    <CreditCard size={16} aria-hidden="true" />
+                    Plan &amp; Billing
+                  </Link>
+                )}
               </nav>
               {mode === "mock" ? (
                 <div className="mt-4 hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 md:block">
@@ -316,6 +326,7 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
 
           {/* Main */}
           <main className="min-w-0 flex-1 rounded-2xl bg-white p-4 sm:p-6">
+            {mode === "mock" ? null : <PlanBanner />}
             {mode === "mock" ? (
               <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 md:hidden">
                 <FlaskConical size={14} className="mt-0.5 shrink-0" />

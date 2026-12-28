@@ -18,6 +18,17 @@ function decrypt(value: string) {
   return Buffer.concat([cipher.update(body!), cipher.update(tail!), cipher.final()]).toString("utf8");
 }
 export async function cashfreeSettings() {
+  // Local testing (npm run dev only): sandbox keys in .env.local win over the keys saved in
+  // the shared database, which are the live (production) ones — so a test payment never
+  // charges real money. Production always uses the saved settings.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    process.env.CASHFREE_ENVIRONMENT === "sandbox" &&
+    process.env.CASHFREE_APP_ID &&
+    process.env.CASHFREE_SECRET_KEY
+  ) {
+    return { appId: process.env.CASHFREE_APP_ID, secretKey: process.env.CASHFREE_SECRET_KEY, environment: "sandbox" as const };
+  }
   const { data, error } = await supabaseAdmin().from("cashfree_credentials").select("app_id,secret_ciphertext,environment").eq("id", true).maybeSingle();
   if (error) throw new Error("Cashfree settings are unavailable. Check that the database migration is installed.");
   return data ? { appId: data.app_id as string, secretKey: decrypt(data.secret_ciphertext), environment: data.environment as "sandbox" | "production" } : {

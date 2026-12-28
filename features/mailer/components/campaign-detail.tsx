@@ -136,8 +136,18 @@ export function CampaignDetail({ id }: { id: string }) {
           </strong>{" "}
           (Email Settings: {campaign.delivery.senderLabel}).{" "}
           {campaign.delivery.state === "sending" ? <strong>Still sending — {counts.queued} left in the queue. </strong> : null}
+          {campaign.delivery.mode === "broadcast" ? (
+            <>
+              Sent as one <strong>Resend Broadcast</strong> to the List&rsquo;s Resend Audience
+              {campaign.delivery.broadcastId ? <> (Broadcast id {campaign.delivery.broadcastId})</> : null}. &ldquo;Sent&rdquo; means Resend
+              accepted it for everyone below; opens, clicks and bounces are in your Resend dashboard under Broadcasts.
+            </>
+          ) : (
+            <>
           &ldquo;Sent&rdquo; means your email server accepted the message. Delivery, bounces and clicks aren&rsquo;t tracked yet — check failed
           rows for the reason.
+            </>
+          )}
         </p>
       ) : null}
 

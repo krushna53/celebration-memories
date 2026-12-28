@@ -34,6 +34,9 @@ export class ServerMailerRepository implements MailerRepository {
   saveCampaign = (input: unknown, id?: string) => this.invoke<MailerCampaign>("saveCampaign", input, id);
   deleteCampaign = (id: string) => this.invoke<void>("deleteCampaign", id);
   sendCampaign = (id: string, options?: { senderId?: string | null }) => this.invoke<MailerCampaign>("sendCampaign", id, options?.senderId ?? null);
+  syncListToResend = (listId: string, senderId: string | null) =>
+    this.invoke<{ done: boolean; remaining: number; total: number; unsubscribed: number }>("syncListToResend", listId, senderId);
+  sendCampaignBroadcast = (id: string, senderId: string | null) => this.invoke<MailerCampaign>("sendCampaignBroadcast", id, senderId);
   listSenders = () => this.invoke<MailerSender[]>("listSenders");
   saveAutomationSettings = (settings: unknown) => this.invoke<AutomationSettings>("saveAutomationSettings", settings);
   runAutomations = (options?: { date?: string | null; holidays?: string[] }) => this.invoke<AutomationRunResult>("runAutomations", options?.date ?? null);
@@ -51,6 +54,18 @@ export class ServerMailerRepository implements MailerRepository {
       throw new MailerError("The logo upload didn't go through — check your connection and try again.");
     }
     if (!put.ok) throw new MailerError("The logo upload didn't go through — please try again.");
+    return target.publicUrl;
+  };
+  /** Same as uploadLogo, for a contact's photo. */
+  uploadContactPhoto = async (png: Blob) => {
+    const target = await this.invoke<{ signedUrl: string; publicUrl: string }>("requestContactPhotoUpload", png.size);
+    let put: Response;
+    try {
+      put = await fetch(target.signedUrl, { method: "PUT", headers: { "Content-Type": "image/png" }, body: png });
+    } catch {
+      throw new MailerError("The photo upload didn't go through — check your connection and try again.");
+    }
+    if (!put.ok) throw new MailerError("The photo upload didn't go through — please try again.");
     return target.publicUrl;
   };
   resetDemoData = async () => {

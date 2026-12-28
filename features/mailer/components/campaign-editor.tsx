@@ -11,6 +11,8 @@ import { NetworkLogo } from "@/features/mailer/components/social-previews";
 
 import { CAMPAIGN_KINDS, type CampaignKind, type MailerCampaignInput, type MailerSender } from "@/types/mailer";
 import { resolveAudience } from "@/lib/mailer/audience";
+import { broadcastBlocker } from "@/lib/mailer/broadcast";
+import { MailerError } from "@/features/mailer/repository";
 import { contactDisplayName } from "@/lib/mailer/email";
 import { LOGO_TOKEN, MAILER_TOKENS, renderTokens, tokenValuesFor, unknownTokens } from "@/lib/mailer/tokens";
 import { BUILT_IN_TEMPLATE_IDS } from "@/lib/mailer/seed";
@@ -82,6 +84,9 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   const [senders, setSenders] = useState<MailerSender[] | null>(null);
   const [senderId, setSenderId] = useState<string>("");
   const [sendersError, setSendersError] = useState<string | null>(null);
+  // Live mode, Resend sender, one List: send as a single Resend Broadcast (lib/mailer/broadcast.ts).
+  const [asBroadcast, setAsBroadcast] = useState(true);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const htmlEditor = useRef<HtmlEmailEditorHandle | null>(null);
   // "Also share on" (LinkedIn / Instagram) — only for campaign types that can be public.
@@ -98,6 +103,9 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   };
 
   const audience = useMemo(() => resolveAudience(form.audience, data.contacts, data.lists), [form.audience, data.contacts, data.lists]);
+  const chosenSender = senders?.find((s) => s.id === senderId) ?? null;
+  const broadcastProblem = broadcastBlocker(form, data.lists);
+  const useBroadcast = mode === "live" && Boolean(chosenSender?.canBroadcast) && asBroadcast && !broadcastProblem;
   const event = data.events.find((e) => e.id === form.eventId) ?? null;
   const unknown = unknownTokens([form.subject, form.preheader, form.body, form.ctaLabel].join(" "));
   // The email as the public sees it on LinkedIn / Instagram: no one's name, "Dear friends".
@@ -200,7 +208,22 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
         return;
       }
     }
-    const result = await run((repo) => repo.sendCampaign(campaignId, mode === "live" ? { senderId: senderId || null } : undefined));
+    const listId = form.audience.listIds[0];
+    const result =
+      useBroadcast && listId
+        ? await run(async (repo) => {
+            // Bring the List's Resend Audience up to date (a few contacts per call), then send one Broadcast.
+            for (let round = 0; ; round += 1) {
+              const sync = await repo.syncListToResend(listId, senderId || null);
+              if (sync.done) break;
+              if (round >= 600) throw new MailerError("Syncing the List to Resend is taking too long — try again.");
+              setSyncNote(`Syncing the List to Resend… ${sync.remaining} change${sync.remaining === 1 ? "" : "s"} left`);
+            }
+            setSyncNote("Sending the Broadcast…");
+            return repo.sendCampaignBroadcast(campaignId, senderId || null);
+          })
+        : await run((repo) => repo.sendCampaign(campaignId, mode === "live" ? { senderId: senderId || null } : undefined));
+    setSyncNote(null);
     if (!result.ok) {
       setBusy(null);
       setError(result.error);
@@ -243,7 +266,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
           </button>
           <button type="button" onClick={openSend} disabled={busy !== null} className={primaryButton}>
             {busy === "send" ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-            {posting ? "Posting…" : busy === "send" && mode === "live" ? "Sending…" : mode === "mock" ? "Send (simulated)" : "Send"}
+            {posting ? "Posting…" : busy === "send" && mode === "live" ? (syncNote ?? "Sending…") : mode === "mock" ? "Send (simulated)" : "Send"}
           </button>
         </div>
       </div>
@@ -528,9 +551,39 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
                   ) : null}
                 </div>
               ) : null}
+              {chosenSender?.canBroadcast ? (
+                <div className="rounded-xl border border-navy-950/10 px-3 py-2 text-sm text-navy-800">
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 accent-[var(--color-gold-500)]"
+                      checked={asBroadcast && !broadcastProblem}
+                      disabled={Boolean(broadcastProblem)}
+                      onChange={(e) => setAsBroadcast(e.target.checked)}
+                    />
+                    <span>
+                      <strong className="text-navy-950">Send as a Resend Broadcast</strong>
+                      <span className="block text-navy-700/75">
+                        The List is synced to a Resend Audience, then Resend delivers one Broadcast to everyone in it — best for big groups.
+                        Opens and clicks show in your Resend dashboard.
+                      </span>
+                    </span>
+                  </label>
+                  {broadcastProblem ? <p className="mt-1.5 text-amber-800">{broadcastProblem}</p> : null}
+                </div>
+              ) : null}
               <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
-                <strong>This sends real email</strong> — each person gets their own copy with an unsubscribe link. Keep this page open
-                until it finishes.
+                {useBroadcast ? (
+                  <>
+                    <strong>This sends real email</strong> as one Resend Broadcast, with Resend&rsquo;s unsubscribe link. Keep this page open
+                    while the List syncs.
+                  </>
+                ) : (
+                  <>
+                    <strong>This sends real email</strong> — each person gets their own copy with an unsubscribe link. Keep this page open
+                    until it finishes.
+                  </>
+                )}
               </p>
             </div>
           ) : null}

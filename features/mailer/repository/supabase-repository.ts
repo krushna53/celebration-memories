@@ -33,6 +33,8 @@ export class SupabaseMailerRepository implements MailerRepository {
   saveCampaign = async () => notReady();
   deleteCampaign = async () => notReady();
   sendCampaign = async () => notReady();
+  syncListToResend = async () => notReady();
+  sendCampaignBroadcast = async () => notReady();
   listSenders = async () => notReady();
   saveAutomationSettings = async () => notReady();
   runAutomations = async () => notReady();
@@ -41,5 +43,6 @@ export class SupabaseMailerRepository implements MailerRepository {
   resetAutomationDay = async () => notReady();
   saveBrandSettings = async () => notReady();
   uploadLogo = async () => notReady();
+  uploadContactPhoto = async () => notReady();
   resetDemoData = async () => notReady();
 }

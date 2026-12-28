@@ -14,6 +14,8 @@ import {
   sendCampaignLive,
 } from "@/services/mailer/live-mailer";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
+import { createContactPhotoUpload } from "@/services/mailer/contact-photo";
+import { sendCampaignBroadcastLive, syncListToResendLive } from "@/services/mailer/resend-broadcast";
 
 /**
  * The one entry point both live-mode Server Actions share (the admin page's
@@ -46,8 +48,17 @@ export async function handleMailerCall(
     if (method === "sendCampaign") {
       return { success: true, data: await sendCampaignLive(tenantId, args[0], args[1] ?? null, await appOrigin()) };
     }
+    if (method === "syncListToResend") {
+      return { success: true, data: await syncListToResendLive(tenantId, args[0], args[1] ?? null) };
+    }
+    if (method === "sendCampaignBroadcast") {
+      return { success: true, data: await sendCampaignBroadcastLive(tenantId, args[0], args[1] ?? null) };
+    }
     if (method === "requestLogoUpload") {
       return { success: true, data: await createMailerLogoUpload(tenantId, args[0]) };
+    }
+    if (method === "requestContactPhotoUpload") {
+      return { success: true, data: await createContactPhotoUpload(tenantId, args[0]) };
     }
     if (method === "runAutomations") {
       return { success: true, data: await runAutomationsLive(tenantId, { date: args[0] ?? null, origin: await appOrigin() }) };

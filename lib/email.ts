@@ -489,3 +489,26 @@ export async function sendClientEventInvitation(to: string, eventTitle: string, 
     return false;
   }
 }
+
+/** Event Mailer: the plan (or free trial) ends soon — sent once per period by the daily job (services/mailer/subscription.ts). */
+export async function sendMailerRenewalReminder(input: {
+  to: string;
+  name: string;
+  planName: string;
+  trial: boolean;
+  endsOn: string;
+  renewUrl: string;
+}): Promise<void> {
+  const what = input.trial ? "free trial" : `${input.planName} plan`;
+  await sendEmail({
+    to: input.to,
+    subject: `Your Event Mailer ${what} ends on ${input.endsOn} — ${SITE_NAME}`,
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p>Your EveryMoment Event Mailer <strong>${escapeHtml(what)}</strong> ends on <strong>${escapeHtml(input.endsOn)}</strong>.</p>
+      <p>After that, campaigns, birthday and anniversary emails and social posts pause until you ${input.trial ? "choose a plan" : "renew"}. Your contacts and campaigns stay saved.</p>
+      <p><a href="${escapeHtml(input.renewUrl)}" style="display:inline-block;background:#ff6b57;color:#fff;padding:10px 20px;border-radius:999px;text-decoration:none;font-weight:600;">${input.trial ? "Choose a plan" : "Renew now"}</a></p>
+      <p style="color:#888;font-size:12px;">Each payment adds 30 days. Paying early adds them after the days you have left.</p>
+    `,
+  });
+}

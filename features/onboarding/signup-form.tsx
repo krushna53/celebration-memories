@@ -21,9 +21,16 @@ const labelClasses = "text-xs uppercase tracking-[0.15em] text-ivory-100/60";
  * Event Mailer dashboard; an Event Owner on the event wizard
  * (lib/signup-role.ts).
  */
-export function SignupForm({ captchaSiteKey }: { captchaSiteKey: string | null }) {
+export function SignupForm({
+  captchaSiteKey,
+  initialRole = null,
+}: {
+  captchaSiteKey: string | null;
+  /** Pre-selected role, e.g. from /signup?role=business_owner (email campaign landing page). */
+  initialRole?: SignupRole | null;
+}) {
   const router = useRouter();
-  const [role, setRole] = useState<SignupRole | null>(null);
+  const [role, setRole] = useState<SignupRole | null>(initialRole);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

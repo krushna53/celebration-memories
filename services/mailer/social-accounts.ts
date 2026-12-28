@@ -4,6 +4,7 @@ import type { SocialAccountView, SocialProvider } from "@/lib/mailer/social";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerTenantDoc } from "@/services/mailer-firestore";
 import { credentialKeysFromEnv, decryptCredential, encryptCredential } from "@/services/mailer-email-config/secret-box";
+import { requireSocialRoom } from "@/services/mailer/subscription";
 
 /**
  * The company's connected LinkedIn profile and Instagram business account
@@ -363,6 +364,7 @@ const expiry = (seconds: unknown) => (typeof seconds === "number" && seconds > 0
 
 /** Swaps the OAuth code for a token, reads the account name, and stores it encrypted. */
 export async function completeConnection(tenantId: string, provider: SocialProvider, code: string, origin: string, fetcher: typeof fetch = fetch): Promise<SocialAccountView> {
+  await requireRoomFor(tenantId, provider);
   const keys = await appKeys(provider, tenantId);
   if (!keys) throw new MailerError("This network isn't set up on the server yet.");
   const ig = provider === "instagram" ? await instagramSettings(tenantId) : null;
@@ -422,6 +424,7 @@ async function storeAccount(tenantId: string, account: Omit<StoredAccount, "conn
  * through the login popup. The token is checked against Meta before it's saved.
  */
 export async function connectInstagramWithToken(tenantId: string, input: unknown, fetcher: typeof fetch = fetch): Promise<SocialAccountView> {
+  await requireRoomFor(tenantId, "instagram");
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const token = field(raw.token);
   const hint = field(raw.accountId);
@@ -579,6 +582,18 @@ async function findInstagramAccount(
     details = ` [dev: ${JSON.stringify(info)}]`;
   }
   throw new MailerError(`Connected to Meta, but no Instagram business account was shared. Check that the login configuration includes your Instagram account, then connect again.${details}`);
+}
+
+/** Plan limit on connected accounts (lib/mailer/plans.ts). Reconnecting a network already connected is always allowed. */
+async function requireRoomFor(tenantId: string, provider: SocialProvider): Promise<void> {
+  let connected = 0;
+  for (const p of ["linkedin", "instagram"] as SocialProvider[]) {
+    const snap = await accountRef(tenantId, p).get();
+    if (!snap.exists) continue;
+    if (p === provider) return;
+    connected += 1;
+  }
+  await requireSocialRoom(tenantId, connected);
 }
 
 export async function listSocialAccounts(tenantId: string): Promise<SocialAccountView[]> {

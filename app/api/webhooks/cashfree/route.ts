@@ -3,6 +3,8 @@ import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
 import { reconcilePlanOrder } from "@/services/plan-orders";
 import { reconcileWeddingPublication, weddingOrderPrefix } from "@/services/wedding-publication-orders";
+import { localMailerOrderId, MAILER_ORDER_PREFIX } from "@/lib/mailer/plans";
+import { reconcileMailerOrder } from "@/services/mailer/subscription";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
  if (Number(request.headers.get("content-length")) > 100_000) return new Response("Too large",{status:413});
@@ -15,6 +17,11 @@ export async function POST(request: Request) {
   const remoteId = payload?.data?.order?.order_id;
   if (typeof remoteId === "string" && remoteId.startsWith(weddingOrderPrefix)) {
    await reconcileWeddingPublication(remoteId.slice(weddingOrderPrefix.length));
+   return NextResponse.json({received:true});
+  }
+  if (typeof remoteId === "string" && remoteId.startsWith(MAILER_ORDER_PREFIX)) {
+   const mailerId = localMailerOrderId(remoteId);
+   if (mailerId) await reconcileMailerOrder(mailerId);
    return NextResponse.json({received:true});
   }
   const id=typeof remoteId === "string" ? localOrderId(remoteId) : null;

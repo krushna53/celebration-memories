@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { configuredBackendName } from "@/services/mailer-email-config/backend";
 import { appOrigin } from "@/services/mailer/live-call";
 import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
+import { sendRenewalReminders } from "@/services/mailer/subscription";
 
 /**
  * Event Mailer automations — birthday greetings, HR birthday reminders and
@@ -30,8 +31,14 @@ async function handle(req: Request) {
   }
 
   try {
-    const result = await runAutomationsForAllTenants(await appOrigin());
-    return NextResponse.json({ success: true, ...result });
+    const origin = await appOrigin();
+    const result = await runAutomationsForAllTenants(origin);
+    // Plan / trial ending soon (once per period; harmless on every run).
+    const reminders = await sendRenewalReminders(origin).catch((err) => {
+      console.error("mailer renewal reminders failed:", { name: (err as Error)?.name });
+      return 0;
+    });
+    return NextResponse.json({ success: true, ...result, reminders });
   } catch (err) {
     console.error("mailer-automations cron failed:", { name: (err as Error)?.name });
     return NextResponse.json({ success: false, error: "Job failed" }, { status: 500 });

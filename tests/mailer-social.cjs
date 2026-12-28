@@ -9,7 +9,11 @@ const ts = require('typescript');
 
 const root = path.join(__dirname, '..');
 
-function makeLoader(stubs = {}) {
+// Plan limits (services/mailer/subscription.ts) need Supabase — tested in tests/mailer-plans.cjs; here every account may post.
+const OPEN_PLAN = { requireSocialRoom: async () => {}, requireActivePlan: async () => {} };
+
+function makeLoader(extra = {}) {
+  const stubs = { 'services/mailer/subscription': OPEN_PLAN, ...extra };
   const cache = new Map();
   function load(rel) {
     if (stubs[rel]) return stubs[rel];

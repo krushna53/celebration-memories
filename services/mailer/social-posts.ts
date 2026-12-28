@@ -29,6 +29,7 @@ import { contactDisplayName } from "@/lib/mailer/email";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerFirestore, mailerTenantDoc } from "@/services/mailer-firestore";
 import { graphBase, socialCredentials } from "@/services/mailer/social-accounts";
+import { requireActivePlan } from "@/services/mailer/subscription";
 import { createCampaignCard, createSocialCard, ownCampaignImage, removeSocialCard, type CampaignCardInput, type CardInput } from "@/services/mailer/social-card";
 
 /**
@@ -403,6 +404,7 @@ async function postStored<T extends { targets: Targets }>(
 
 /** Publishes a birthday / anniversary draft to the chosen networks (each network at most once). */
 export async function publishSocialPost(tenantId: string, id: string, networks: SocialProvider[], fetcher: typeof fetch = fetch): Promise<SocialPost> {
+  await requireActivePlan(tenantId);
   const ref = postsCol(tenantId).doc((await getPost(tenantId, id)).id);
   return postStored<SocialPost>(
     tenantId,
@@ -525,6 +527,7 @@ export async function saveCampaignSocialPost(
 
 /** Posts a campaign's saved post to the chosen networks (each network at most once). */
 export async function publishCampaignSocialPost(tenantId: string, campaignId: string, networks: SocialProvider[], fetcher: typeof fetch = fetch): Promise<CampaignSocialPost> {
+  await requireActivePlan(tenantId);
   const ref = campaignRef(tenantId, campaignId);
   return postStored<CampaignSocialPost>(
     tenantId,
