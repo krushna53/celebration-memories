@@ -17,7 +17,12 @@ export interface MarketingToolDeps {
   rpc: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
   /** Whether `quote` is really in the text of that live EveryMoment page. */
   quoteIsLive: (url: string, quote: string) => Promise<boolean>;
+  /** A temporary download link for a template reel (/admin/template-reels), or null. */
+  reelVideo: (reelId: string) => Promise<string | null>;
 }
+
+/** Media we made ourselves and never put in Buffer yet. */
+const TEMPLATE_REEL = "template-reel:";
 
 const id = z.string().uuid();
 const pageUrl = z.string().url().regex(/^https:\/\/everymoment\.in(\/|\?|$)/, "must be an https://everymoment.in page");
@@ -105,7 +110,20 @@ export const MARKETING_TOOLS: Record<string, Tool> = {
   claim_post: tool(
     "Call right before creating the post in Buffer. Returns exactly what was approved: use it unchanged. Fails if it isn't approved.",
     z.object({ post_id: id }).strict(),
-    ({ post_id }, deps) => deps.rpc("marketing_claim_post", { target: post_id }),
+    async ({ post_id }, deps) => {
+      const post = (await deps.rpc("marketing_claim_post", { target: post_id })) as { media?: { type: string; asset_id: string }[] };
+      const files = await Promise.all((post.media ?? []).map(async (file) => {
+        if (!file.asset_id.startsWith(TEMPLATE_REEL)) return file;
+        const url = await deps.reelVideo(file.asset_id.slice(TEMPLATE_REEL.length));
+        if (!url) {
+          // Give the claim back, so the post isn't stuck.
+          await deps.rpc("marketing_record_failure", { target: post_id, message: "The template reel's video could not be found." });
+          throw new MarketingToolError("The template reel's video could not be found. Leave this post for the owner.");
+        }
+        return { type: file.type, url, upload_to_buffer_first: true };
+      }));
+      return { ...post, media: files };
+    },
   ),
   record_scheduled: tool(
     "Record the Buffer post id after Buffer accepted a claimed post.",
@@ -132,6 +150,7 @@ export const MARKETING_TOOLS: Record<string, Tool> = {
 const INSTRUCTIONS =
   "EveryMoment's marketing manager. Start with get_weekly_brief. Drafts wait for the owner at https://everymoment.in/admin/marketing; you cannot approve them. " +
   "To schedule: list_approved_posts, then for each one claim_post → create it in Buffer exactly as returned → record_scheduled (or record_failure). " +
+  "Media marked upload_to_buffer_first is our own reel: upload that url with Buffer's upload_asset and use the asset id it returns. " +
   "If maybe_already_created is true, look for it in Buffer first and record it instead of creating it again.";
 
 const text = (value: unknown, isError = false) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value ?? { ok: true }) }], isError });

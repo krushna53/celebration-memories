@@ -142,6 +142,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin/pricing-settings", label: "Pricing Settings", icon: Tags, group: "Platform" },
   { href: "/admin/platform-video", label: "Feature Video", icon: Video, group: "Platform" },
   { href: "/admin/marketing", label: "AI Marketing Manager", icon: Megaphone, group: "Platform" },
+  { href: "/admin/template-reels", label: "Template Reels", icon: Clapperboard, group: "Platform" },
   { href: "/admin/whatsapp", label: "WhatsApp API", icon: MessagesSquare, group: "Platform" },
   { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareHeart, group: "Platform" },
   { href: "/admin/promo-codes", label: "Promo Codes", icon: Ticket, group: "Payments" },
