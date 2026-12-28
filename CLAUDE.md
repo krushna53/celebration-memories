@@ -509,6 +509,14 @@ connector. Both approval gates live in the database
 (`20261228130000_marketing_manager.sql`); never bypass `marketing_claim_post`.
 No paid video provider is connected yet. Details: `docs/marketing-manager.md`.
 
+### Template showcase reels (added 2026-12-28)
+
+Owner-only `/admin/template-reels`: approving a wedding design queues a
+laptop and a phone reel, made by `scripts/template-reels/worker.mjs` (runs on
+a computer with Chrome + ffmpeg, not on Netlify) from the real design page.
+Finished videos never change; edits are new takes. Scheduling hands over to
+the AI Marketing Manager (`template-reel:<id>` media). `docs/template-reels.md`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a

@@ -46,7 +46,7 @@ test('page text is compared the way a reader sees it', () => {
 
 function connector({ live = true, rpc = async () => ({ ok: true }) } = {}) {
   const calls = [];
-  const deps = { rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }, quoteIsLive: async () => live };
+  const deps = { rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }, quoteIsLive: async () => live, reelVideo: async (id) => (id === 'gone' ? null : `https://files.example/${id}`) };
   const call = async (name, args) => (await handleMarketingMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, deps));
   return { calls, call, deps };
 }
@@ -88,4 +88,19 @@ test('a refusal is explained to Claude; a server fault is not', async () => {
   assert.match((await refused.call('claim_post', { post_id: id })).result.content[0].text, /not approved/);
   const broken = connector({ rpc: async () => { throw new Error('db down'); } });
   await assert.rejects(broken.call('claim_post', { post_id: id }), /db down/);
+});
+
+test('claiming a template reel hands over a link to upload, or gives the claim back', async () => {
+  const run = async (asset) => {
+    const calls = [];
+    const deps = { quoteIsLive: async () => true, reelVideo: async (id) => (id === 'gone' ? null : `https://files.example/${id}`),
+      rpc: async (name) => { calls.push(name); return name === 'marketing_claim_post' ? { caption: 'c', media: [{ type: 'video', asset_id: asset }] } : null; } };
+    const reply = await handleMarketingMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'claim_post', arguments: { post_id: '3f2b8c1e-5d4a-4c7b-9e1f-2a6d8b0c4e5f' } } }, deps);
+    return { calls, isError: reply.result.isError, text: reply.result.content[0].text };
+  };
+  assert.deepEqual(JSON.parse((await run('template-reel:r1')).text).media, [{ type: 'video', url: 'https://files.example/r1', upload_to_buffer_first: true }]);
+  assert.deepEqual(JSON.parse((await run('buffer-asset')).text).media, [{ type: 'video', asset_id: 'buffer-asset' }]);
+  const gone = await run('template-reel:gone');
+  assert.equal(gone.isError, true);
+  assert.deepEqual(gone.calls, ['marketing_claim_post', 'marketing_record_failure']);
 });
