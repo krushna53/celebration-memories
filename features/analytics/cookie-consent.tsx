@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -35,6 +35,7 @@ function loadClarity(projectId: string) {
 export function CookieConsent() {
   const pathname = usePathname();
   const [asking, setAsking] = useState(false);
+  const bar = useRef<HTMLElement>(null);
 
   useEffect(() => {
     // Template previews sit in an iframe: the page around them asks.
@@ -52,6 +53,23 @@ export function CookieConsent() {
     window.addEventListener(COOKIE_SETTINGS_EVENT, reopen);
     return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, reopen);
   }, [pathname]);
+
+  // The bar sits over the chat button, so floating widgets move up by its height (app/globals.css).
+  useEffect(() => {
+    const el = bar.current;
+    if (!asking || !el) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--cookie-bar", `${el.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    root.dataset.cookieBar = "";
+    return () => {
+      observer.disconnect();
+      delete root.dataset.cookieBar;
+      root.style.removeProperty("--cookie-bar");
+    };
+  }, [asking]);
 
   function choose(choice: CookieChoice) {
     try {
@@ -73,7 +91,7 @@ export function CookieConsent() {
   if (!asking) return null;
   const button = "min-h-11 flex-1 rounded-full border border-navy-950 bg-white px-5 text-sm font-medium text-navy-950 hover:bg-ivory-100 sm:flex-none";
   return (
-    <section aria-label="Cookie settings" className="fixed inset-x-0 bottom-0 z-[60] border-t border-navy-950/10 bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+    <section ref={bar} aria-label="Cookie settings" className="fixed inset-x-0 bottom-0 z-[60] border-t border-navy-950/10 bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
       <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
         <p className="flex-1 text-sm leading-relaxed text-navy-700">
           May we use Microsoft Clarity to see how people use this site? It sets cookies and records clicks and scrolling. The site works the same if you decline.{" "}

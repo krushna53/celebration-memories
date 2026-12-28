@@ -2,7 +2,7 @@
 // /weddings/reels/stories), wedding demos and the FAQ. Moved from krushna-53-invitations; its code lives in
 // features/invite-studio. Everything here renders inside .invite-studio, the only place studio.css applies.
 import "@/features/invite-studio/styles";
-import SupportChat from "@/features/invite-studio/components/SupportChat";
+import StudioChat from "@/features/invite-studio/components/StudioChat";
 
 export const metadata = {
   title: "EveryMoment Wedding — Wedding invitations & video reels",
@@ -13,9 +13,9 @@ export const viewport = { themeColor: "#1e1b4b" };
 
 export default function InviteStudioLayout({ children }) {
   return (
-    <div className="invite-studio">
-      {children}
-      <SupportChat />
-    </div>
+    <>
+      <div className="invite-studio">{children}</div>
+      <StudioChat />
+    </>
   );
 }
