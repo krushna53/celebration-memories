@@ -21,6 +21,8 @@ export interface MailerPlan {
   priceInr: number;
   maxContacts: number;
   emailsPerMonth: number;
+  /** AI requests a month: emails, posts and greetings written with AI, and new AI holiday searches. */
+  aiPerMonth: number;
   /** "shared" = EveryMoment's Resend account; "own" = the company's own Resend account. */
   resend: "shared" | "own";
   /** False: customers can't see or buy it; the owner can still assign it by hand. */
@@ -28,12 +30,12 @@ export interface MailerPlan {
 }
 
 export const MAILER_PLANS: readonly MailerPlan[] = [
-  { id: "free", label: "Free", priceInr: 0, maxContacts: 50, emailsPerMonth: 50, resend: "shared", onSale: true },
-  { id: "team", label: "Team", priceInr: 399, maxContacts: 250, emailsPerMonth: 1_000, resend: "shared", onSale: true },
-  { id: "business", label: "Business", priceInr: 699, maxContacts: 500, emailsPerMonth: 3_000, resend: "shared", onSale: true },
+  { id: "free", label: "Free", priceInr: 0, maxContacts: 50, emailsPerMonth: 50, aiPerMonth: 5, resend: "shared", onSale: true },
+  { id: "team", label: "Team", priceInr: 399, maxContacts: 250, emailsPerMonth: 1_000, aiPerMonth: 50, resend: "shared", onSale: true },
+  { id: "business", label: "Business", priceInr: 699, maxContacts: 500, emailsPerMonth: 3_000, aiPerMonth: 150, resend: "shared", onSale: true },
   // Sold with the company's own Resend account; see SHARED_EMAILS_MAX for its shared sending.
   // Off sale until campaigns can pass 300 people and a company's data can pass 900 KB (docs/mailer-plans.md).
-  { id: "premium", label: "Premium", priceInr: 999, maxContacts: 2_000, emailsPerMonth: 50_000, resend: "own", onSale: false },
+  { id: "premium", label: "Premium", priceInr: 999, maxContacts: 2_000, emailsPerMonth: 50_000, aiPerMonth: 150, resend: "own", onSale: false },
 ];
 
 /**
@@ -122,6 +124,8 @@ export interface MailerPlanUsage {
   contacts: number;
   /** Emails counted this month (sent, or being sent right now). */
   emails: number;
+  /** AI requests counted this month. */
+  ai: number;
   /** "2026-12", India time. */
   month: string;
   /** False while MAILER_PLAN_LIMITS is off: only shared sending is limited then. */
@@ -152,6 +156,10 @@ export function emailLimitMessage(plan: MailerPlan, provider: EmailProviderId, u
     return `EveryMoment sending covers ${n(allowance)} emails a month and has ${n(left)} left — this needs ${n(wanted)}. Add your own Resend account in Email Settings to use your ${plan.label} plan's ${n(plan.emailsPerMonth)}.`;
   }
   return `Your ${plan.label} plan includes ${n(plan.emailsPerMonth)} emails a month and has ${n(left)} left — this needs ${n(wanted)}. Send to fewer people, wait for next month or ${moreRoom(plan)}.`;
+}
+
+export function aiLimitMessage(plan: MailerPlan): string {
+  return `You've used all ${n(plan.aiPerMonth)} AI requests in your ${plan.label} plan this month. You can still write it yourself, wait for next month or ${moreRoom(plan)}.`;
 }
 
 export function contactLimitMessage(plan: MailerPlan, before: number, after: number): string {

@@ -70,7 +70,7 @@ const snapOf = (ref) => {
   const data = docs.has(ref.path) ? structuredClone(docs.get(ref.path)) : undefined;
   return { id: ref.id, ref, exists: data !== undefined, data: () => data, get: (f) => get(data, f) };
 };
-const write = { set: (r, v) => docs.set(r.path, structuredClone(v)), update: (r, v) => { if (!docs.has(r.path)) throw new Error('missing'); docs.set(r.path, { ...docs.get(r.path), ...structuredClone(v) }); }, delete: (r) => docs.delete(r.path) };
+const write = { set: (r, v, o) => docs.set(r.path, { ...(o?.merge ? docs.get(r.path) : null), ...structuredClone(v) }), update: (r, v) => { if (!docs.has(r.path)) throw new Error('missing'); docs.set(r.path, { ...docs.get(r.path), ...structuredClone(v) }); }, delete: (r) => docs.delete(r.path) };
 function collection(p, filters = []) {
   const list = () => [...docs.keys()].filter((k) => k.startsWith(`${p}/`) && !k.slice(p.length + 1).includes('/')).map((k) => snapOf(doc(k)))
     .filter((s) => filters.every(([f, op, v]) => (op === '==' ? s.get(f) === v : op === 'array-contains' ? (s.get(f) ?? []).includes(v) : op === '<' ? s.get(f) < v : s.get(f) >= v)));
@@ -96,19 +96,19 @@ function doc(p) {
   return ref;
 }
 function writer(ops) {
-  return Object.fromEntries(['set', 'update', 'delete'].map((k) => [k, (r, v) => void ops.push([k, r, v])]));
+  return Object.fromEntries(['set', 'update', 'delete'].map((k) => [k, (r, v, o) => void ops.push([k, r, v, o])]));
 }
 const db = {
   recursiveDelete: async (ref) => { for (const k of [...docs.keys()]) if (k === ref.path || k.startsWith(`${ref.path}/`)) docs.delete(k); },
   collection: (p) => collection(p),
   getAll: async (...refs) => refs.filter((r) => r.path).map(snapOf),
-  batch: () => { const ops = []; return { ...writer(ops), commit: async () => ops.forEach(([k, r, v]) => write[k](r, v)) }; },
+  batch: () => { const ops = []; return { ...writer(ops), commit: async () => ops.forEach(([k, r, v, o]) => write[k](r, v, o)) }; },
   runTransaction(fn) {
     const run = lock.then(async () => {
       const ops = [];
       const read = (fnRead) => async (...a) => { if (ops.length) throw new Error('Firestore transactions require all reads to be executed before all writes.'); return fnRead(...a); };
       const result = await fn({ ...writer(ops), get: read(async (r) => snapOf(r)), getAll: read(async (...rs) => rs.map(snapOf)) });
-      ops.forEach(([k, r, v]) => write[k](r, v));
+      ops.forEach(([k, r, v, o]) => write[k](r, v, o));
       return result;
     });
     lock = run.catch(() => {});

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 
 import { ADD_ONS, EVENT_PLAN_CARDS, ORGANISER_PLANS } from "@/features/pricing/plan-data";
+import { MAILER_PLANS } from "@/lib/mailer/plans";
 import { cn } from "@/lib/utils";
 
 const ORGANISER_WHATSAPP_URL =
@@ -47,6 +48,24 @@ export function EventPricingPlans() {
         </article>)}
       </div>
       <p className="mt-4 text-center text-xs text-navy-700">Organiser plans are set up with you directly while self-serve sign-up is being built. Annual billing saves about two months.</p>
+    </section>
+
+    <section id="email-campaigns" className="mt-14 scroll-mt-24" aria-labelledby="email-plans-heading">
+      <div className="text-center">
+        <p className="text-xs uppercase tracking-[0.3em] text-gold-600">For businesses</p>
+        <h2 id="email-plans-heading" className="mt-2 font-display text-2xl text-navy-950 sm:text-3xl">Email Campaigns</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-sm text-navy-700">Greetings, invitations and automatic birthday emails for your clients and team. A separate plan from your event page.</p>
+      </div>
+      <div className="mt-7 grid gap-5 md:grid-cols-3">
+        {MAILER_PLANS.filter(plan => plan.onSale).map((plan) => <article key={plan.id} className="rounded-2xl border border-navy-950/10 bg-white p-6">
+          <h3 className="font-display text-xl text-navy-950">{plan.label}</h3>
+          <p className="mt-3 font-display text-2xl text-navy-950">₹{plan.priceInr.toLocaleString("en-IN")}<span className="ml-1 font-sans text-sm text-navy-700">/ month</span></p>
+          <ul className="mt-5 space-y-2.5 text-sm text-navy-700">
+            {[`Up to ${plan.maxContacts.toLocaleString("en-IN")} contacts`, `${plan.emailsPerMonth.toLocaleString("en-IN")} emails a month`, `${plan.aiPerMonth.toLocaleString("en-IN")} AI requests a month`].map(feature => <li key={feature} className="flex gap-2"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gold-600"/>{feature}</li>)}
+          </ul>
+        </article>)}
+      </div>
+      <p className="mt-4 text-center text-xs text-navy-700">An AI request is one email, post or greeting written with AI, or one new AI holiday search. <Link href="/email-campaigns" className="underline">See Email Campaigns</Link>.</p>
     </section>
 
     <section className="mt-10 rounded-2xl border border-navy-950/10 bg-white p-6" aria-labelledby="add-ons-heading">

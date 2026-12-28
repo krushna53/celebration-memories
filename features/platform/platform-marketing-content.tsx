@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Link2,
   ListChecks,
+  Mail,
   MessageCircle,
   Palette,
   PartyPopper,
@@ -28,6 +29,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { BUILDER, SUPPORT } from "@/lib/constants";
+import { MAILER_PLANS } from "@/lib/mailer/plans";
 import { getPlatformVideoSettings } from "@/services/platform-video-settings";
 import { FeatureVideoSection } from "@/features/platform/feature-video-section";
 import { TestimonialsSection } from "@/features/testimonials/testimonials-section";
@@ -38,6 +40,9 @@ import { SampleEventsGrid } from "@/features/platform/sample-events-grid";
 
 // Most pages import the menu from here; it lives in nav-links.ts so client components can use it too.
 export { PLATFORM_NAV_LINKS };
+
+/** "5 on Free, 50 on Team and 150 on Business", from the plans themselves. */
+const EMAIL_AI_LIMITS = new Intl.ListFormat("en-GB").format(MAILER_PLANS.filter((p) => p.onSale).map((p) => `${p.aiPerMonth} on ${p.label}`));
 
 const LIVE_FEATURES = [
   {
@@ -123,6 +128,12 @@ const LIVE_FEATURES = [
     title: "Event Day schedule & menu",
     description:
       "Share a time-blocked run of show and the menu — buffet or à la carte, with dietary tags — on a page guests can check right from their phone on the big day.",
+  },
+  {
+    icon: Mail,
+    title: "Email campaigns for business",
+    description:
+      `Greetings, invitations and automatic birthday emails for clients and teams, on a separate plan. AI can write the first draft. Monthly AI requests: ${EMAIL_AI_LIMITS}.`,
   },
 ];
 

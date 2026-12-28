@@ -188,10 +188,12 @@ export default function EmailCampaignsPage() {
                   <ul className="mt-4 grid gap-2 text-sm text-navy-700">
                     <li>Up to {plan.maxContacts.toLocaleString("en-IN")} contacts</li>
                     <li>{plan.emailsPerMonth.toLocaleString("en-IN")} emails a month</li>
+                    <li>{plan.aiPerMonth.toLocaleString("en-IN")} AI requests a month</li>
                   </ul>
                 </div>
               ))}
             </div>
+            <p className="mt-4 text-center text-xs text-navy-700">An AI request is one email, post or greeting written with AI, or one new AI holiday search.</p>
           </section>
 
           <section className="mt-16 rounded-3xl border border-gold-500/20 bg-white p-8 sm:p-10" aria-labelledby="start-heading">

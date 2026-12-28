@@ -18,6 +18,8 @@ export interface MailerCompany {
   /** The last paid day, when the company pays online. */
   paidUntil: string | null;
   emails: number;
+  /** AI requests this month. */
+  ai: number;
   /** EveryMoment sending, last 30 days. */
   shared: SendingTotals;
   paused: SendingPause | null;
@@ -41,7 +43,7 @@ export async function listMailerCompanies(): Promise<MailerCompany[]> {
       const doc = mailerTenantDoc(ref.id);
       const [plan, usage, health] = await Promise.all([doc.collection("billing").doc("plan").get(), doc.collection("usage").doc(month).get(), sendingHealth(ref.id)]);
       const account = accounts.get(ref.id)!;
-      return { id: ref.id, email: account.email, name: account.name, plan: currentPlan(plan.data(), Date.now()).id, assigned: plan.exists, paidUntil: (plan.get("paidUntil") as string | undefined) ?? null, emails: Number(usage.get("emails") ?? 0), shared: totalsOf(health.days), paused: health.paused };
+      return { id: ref.id, email: account.email, name: account.name, plan: currentPlan(plan.data(), Date.now()).id, assigned: plan.exists, paidUntil: (plan.get("paidUntil") as string | undefined) ?? null, emails: Number(usage.get("emails") ?? 0), ai: Number(usage.get("ai") ?? 0), shared: totalsOf(health.days), paused: health.paused };
     }),
   );
   return companies.sort((a, b) => Number(Boolean(b.paused)) - Number(Boolean(a.paused)) || a.email.localeCompare(b.email));

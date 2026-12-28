@@ -2,7 +2,7 @@ import "server-only";
 import type { Transaction } from "firebase-admin/firestore";
 
 import type { EmailProviderId } from "@/types/mailer-email-config";
-import { currentPlan, emailAllowance, emailLimitMessage, isMailerPlanId, OWN_RESEND_MESSAGE, usageMonth, type MailerPlan, type MailerPlanId, type PlanRecord } from "@/lib/mailer/plans";
+import { aiLimitMessage, currentPlan, emailAllowance, emailLimitMessage, isMailerPlanId, OWN_RESEND_MESSAGE, usageMonth, type MailerPlan, type MailerPlanId, type PlanRecord } from "@/lib/mailer/plans";
 import { todayIn } from "@/lib/mailer/automations";
 import { addToDay, healthOf, pauseMessage, recentDays, type SendingHealth } from "@/lib/mailer/sending-health";
 import { MailerError } from "@/features/mailer/repository/types";
@@ -12,7 +12,7 @@ import { healthRef } from "@/services/mailer/shared-health";
 /**
  * Which plan a company is on, and how many emails it has used this month:
  *   mailerTenants/{tenantId}/billing/plan        { plan, paidUntil, setBy, setAt }
- *   mailerTenants/{tenantId}/usage/{YYYY-MM}     { emails }
+ *   mailerTenants/{tenantId}/usage/{YYYY-MM}     { emails, ai }
  *
  * Emails are counted BEFORE they're sent (a reservation, in a transaction),
  * so two sends at once can't both use the last of the allowance; ones that
@@ -24,6 +24,7 @@ import { healthRef } from "@/services/mailer/shared-health";
  * Shared sending is always limited. Sending through a company's own account
  * (and the contact limit) is only limited once MAILER_PLAN_LIMITS=on, so
  * plans can be assigned to existing companies before anything is enforced.
+ * AI requests are always limited too: OpenAI bills us for every one.
  */
 
 export function planLimitsOn(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -92,7 +93,7 @@ export async function reserveEmailsIn(tx: Transaction, tenantId: string, wanted:
   const message = wanted <= left ? null : ownResendBlocked ? OWN_RESEND_MESSAGE : emailLimitMessage(plan, options.provider, used, wanted);
   if (message && !options.partial) throw new MailerError(message);
   const granted = Math.min(wanted, left);
-  if (granted > 0) tx.set(ref, { emails: used + granted, updatedAt: new Date().toISOString() });
+  if (granted > 0) tx.set(ref, { emails: used + granted, updatedAt: new Date().toISOString() }, { merge: true });
   const sharedDay = shared && granted > 0 ? todayIn(Date.now()) : null;
   if (sharedDay) {
     const days = recentDays(health.days, sharedDay);
@@ -119,9 +120,43 @@ export async function releaseEmails(reservation: Pick<Reservation, "tenantId" | 
         if (health.days[reservation.sharedDay]) addToDay(health.days, reservation.sharedDay, { sent: -unsent });
         tx.set(healthRef(reservation.tenantId), health);
       }
-      tx.set(ref, { emails: Math.max(0, used - unsent), updatedAt: new Date().toISOString() });
+      tx.set(ref, { emails: Math.max(0, used - unsent), updatedAt: new Date().toISOString() }, { merge: true });
     });
   } catch (err) {
     console.error("[mailer] couldn't give back unsent emails", { name: (err as Error)?.name });
+  }
+}
+
+export async function aiUsed(tenantId: string, month = usageMonth(Date.now())): Promise<number> {
+  return countOf((await usageRef(tenantId, month).get()).get("ai"));
+}
+
+/**
+ * Runs one AI request and counts it against the plan's monthly limit. Like
+ * emails, it's counted first, so requests at the same moment can't share the
+ * last one, and given back when it fails.
+ */
+export async function withAiRequest<T>(tenantId: string, request: () => Promise<T>): Promise<T> {
+  const month = usageMonth(Date.now());
+  const ref = usageRef(tenantId, month);
+  await mailerFirestore().runTransaction(async (tx) => {
+    const [planSnap, usageSnap] = await tx.getAll(planRef(tenantId), ref);
+    const plan = currentPlan(planSnap!.data(), Date.now());
+    const used = countOf(usageSnap!.get("ai"));
+    if (used >= plan.aiPerMonth) throw new MailerError(aiLimitMessage(plan));
+    tx.set(ref, { ai: used + 1, updatedAt: new Date().toISOString() }, { merge: true });
+  });
+  try {
+    return await request();
+  } catch (err) {
+    try {
+      await mailerFirestore().runTransaction(async (tx) => {
+        const used = countOf((await tx.get(ref)).get("ai"));
+        tx.set(ref, { ai: Math.max(0, used - 1), updatedAt: new Date().toISOString() }, { merge: true });
+      });
+    } catch (refundErr) {
+      console.error("[mailer] couldn't give back a failed AI request", { name: (refundErr as Error)?.name });
+    }
+    throw err;
   }
 }

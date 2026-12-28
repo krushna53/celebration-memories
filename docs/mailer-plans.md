@@ -1,11 +1,11 @@
 # Event Mailer plans and EveryMoment sending
 
-| Plan | Price / month | Contacts | Emails / month | Sends through |
-|---|---|---|---|---|
-| Free | ₹0 | 50 | 50 | EveryMoment's shared Resend account |
-| Team | ₹399 | 250 | 1,000 | Shared |
-| Business | ₹699 | 500 | 3,000 | Shared |
-| Premium (off sale for now) | ₹999 | 2,000 | 50,000 | The company's own Resend account, which it pays for |
+| Plan | Price / month | Contacts | Emails / month | AI requests / month | Sends through |
+|---|---|---|---|---|---|
+| Free | ₹0 | 50 | 50 | 5 | EveryMoment's shared Resend account |
+| Team | ₹399 | 250 | 1,000 | 50 | Shared |
+| Business | ₹699 | 500 | 3,000 | 150 | Shared |
+| Premium (off sale for now) | ₹999 | 2,000 | 50,000 | 150 | The company's own Resend account, which it pays for |
 
 The numbers live in `lib/mailer/plans.ts`.
 
@@ -20,7 +20,7 @@ The numbers live in `lib/mailer/plans.ts`.
    secret in `MAILER_SHARED_RESEND_WEBHOOK_SECRET`. Without it nothing below under
    "Bounces" happens.
 4. Companies pay online (below), or you assign plans at `/admin/mailer-plans`. A company without one is treated as Free.
-5. Then set `MAILER_PLAN_LIMITS=on`. Until then only shared sending is limited.
+5. Then set `MAILER_PLAN_LIMITS=on`. Until then only shared sending and AI requests are limited.
 
 ## How it works
 
@@ -30,6 +30,10 @@ The numbers live in `lib/mailer/plans.ts`.
   (`services/mailer-email-config/shared-sending.ts`).
 - **Counting:** emails are counted before sending, in a transaction, and failures
   are given back (`services/mailer/plan-usage.ts`). Months follow India time.
+- **AI requests:** each email, post or greeting written with AI, and each new AI holiday
+  search, counts as one (`withAiRequest` in `services/mailer/plan-usage.ts`). Always limited,
+  whatever `MAILER_PLAN_LIMITS` says; failed ones are given back; the owner has no limit.
+  Holiday searches also keep their limit of 10 a day.
 - **Over the limit:** a campaign is refused whole and stays a draft. Automatic
   emails send what fits and log the rest as failed.
 - **Premium:** shared sending is capped at 3,000 emails a month for every plan,

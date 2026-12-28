@@ -96,6 +96,9 @@ export function MailerPlansManager({ companies, payments }: { companies: MailerC
                 <p>
                   {n(c.emails)} of {n(mailerPlan(c.plan).emailsPerMonth)} emails
                 </p>
+                <p>
+                  {n(c.ai)} of {n(mailerPlan(c.plan).aiPerMonth)} AI requests
+                </p>
                 {c.shared.sent > 0 || c.paused ? (
                   <p className={c.paused ? "text-xs font-medium text-red-700" : "text-xs text-navy-700/60"}>
                     {c.paused ? `Paused (${c.paused.reason === "manual" ? "by you" : c.paused.reason === "bounces" ? "bounces" : "spam reports"}) · ` : ""}

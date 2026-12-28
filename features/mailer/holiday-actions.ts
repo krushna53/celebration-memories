@@ -1,6 +1,8 @@
 "use server";
 
 import { mailerAccount } from "@/services/mailer/terms-gate";
+import { withAiRequest } from "@/services/mailer/plan-usage";
+import { getMailerMode } from "@/lib/mailer/mode";
 import {
   cleanSaveInput,
   isCountryCode,
@@ -88,7 +90,7 @@ export interface AiHolidaySearch {
  * "Fetch with AI": searches the web for the official holiday list of the
  * year (lib/holidays-ai.ts). A search from the last 24 hours for the same
  * country/year/state is reused; new searches count towards the company's
- * daily limit (the platform owner has none).
+ * daily limit and its plan's monthly AI limit (the platform owner has neither).
  */
 export async function fetchHolidaysWithAiAction(input: { year: number; countryCode: string; stateCode: string | null; refresh?: boolean }): Promise<HolidayResult<AiHolidaySearch>> {
   const who = await company();
@@ -102,10 +104,13 @@ export async function fetchHolidaysWithAiAction(input: { year: number; countryCo
       const cached = await cachedAiHolidays(country, year, state);
       if (cached) return { success: true, data: { ...cached, cached: true, canPublish: who.isOwner } };
     }
-    if (!who.isOwner && !(await consumeAiSearch(who.id))) {
-      return { success: false, error: `You've used today's ${AI_DAILY_LIMIT} AI searches. Try again tomorrow.` };
-    }
-    const result = await fetchHolidaysWithAi(year, country, state);
+    const search = async () => {
+      if (!who.isOwner && !(await consumeAiSearch(who.id))) {
+        throw new HolidayInputError(`You've used today's ${AI_DAILY_LIMIT} AI searches. Try again tomorrow.`);
+      }
+      return fetchHolidaysWithAi(year, country, state);
+    };
+    const result = who.isOwner || getMailerMode() !== "live" ? await search() : await withAiRequest(who.id, search);
     const fetchedAt = await storeAiHolidays(country, year, state, result);
     return { success: true, data: { result, fetchedAt, cached: false, canPublish: who.isOwner } };
   } catch (err) {

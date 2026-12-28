@@ -126,11 +126,13 @@ export function PlanView() {
             Paid until {planEndsLabel(usage.paidUntil)}. After that you move to Free, but keep your contacts and campaigns.
           </p>
         ) : null}
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div className="mt-4 grid gap-5 sm:grid-cols-3">
           <Meter label="Contacts" used={usage.contacts} limit={plan.maxContacts} />
           <Meter label="Emails this month" used={usage.emails} limit={plan.emailsPerMonth} />
+          <Meter label="AI requests this month" used={usage.ai} limit={plan.aiPerMonth} />
         </div>
-        {!usage.limitsOn ? <p className="mt-3 text-xs text-navy-700/60">For now, only emails sent through EveryMoment sending are limited.</p> : null}
+        {!usage.limitsOn ? <p className="mt-3 text-xs text-navy-700/60">For now, only AI requests and emails sent through EveryMoment sending are limited.</p> : null}
+        <p className="mt-3 text-xs text-navy-700/60">An AI request is one email, post or greeting written with AI, or one new AI holiday search. Failed ones aren&rsquo;t counted.</p>
       </Card>
       <div className={cn("grid gap-3", shown.length > 3 ? "sm:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}>
         {shown.map((p) => (
@@ -140,6 +142,7 @@ export function PlanView() {
             <ul className="mt-2 space-y-1 text-sm text-navy-700/75">
               <li>{n(p.maxContacts)} contacts</li>
               <li>{n(p.emailsPerMonth)} emails a month</li>
+              <li>{n(p.aiPerMonth)} AI requests a month</li>
               <li>{p.resend === "own" ? "Your own Resend account (paid to Resend)" : "EveryMoment sending included"}</li>
             </ul>
             <p className="mt-3 text-xs font-medium text-gold-600">{p.id === plan.id ? "Your plan" : "\u00a0"}</p>
