@@ -32,7 +32,7 @@ export function SignupForm({
   initialRole?: SignupRole | null;
 }) {
   const router = useRouter();
-  const [role, setRole] = useState<SignupRole | null>(null);
+  const [role, setRole] = useState<SignupRole | null>(initialRole);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -82,17 +82,21 @@ export function SignupForm({
   }
 
   return (
-    <div className="w-full max-w-sm rounded-2xl border border-gold-500/20 bg-navy-900 p-8 text-center shadow-xl">
+    <div className="w-full max-w-sm rounded-2xl border border-gold-500/20 bg-navy-900 p-8 text-center shadow-xl lg:max-w-4xl lg:p-10">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gold-500/15 text-gold-300">
         <UserPlus size={22} />
       </div>
       <h1 className="mt-4 font-display text-2xl text-ivory-50">Create your account</h1>
       <p className="mt-1 text-sm text-ivory-100/60">Events, greetings and email campaigns — in one place.</p>
 
+      {/* Desktop: role + Google on the left, email form on the right. Phones: one column. */}
+      <div className="lg:mt-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
+      <div>
       <fieldset className="mt-6 text-left">
         <legend className={labelClasses}>Role</legend>
+        {/* Arriving with ?role= (e.g. from /email-campaigns) shows only that role. */}
         <div className="mt-1.5 grid gap-2" role="radiogroup">
-          {SIGNUP_ROLES.map((r) => (
+          {SIGNUP_ROLES.filter((r) => !initialRole || r.role === initialRole).map((r) => (
             <label
               key={r.role}
               className={cn(
@@ -137,9 +141,13 @@ export function SignupForm({
         {!role || !agreedToTerms ? <p className="mt-2 text-xs text-ivory-100/45">{role ? "Agree to the terms to continue." : "Choose your role to continue."}</p> : null}
       </div>
 
-      <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-ivory-100/40">
-        <span className="h-px flex-1 bg-ivory-100/15" /> or <span className="h-px flex-1 bg-ivory-100/15" />
       </div>
+
+      <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-ivory-100/40 lg:my-0 lg:mt-6 lg:flex-col">
+        <span className="h-px flex-1 bg-ivory-100/15 lg:h-auto lg:w-px" /> or <span className="h-px flex-1 bg-ivory-100/15 lg:h-auto lg:w-px" />
+      </div>
+
+      <div className="lg:mt-6">
 
       <form onSubmit={onSubmit} className="grid gap-4 text-left" noValidate>
         <div>
@@ -204,6 +212,8 @@ export function SignupForm({
           {loading ? <Loader2 className="animate-spin" size={16} /> : "Create account"}
         </button>
       </form>
+      </div>
+      </div>
 
       <p className="mt-6 text-sm text-ivory-100/60">
         Already have an account?{" "}

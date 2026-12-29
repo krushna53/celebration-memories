@@ -125,7 +125,7 @@ export async function guard<T>(run: () => Promise<T>): Promise<T> {
  * `mutate` must not have side effects outside `data` and `tx`; anything it
  * does with `tx` must read before it writes).
  */
-async function withMailerData<T>(tenantId: string, mutate: (data: MailerData, tx: Transaction) => T | Promise<T>, options: { create?: boolean } = {}): Promise<T> {
+export async function withMailerData<T>(tenantId: string, mutate: (data: MailerData, tx: Transaction) => T | Promise<T>, options: { create?: boolean } = {}): Promise<T> {
   const create = options.create ?? true;
   const ref = dataRef(tenantId);
   return mailerFirestore().runTransaction(async (tx) => {

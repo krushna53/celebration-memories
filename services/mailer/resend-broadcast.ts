@@ -21,7 +21,7 @@ import {
   type RemoteAudienceContact,
 } from "@/lib/mailer/broadcast";
 import { EmailConfigError, loadResendApiKey } from "@/services/mailer-email-config/store";
-import { recordMailerEmails, requireMailerSend } from "@/services/mailer/subscription";
+import { releaseEmails, reserveEmailsIn } from "@/services/mailer/plan-usage";
 import { guard, liveBrand, readMailerData, resolveSender, withMailerData } from "@/services/mailer/live-mailer";
 
 /**
@@ -227,14 +227,8 @@ export async function sendCampaignBroadcastLive(tenantId: string, campaignId: un
   if (typeof campaignId !== "string" || !campaignId) throw new MailerError("That campaign no longer exists.");
   const { config, resend } = await openResend(tenantId, senderId);
 
-  const snapshot = await readMailerData(tenantId);
-  const planned = snapshot?.campaigns.find((c) => c.id === campaignId);
-  if (!snapshot || !planned) throw new MailerError("That campaign no longer exists.");
-  const plannedCount = resolveAudience(planned.audience, snapshot.contacts, snapshot.lists).recipients.length;
-  await guard(() => requireMailerSend(tenantId, plannedCount));
-
   const claim = await guard(() =>
-    withMailerData(tenantId, (data) => {
+    withMailerData(tenantId, async (data, tx) => {
       const campaign = data.campaigns.find((c) => c.id === campaignId);
       if (!campaign) throw new MailerError("That campaign no longer exists.");
       if (campaign.status !== "draft") throw new MailerError("This campaign has already been sent.");
@@ -254,6 +248,9 @@ export async function sendCampaignBroadcastLive(tenantId: string, campaignId: un
       if (!link || link.configId !== config.id || link.fingerprint !== audienceFingerprint(desiredAudience(recipients))) {
         throw new MailerError("The List changed since it was last synced to Resend — sync it again, then send.");
       }
+
+      // Same transaction as the claim: the campaign is only marked sent if the plan covers everyone (services/mailer/plan-usage.ts).
+      const reservation = await reserveEmailsIn(tx, tenantId, recipients.length, { provider: config.provider });
 
       const now = new Date().toISOString();
       campaign.status = "sent";
@@ -281,11 +278,11 @@ export async function sendCampaignBroadcastLive(tenantId: string, campaignId: un
         events: [],
       }));
       const event: MailerEvent | null = data.events.find((e) => e.id === campaign.eventId) ?? null;
-      return { campaign: structuredClone(campaign), audienceId: link.audienceId, event, brand: liveBrand(data) };
+      return { campaign: structuredClone(campaign), audienceId: link.audienceId, event, brand: liveBrand(data), reservation };
     }),
   );
 
-  const { campaign, audienceId, event, brand } = claim;
+  const { campaign, audienceId, event, brand, reservation } = claim;
   const delivery = campaign.delivery!;
   const values = broadcastTokenValues(tokenValuesFor(null, event, delivery.fromName));
   const rendered = renderEmail(campaign.kind, campaign, values, {
@@ -327,6 +324,7 @@ export async function sendCampaignBroadcastLive(tenantId: string, campaignId: un
   }
 
   const at = new Date().toISOString();
+  if (failure && !unsure) await releaseEmails(reservation, campaign.recipients.length);
   if (failure && !unsure) {
     // Resend refused it outright, so nobody got it: put the campaign back to a draft to fix and send again.
     await guard(() =>
@@ -361,6 +359,5 @@ export async function sendCampaignBroadcastLive(tenantId: string, campaignId: un
       return structuredClone(c);
     }),
   );
-  if (!failure) await recordMailerEmails(tenantId, campaign.recipients.length);
   return saved;
 }

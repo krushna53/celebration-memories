@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { MailerProvider, useMailerStatus } from "@/features/mailer/mailer-provider";
 import type { MailerCall } from "@/features/mailer/repository";
 import { MailerNavContext, type MailerView } from "@/features/mailer/mailer-nav";
+import { peekPendingPlan } from "@/lib/mailer/pending-plan";
 import { CampaignsView, DashboardView, NewCampaignTiles } from "@/features/mailer/components/campaigns-view";
 import { PlanBanner } from "@/features/mailer/components/plan-banner";
 import { CampaignEditor } from "@/features/mailer/components/campaign-editor";
@@ -151,6 +152,8 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
     else if (v === "instagram") setView({ name: "instagram" });
     else if (v === "linkedin") setView({ name: "linkedin" });
     else if (v === "plan" && mode === "live") setView({ name: "plan" });
+    // A plan picked on /email-campaigns (lib/mailer/pending-plan.ts): Plan & usage opens its checkout.
+    else if (mode === "live" && peekPendingPlan()) setView({ name: "plan" });
   }, [mode]);
   const [picking, setPicking] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
@@ -340,15 +343,6 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
                   <Settings size={16} aria-hidden="true" />
                   Email Settings
                 </Link>
-                {mode === "mock" ? null : (
-                  <Link
-                    href="/account/profile"
-                    className="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-navy-700/70 transition hover:bg-navy-950/[0.03] hover:text-navy-950"
-                  >
-                    <CreditCard size={16} aria-hidden="true" />
-                    Plan &amp; Billing
-                  </Link>
-                )}
               </nav>
               {mode === "mock" ? (
                 <div className="mt-4 hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 md:block">

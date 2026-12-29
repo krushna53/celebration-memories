@@ -7,6 +7,7 @@ import { SiteShell } from "@/components/layout/site-shell";
 import { Button } from "@/components/ui/button";
 import { PLATFORM_NAV_LINKS } from "@/features/platform/platform-marketing-content";
 import { WalkthroughVideo } from "@/features/platform/walkthrough-video";
+import { MailerPlanButton } from "@/features/platform/mailer-plan-button";
 import { SITE_URL } from "@/lib/constants";
 import { MAILER_PLANS } from "@/lib/mailer/plans";
 import { BUSINESS_HOME_PATH } from "@/lib/signup-role";
@@ -87,7 +88,7 @@ export default function EmailCampaignsPage() {
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button asChild size="lg">
-                <Link href="/signup">Start free</Link>
+                <Link href="/signup?role=business_owner">Start free</Link>
               </Button>
               <Button asChild variant="outline" size="lg">
                 <Link href={BUSINESS_HOME_PATH}>Open my campaigns</Link>
@@ -179,7 +180,7 @@ export default function EmailCampaignsPage() {
             </div>
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {plans.map((plan) => (
-                <div key={plan.id} className="rounded-2xl border border-navy-950/10 bg-white p-6 shadow-sm">
+                <div key={plan.id} className="flex flex-col rounded-2xl border border-navy-950/10 bg-white p-6 shadow-sm">
                   <h3 className="font-display text-xl text-navy-950">{plan.label}</h3>
                   <p className="mt-2 font-display text-3xl text-navy-950">
                     ₹{plan.priceInr.toLocaleString("en-IN")}
@@ -189,7 +190,12 @@ export default function EmailCampaignsPage() {
                     <li>Up to {plan.maxContacts.toLocaleString("en-IN")} contacts</li>
                     <li>{plan.emailsPerMonth.toLocaleString("en-IN")} emails a month</li>
                     <li>{plan.aiPerMonth.toLocaleString("en-IN")} AI requests a month</li>
+                    <li>{plan.resend === "own" ? "Your own Resend account (paid to Resend)" : "EveryMoment sending included"}</li>
                   </ul>
+                  {/* Same as "Choose …" under Plan & usage: opens that plan's checkout (after sign-up when needed). */}
+                  <div className="mt-auto pt-6">
+                    <MailerPlanButton planId={plan.id} label={plan.label} paid={plan.priceInr > 0} />
+                  </div>
                 </div>
               ))}
             </div>
@@ -210,7 +216,7 @@ export default function EmailCampaignsPage() {
               ))}
             </ol>
             <Button asChild size="lg" className="mt-8">
-              <Link href="/signup">Start free</Link>
+              <Link href="/signup?role=business_owner">Start free</Link>
             </Button>
           </section>
         </div>

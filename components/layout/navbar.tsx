@@ -25,11 +25,14 @@ interface NavLink {
   children?: readonly { label: string; href: string }[];
 }
 
+/** Links to another site (e.g. WhatsApp) open in a new tab. */
+const externalLinkProps = (href: string) => (/^https?:\/\//.test(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
+
 const desktopLinkClass = "whitespace-nowrap text-sm tracking-wide text-ivory-100/85 transition-luxury duration-300 hover:text-gold-300";
 const mobileLinkClass = "flex min-h-12 w-full items-center py-3 text-base text-ivory-100/90 hover:text-gold-300 active:text-gold-300";
 
-/** Opens on click or tap; closes on Escape, a click elsewhere, tabbing away, or following a link. */
-function NavDropdown({ label, links }: { label: string; links: readonly { label: string; href: string }[] }) {
+/** Opens on hover (mouse), click or tap; closes on Escape, a click elsewhere, tabbing away, the mouse leaving, or following a link. */
+function NavDropdown({ label, links, isNew }: { label: string; links: readonly { label: string; href: string }[]; isNew?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -48,6 +51,12 @@ function NavDropdown({ label, links }: { label: string; links: readonly { label:
     <div
       ref={root}
       className="relative"
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setOpen(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") setOpen(false);
+      }}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
         setOpen(false);
@@ -63,20 +72,22 @@ function NavDropdown({ label, links }: { label: string; links: readonly { label:
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className={cn(desktopLinkClass, "flex items-center gap-1")}
+        className={cn(desktopLinkClass, "flex items-center gap-1", isNew && "relative")}
       >
         {label}
         <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform duration-300", open && "rotate-180")} />
+        {isNew ? <NewBadge className="absolute -top-4 right-3" /> : null}
       </button>
       <ul
         id={panelId}
         hidden={!open}
-        className="absolute left-0 top-full mt-3 min-w-52 rounded-xl border border-ivory-100/15 bg-navy-950 p-2 shadow-xl"
+        className="absolute left-0 top-full mt-3 min-w-52 rounded-xl before:absolute before:inset-x-0 before:-top-3 before:h-3 before:content-[''] border border-ivory-100/15 bg-navy-950 p-2 shadow-xl"
       >
         {links.map((link) => (
           <li key={link.href}>
             <Link
               href={link.href}
+              {...externalLinkProps(link.href)}
               onClick={() => setOpen(false)}
               className={cn(desktopLinkClass, "block rounded-lg px-3 py-2.5 hover:bg-ivory-100/5")}
             >
@@ -282,7 +293,7 @@ export function Navbar({
             {visibleLinks.map((link) => (
               <li key={link.href}>
                 {link.children ? (
-                  <NavDropdown label={link.label} links={link.children} />
+                  <NavDropdown label={link.label} links={link.children} isNew={link.isNew} />
                 ) : (
                   <Link href={resolveHref(link.href)} className={cn(desktopLinkClass, longNav && "tracking-normal", link.isNew && "relative")}>
                     {link.label}
@@ -340,7 +351,7 @@ export function Navbar({
                     <ul className="pl-3">
                       {link.children.map((child) => (
                         <li key={child.href}>
-                          <Link href={child.href} onClick={() => setOpen(false)} className={mobileLinkClass}>
+                          <Link href={child.href} {...externalLinkProps(child.href)} onClick={() => setOpen(false)} className={mobileLinkClass}>
                             {child.label}
                           </Link>
                         </li>
