@@ -7,6 +7,7 @@ import { handleMarketingMessage } from "@/lib/marketing/mcp";
 import { mailerVerifyDeps } from "@/services/chatgpt-app-auth";
 import { mailerAdmin } from "@/services/mailer/mcp-consent";
 import { marketingRpc, quoteIsLive } from "@/services/marketing";
+import { reelVideoLink } from "@/services/template-reels";
 
 /**
  * The marketing manager as a Claude connector (tools: lib/marketing/mcp.ts). Same sign-in as the Event
@@ -47,7 +48,7 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (Array.isArray(message)) return rpcError(400, -32600, "Batches aren't supported");
   try {
-    const reply = await handleMarketingMessage(message, { rpc: marketingRpc, quoteIsLive });
+    const reply = await handleMarketingMessage(message, { rpc: marketingRpc, quoteIsLive, reelVideo: reelVideoLink });
     return reply ? NextResponse.json(reply) : new NextResponse(null, { status: 202 });
   } catch (error) {
     console.error("[marketing-mcp] failed", error instanceof Error ? error.message : error);

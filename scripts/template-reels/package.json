@@ -1,0 +1,8 @@
+{
+  "name": "everymoment-template-reels",
+  "private": true,
+  "type": "module",
+  "description": "Films wedding designs into laptop and phone reels. See docs/template-reels.md.",
+  "scripts": { "worker": "node worker.mjs", "try": "node worker.mjs --try" },
+  "dependencies": { "playwright": "^1.55.0" }
+}
