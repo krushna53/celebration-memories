@@ -141,6 +141,13 @@ export function sealSvg(initials: string, theme: Theme): string {
 }
 
 const ART = "/punjabi-wedding/regional";
+/** Designs with their own sample photos (couple, venue, attire); the others share one set. */
+const OWN_PHOTOS = new Set(["kerala-kasavu", "emerald-nikah", "kashmiri-chinar", "odia-konark", "seaside-sunset"]);
+/** Their frame photo shows real paper: until the couple adds a photo, the words stand right on it. */
+const BARE_PAPER = "#arch .photo{border-color:transparent}#arch .photo::before,#arch .photo::after{display:none}"
+  + "#arch .txt{left:19%;right:19%;top:25%;bottom:13%}#arch .nm{font-size:clamp(46px,14vw,68px)}#arch .par{font-size:clamp(12px,3.2vw,15px)}#arch .req{font-size:clamp(14px,3.8vw,18px)}";
+/** The names cross the photographed ribbons, so they carry their own shade. */
+const RIBBON_SHADE = "#gate .top .om,#gate .top .t,#gate .top .sub,#gate .hint b,#gate .hint span{text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.75),0 0 22px rgba(0,0,0,.6)}";
 
 /** build(cfg): the finished invite page as one HTML string. */
 export function build(cfg: InviteConfig): string {
@@ -183,7 +190,7 @@ export function build(cfg: InviteConfig): string {
     `\n      <figure class="card" style="margin:0"><div class="ph" style="background-image:${cssUrl(ph.src)}"></div><p>${esc(ph.caption ?? "")}</p></figure>`);
   if (!storyHtml.length) { // placeholders so the section never looks empty
     storyHtml = ([["couple.jpg", "Just us two"], ["venue.jpg", "Where it all happens"], ["attire.jpg", "Dressed for forever"]] as const).map(([f, cap]) =>
-      `\n      <figure class="card" style="margin:0"><div class="ph contain" style="background-image:url(img/${f});background-color:var(--pearl)"></div><p>${cap}</p></figure>`);
+      `\n      <figure class="card" style="margin:0"><div class="ph contain" style="background-image:url(img/${f});background-color:var(--pearl)${OWN_PHOTOS.has(tname) ? ";background-size:cover" : ""}"></div><p>${cap}</p></figure>`);
   }
 
   let reception = "";
@@ -213,9 +220,10 @@ export function build(cfg: InviteConfig): string {
   const seal = photos.seal || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealSvg(initials, theme))}`;
 
   // images: theme art, venue, couple photo (the Python's img/ folder)
+  const samples = `${ART}/${OWN_PHOTOS.has(tname) ? tname : "shared"}`;
   const images: Record<string, string> = {
     "frame.jpg": `${ART}/${tname}/frame.webp`, "envelope.jpg": `${ART}/${tname}/envelope.webp`, "curtain.jpg": `${ART}/${tname}/curtain.webp`,
-    "couple.jpg": photos.couple || `${ART}/shared/couple.webp`, "venue.jpg": photos.venue || `${ART}/shared/venue.webp`, "attire.jpg": `${ART}/shared/attire.webp`,
+    "couple.jpg": photos.couple || `${samples}/couple.webp`, "venue.jpg": photos.venue || `${samples}/venue.webp`, "attire.jpg": `${samples}/attire.webp`,
   };
 
   const particles = { petal: theme.petal, gold: ["#f7e3a6", "#e6cc93", "#d9ad52", "#fff4d0"], heart: theme.heart };
@@ -231,7 +239,7 @@ export function build(cfg: InviteConfig): string {
     VENUE: esc(venue.name), ADDRESS: esc(venue.address ?? ""), MAPS_URL: esc(maps), VENUE_FULL_JS: json(vfull),
     RSVP_BY: esc(cfg.rsvp?.by ?? ""), FAMILIES: esc(cfg.families || `the families of ${first} & ${second}`),
     PARTICLES: json(particles), TARGET_MS: String(startUtc),
-    THEME_CSS: `:root{${theme.tokens}}${theme.dark ? DARK_GATE : ""}`, CFG_JSON: json(runtime),
+    THEME_CSS: `:root{${theme.tokens}}${theme.dark ? DARK_GATE : ""}${OWN_PHOTOS.has(tname) && !photos.couple ? BARE_PAPER : ""}${OWN_PHOTOS.has(tname) && theme.dark ? RIBBON_SHADE : ""}`, CFG_JSON: json(runtime),
   };
   let s = template.replace(/\{\{([A-Z_0-9]+)\}\}/g, (_, key: string) => {
     if (!(key in T)) throw new Error(`build(): no value for {{${key}}}`);

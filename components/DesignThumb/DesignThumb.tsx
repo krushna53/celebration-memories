@@ -26,7 +26,8 @@ type ThumbConfig = {
   dot: string;
   metaInk?: string; // date + city colour (defaults to ink)
   shadow?: string;
-  motif: Motif;
+  /** Left out on the designs with photographed frames: no drawn icon there. */
+  motif?: Motif;
 };
 
 export const THUMBS: Record<string, ThumbConfig> = {
@@ -56,6 +57,31 @@ export const THUMBS: Record<string, ThumbConfig> = {
     top: 28, height: 56, width: 22,
     greeting: "ॐ", greetingFont: "var(--font-devanagari), 'Tiro Devanagari Hindi', serif", greetingSize: "4.2cqw",
     ink: "#3A2E26", greetingInk: "#B0553A", accent: "#B08D57", dot: "#B0553A", motif: "lotus",
+  },
+  "kerala-kasavu": {
+    top: 26, height: 56, width: 22,
+    greeting: "Shubha Vivaham", greetingFont: "var(--font-cormorant), 'Cormorant Garamond', serif", greetingSize: "2.7cqw",
+    ink: "#0F4A2C", greetingInk: "#8A6414", accent: "#B08A2E", dot: "#B08A2E",
+  },
+  "emerald-nikah": {
+    top: 28, height: 56, width: 24,
+    greeting: "Nikah Mubarak", greetingFont: "var(--font-cormorant), 'Cormorant Garamond', serif", greetingSize: "2.7cqw",
+    ink: "#0B4F42", greetingInk: "#8A6414", accent: "#B08A2E", dot: "#B08A2E",
+  },
+  "kashmiri-chinar": {
+    top: 32, height: 52, width: 23,
+    greeting: "Shubh Vivah", greetingFont: "var(--font-cormorant), 'Cormorant Garamond', serif", greetingSize: "2.7cqw",
+    ink: "#7A2A12", greetingInk: "#A2481C", accent: "#B5651D", dot: "#B5651D",
+  },
+  "odia-konark": {
+    top: 30, height: 54, width: 23,
+    greeting: "Shubha Bibaha", greetingFont: "var(--font-cormorant), 'Cormorant Garamond', serif", greetingSize: "2.7cqw",
+    ink: "#7E0F18", greetingInk: "#A3221F", accent: "#B07A1E", dot: "#B07A1E",
+  },
+  "seaside-sunset": {
+    top: 32, height: 54, width: 24,
+    greeting: "With love", greetingFont: "var(--font-cormorant), 'Cormorant Garamond', serif", greetingSize: "2.7cqw",
+    ink: "#8E2560", greetingInk: "#1F7F8A", accent: "#C0457F", dot: "#C0457F",
   },
 };
 
@@ -133,7 +159,7 @@ export default function DesignThumb({ slug, src, alt = "", bride = "", groom = "
           style={{ top: `${c.top}%`, height: `${c.height}%`, width: `${c.width}%`, color: c.ink, textShadow: c.shadow, transform: c.scale ? `translateX(-50%) scale(${c.scale})` : undefined }}
           aria-hidden
         >
-          <MotifIcon type={c.motif} color={c.dot} />
+          {c.motif && <MotifIcon type={c.motif} color={c.dot} />}
           <div className={styles.greeting} style={{ fontFamily: c.greetingFont, color: c.greetingInk, fontSize: c.greetingSize }}>
             {c.greeting}
           </div>

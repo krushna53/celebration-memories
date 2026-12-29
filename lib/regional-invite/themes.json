@@ -253,5 +253,259 @@
       "envelope": "themes/vedic-minimal/envelope.jpg",
       "curtain": "themes/vedic-minimal/curtain.jpg"
     }
+  },
+  {
+    "id": "kerala-kasavu",
+    "name": "Kerala Kasavu",
+    "good_for": "Malayali weddings, Kerala and NRI",
+    "look": "Real banana leaves, jasmine strings, brass lamps and kasavu cream and gold",
+    "colors": {
+      "paper": "#fbf6e8",
+      "blush": "#ece2c4",
+      "pearl": "#fffdf5",
+      "ink": "#17301f",
+      "mauve": "#5a6b4e",
+      "rose": "#1f6a43",
+      "rose-lt": "#3a8a5c",
+      "wine": "#0f3d27",
+      "gold": "#b08a35",
+      "gold-lt": "#ecd28c",
+      "glow": "rgb(251,246,232)",
+      "glow2": "rgb(255,253,245)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 120,
+    "particles": {
+      "petals": [
+        "#ffffff",
+        "#fff6dc",
+        "#f2c14e",
+        "#e9f0d6",
+        "#fdfbf2"
+      ],
+      "hearts": [
+        "#1f6a43",
+        "#d9ad52",
+        "#3a8a5c"
+      ]
+    },
+    "invocation": "॥ श्री गणेशाय नमः ॥",
+    "blessing": "Mangala Ashamsakal",
+    "rsvp_greeting": "Namaskaram!",
+    "muhurat_label": "Muhurtham",
+    "typical_events": [
+      "Haldi",
+      "Kalyanam",
+      "Sadya",
+      "Reception"
+    ],
+    "art": {
+      "frame": "themes/kerala-kasavu/frame.jpg",
+      "envelope": "themes/kerala-kasavu/envelope.jpg",
+      "curtain": "themes/kerala-kasavu/curtain.jpg"
+    }
+  },
+  {
+    "id": "emerald-nikah",
+    "name": "Emerald Nikah",
+    "good_for": "Muslim weddings, any region",
+    "look": "Emerald marble, carved lattice, glowing brass lanterns and white roses",
+    "colors": {
+      "paper": "#f8f4e8",
+      "blush": "#e3e6d6",
+      "pearl": "#fdfbf4",
+      "ink": "#0d2f29",
+      "mauve": "#4c675f",
+      "rose": "#0f6a56",
+      "rose-lt": "#2b8a73",
+      "wine": "#063a31",
+      "gold": "#b08a3a",
+      "gold-lt": "#ecd08a",
+      "glow": "rgb(248,244,232)",
+      "glow2": "rgb(253,251,244)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 160,
+    "particles": {
+      "petals": [
+        "#ffffff",
+        "#f3ead2",
+        "#e3c274",
+        "#cfe3d8",
+        "#fdf8ea"
+      ],
+      "hearts": [
+        "#0f6a56",
+        "#d9ad52",
+        "#2b8a73"
+      ]
+    },
+    "invocation": "Bismillah ir-Rahman ir-Rahim",
+    "blessing": "Nikah Mubarak",
+    "rsvp_greeting": "Assalamu Alaikum!",
+    "muhurat_label": "Nikah",
+    "typical_events": [
+      "Mehendi",
+      "Nikah",
+      "Walima"
+    ],
+    "art": {
+      "frame": "themes/emerald-nikah/frame.jpg",
+      "envelope": "themes/emerald-nikah/envelope.jpg",
+      "curtain": "themes/emerald-nikah/curtain.jpg"
+    }
+  },
+  {
+    "id": "kashmiri-chinar",
+    "name": "Kashmiri Chinar",
+    "good_for": "Kashmiri weddings and mountain celebrations",
+    "look": "Red chinar leaves, snowy peaks and a shikara on Dal Lake at sunset",
+    "colors": {
+      "paper": "#fbf3e6",
+      "blush": "#eed9c0",
+      "pearl": "#fffaf1",
+      "ink": "#3b1a12",
+      "mauve": "#7d5340",
+      "rose": "#a63c1c",
+      "rose-lt": "#cb5a2a",
+      "wine": "#5e1d12",
+      "gold": "#b5812f",
+      "gold-lt": "#efcd86",
+      "glow": "rgb(251,243,230)",
+      "glow2": "rgb(255,250,241)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 15,
+    "particles": {
+      "petals": [
+        "#e07c25",
+        "#c9481c",
+        "#eda23c",
+        "#fff3df",
+        "#a3321a"
+      ],
+      "hearts": [
+        "#a63c1c",
+        "#e07c25",
+        "#d9ad52"
+      ]
+    },
+    "invocation": "॥ श्री गणेशाय नमः ॥",
+    "blessing": "Shubh Vivah",
+    "rsvp_greeting": "Namaskar!",
+    "muhurat_label": "Lagan",
+    "typical_events": [
+      "Maenzraat",
+      "Devgon",
+      "Lagan",
+      "Reception"
+    ],
+    "art": {
+      "frame": "themes/kashmiri-chinar/frame.jpg",
+      "envelope": "themes/kashmiri-chinar/envelope.jpg",
+      "curtain": "themes/kashmiri-chinar/curtain.jpg"
+    }
+  },
+  {
+    "id": "odia-konark",
+    "name": "Odia Konark",
+    "good_for": "Odia bahaghara, Bhubaneswar, Puri and NRI",
+    "look": "The carved Konark wheel, marigold garlands, conches and red Sambalpuri silk",
+    "colors": {
+      "paper": "#fdf6e6",
+      "blush": "#f3e0c2",
+      "pearl": "#fffbf1",
+      "ink": "#3a0c0c",
+      "mauve": "#84382c",
+      "rose": "#a3201f",
+      "rose-lt": "#c93a2c",
+      "wine": "#5f0d11",
+      "gold": "#c08a22",
+      "gold-lt": "#f6cf6e",
+      "glow": "rgb(253,246,230)",
+      "glow2": "rgb(255,251,241)"
+    },
+    "dark_envelope": true,
+    "ribbon_hue": 0,
+    "particles": {
+      "petals": [
+        "#ffffff",
+        "#f2b632",
+        "#c4281f",
+        "#fff3d8",
+        "#f7d98a"
+      ],
+      "hearts": [
+        "#a3201f",
+        "#f2b632",
+        "#c93a2c"
+      ]
+    },
+    "invocation": "॥ श्री जगन्नाथाय नमः ॥",
+    "blessing": "Shubha Bibaha",
+    "rsvp_greeting": "Namaskar!",
+    "muhurat_label": "Hastaganthi",
+    "typical_events": [
+      "Mangan",
+      "Jayee Anukula",
+      "Bahaghara",
+      "Reception"
+    ],
+    "art": {
+      "frame": "themes/odia-konark/frame.jpg",
+      "envelope": "themes/odia-konark/envelope.jpg",
+      "curtain": "themes/odia-konark/curtain.jpg"
+    }
+  },
+  {
+    "id": "seaside-sunset",
+    "name": "Seaside Sunset",
+    "good_for": "Beach and destination weddings, any faith",
+    "look": "A sunset beach, palms, turquoise sea and an arch of fresh bougainvillea",
+    "colors": {
+      "paper": "#fff8ef",
+      "blush": "#fbdccb",
+      "pearl": "#fffdf8",
+      "ink": "#3b2a33",
+      "mauve": "#82606a",
+      "rose": "#c23a72",
+      "rose-lt": "#e0608f",
+      "wine": "#7a1f4c",
+      "gold": "#c58a3c",
+      "gold-lt": "#f3d08c",
+      "glow": "rgb(255,248,239)",
+      "glow2": "rgb(255,253,248)"
+    },
+    "dark_envelope": false,
+    "ribbon_hue": 330,
+    "particles": {
+      "petals": [
+        "#e0508a",
+        "#ff8f7a",
+        "#f7a6c2",
+        "#ffffff",
+        "#ffd9c4"
+      ],
+      "hearts": [
+        "#c23a72",
+        "#ff8f7a",
+        "#2f9aa0"
+      ]
+    },
+    "invocation": "With love and blessings",
+    "blessing": "Happily Ever After",
+    "rsvp_greeting": "Hello!",
+    "muhurat_label": "Ceremony",
+    "typical_events": [
+      "Welcome Drinks",
+      "Haldi",
+      "Wedding",
+      "Reception"
+    ],
+    "art": {
+      "frame": "themes/seaside-sunset/frame.jpg",
+      "envelope": "themes/seaside-sunset/envelope.jpg",
+      "curtain": "themes/seaside-sunset/curtain.jpg"
+    }
   }
 ]
