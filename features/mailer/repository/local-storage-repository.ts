@@ -35,6 +35,7 @@ import {
   todayIn,
 } from "@/lib/mailer/automations";
 import { cleanBrandInput, INLINE_LOGO_MAX_CHARS } from "@/lib/mailer/brand";
+import { cleanContactPhotoUrl, INLINE_CONTACT_PHOTO_MAX_CHARS } from "@/lib/mailer/contact-photo";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { resolveAudience } from "@/lib/mailer/audience";
 import { addOptOut, cleanPermission, erasePersonFrom, expireOldData, exportPersonFrom, findPerson, isOptedOut, removeOptOut, retentionCutoff, RETENTION_MONTHS, syncOptOuts, type EraseResult, type PersonExport } from "@/lib/mailer/privacy";
@@ -200,6 +201,13 @@ export class LocalStorageMailerRepository implements MailerRepository {
     const clash = data.contacts.find((c) => c.email === email && c.id !== id);
     if (clash) throw new MailerError(`${email} is already a contact (${contactDisplayName(clash)}).`);
     const eventIds = new Set(data.events.map((e) => e.id));
+    // photoUrl left out (e.g. CSV import, older callers) keeps the contact's current photo.
+    let photoUrl = id ? (data.contacts.find((c) => c.id === id)?.photoUrl ?? null) : null;
+    if (input.photoUrl !== undefined) {
+      const photo = cleanContactPhotoUrl(input.photoUrl);
+      if (!photo.ok) throw new MailerError(photo.error);
+      photoUrl = photo.value;
+    }
     let permission = cleanPermission(input.permission, this.now());
     if (!input.subscribed) addOptOut(data, email, this.now());
     else if (isOptedOut(data, email)) {
@@ -220,6 +228,7 @@ export class LocalStorageMailerRepository implements MailerRepository {
       dateOfBirth: this.cleanDate(input.dateOfBirth, "Date of birth", true),
       joiningDate: this.cleanDate(input.joiningDate, "Joining date", false),
       department: cleanText(String(input.department ?? ""), 80),
+      photoUrl,
       subscribed: input.subscribed,
       // Left out when none was given, so editing a contact keeps the record it has.
       ...(permission ? { permission } : {}),
@@ -450,6 +459,14 @@ export class LocalStorageMailerRepository implements MailerRepository {
     });
   }
 
+  async syncListToResend(): Promise<{ done: boolean; remaining: number; total: number; unsubscribed: number }> {
+    throw new MailerError("Resend Broadcasts only work in live mode.");
+  }
+
+  async sendCampaignBroadcast(): Promise<MailerCampaign> {
+    throw new MailerError("Resend Broadcasts only work in live mode.");
+  }
+
   async sendCampaign(id: string): Promise<MailerCampaign> {
     return this.update((data) => {
       const campaign = data.campaigns.find((c) => c.id === id);
@@ -599,6 +616,17 @@ export class LocalStorageMailerRepository implements MailerRepository {
 
   async checkPlanPayment(): Promise<never> {
     throw new MailerError("Plans can only be paid for in live mode.");
+  }
+
+  /** Mock mode: the contact photo stays in this browser, inline in the saved data. */
+  async uploadContactPhoto(png: Blob): Promise<string> {
+    if (png.type !== "image/png") throw new MailerError("The photo couldn't be prepared — try another image.");
+    const bytes = new Uint8Array(await png.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const url = `data:image/png;base64,${btoa(binary)}`;
+    if (url.length > INLINE_CONTACT_PHOTO_MAX_CHARS) throw new MailerError("That photo is too large to keep in this browser — try a smaller image.");
+    return url;
   }
 
   async resetDemoData(): Promise<void> {

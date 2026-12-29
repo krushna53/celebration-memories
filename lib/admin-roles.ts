@@ -51,6 +51,29 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
 ];
 
 /**
+ * Event-website pages hidden from the nav for a Business Owner (a client
+ * admin whose sign-up role is business_owner, lib/signup-role.ts) — they
+ * mainly use the Event Mailer, so the event-site tools are left out.
+ */
+export const BUSINESS_OWNER_HIDDEN_PATHS: readonly string[] = [
+  "/admin/privacy",
+  "/admin/event-settings",
+  "/admin/team",
+  "/admin/templates",
+  "/admin/invitees",
+  "/admin/event-whatsapp",
+  "/admin/gallery",
+  "/admin/timeline",
+  "/admin/event-day",
+  "/admin/session-attendees",
+  "/admin/memories",
+  "/admin/media-library",
+  "/admin/planner",
+  "/admin/games",
+  "/admin/share-image",
+];
+
+/**
  * A session_organizer (#63) is scoped even narrower than "client" —
  * just their own assigned session(s)' attendee list + payments, mostly
  * read-only. No Overview, no Event Settings, no anything else — this is

@@ -78,6 +78,13 @@ export interface MailerRepository {
    * default one when omitted).
    */
   sendCampaign(id: string, options?: { senderId?: string | null }): Promise<MailerCampaign>;
+  /**
+   * Live mode, Resend senders: brings a List's Resend Audience in line with
+   * the List, as much as fits in one call — call again while `done` is false.
+   */
+  syncListToResend(listId: string, senderId: string | null): Promise<{ done: boolean; remaining: number; total: number; unsubscribed: number }>;
+  /** Live mode: sends a one-List campaign as a single Resend Broadcast (lib/mailer/broadcast.ts). Sync the List first. */
+  sendCampaignBroadcast(id: string, senderId: string | null): Promise<MailerCampaign>;
   /** Verified Email Configurations a live campaign can be sent from (always empty in mock mode). */
   listSenders(): Promise<MailerSender[]>;
 
@@ -115,6 +122,12 @@ export interface MailerRepository {
    * public Storage URL in live mode. Browser-only.
    */
   uploadLogo(png: Blob): Promise<string>;
+  /**
+   * Stores a contact's square photo PNG (made in the browser,
+   * lib/mailer/contact-photo.ts) and returns the URL to save as the
+   * contact's photoUrl: inline in mock mode, public Storage in live mode.
+   */
+  uploadContactPhoto(png: Blob): Promise<string>;
 
   /** The company's plan and this month's usage (null in mock mode, which has no plan). */
   planUsage(): Promise<MailerPlanUsage | null>;

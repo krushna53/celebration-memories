@@ -281,6 +281,21 @@ export async function deleteEmailConfig(tenantId: string, actorId: string, id: s
 
 // --- transport (backend only) --------------------------------------------
 
+/**
+ * The decrypted API key of a Resend configuration, for Broadcast sends
+ * (services/mailer/resend-broadcast.ts) — Audiences and Broadcasts aren't
+ * part of the EmailTransport interface. Server-only; never returned to a browser.
+ */
+export async function loadResendApiKey(tenantId: string, id: string): Promise<{ row: ConfigRow; apiKey: string }> {
+  const row = await getRow(tenantId, id);
+  if (row.provider !== "resend") throw new EmailConfigError("Broadcasts need a Resend email setting. Pick a Resend sender or add one in Email Settings.");
+  const ciphertext = await db().getSecretCiphertext(tenantId, id);
+  if (!ciphertext) throw new EmailConfigError("This Resend setting has no API key yet. Add it in Email Settings and save.");
+  const keys = credentialKeysFromEnv();
+  if (!keys) throw new EmailConfigError("Password encryption isn't set up on the server (MAILER_CREDENTIAL_ENCRYPTION_KEY).");
+  return { row, apiKey: decryptCredential(ciphertext, { tenantId, configId: id }, keys) };
+}
+
 export interface ConfigTransport {
   row: ConfigRow;
   transport: EmailTransport;

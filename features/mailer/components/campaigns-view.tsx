@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, FileEdit, Mail, MousePointerClick } from "lucide-react";
+import { CheckCircle2, FileEdit, Mail, MousePointerClick, RotateCw } from "lucide-react";
 
 import { CAMPAIGN_KINDS, type CampaignKind, type MailerCampaign } from "@/types/mailer";
 import { resolveAudience } from "@/lib/mailer/audience";
@@ -9,6 +9,7 @@ import { campaignStats, formatPercent, sumStats } from "@/lib/mailer/stats";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { useMailerNav } from "@/features/mailer/mailer-nav";
 import { CampaignCard } from "@/features/mailer/components/campaign-card";
+import { UpcomingCelebrations } from "@/features/mailer/components/upcoming-celebrations";
 import { Card, EmptyState, inputClasses, SearchInput, StatCard } from "@/features/mailer/components/ui";
 
 function useRecipientCounts(): Map<string, number> {
@@ -51,6 +52,8 @@ export function DashboardView() {
           note={`${formatPercent(totals.deliveryRate)} delivered`}
         />
       </div>
+
+      <UpcomingCelebrations />
 
       <Card className="bg-navy-950/[0.015]">
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -102,7 +105,14 @@ export function NewCampaignTiles({ onPick }: { onPick?: () => void }) {
 
 /** Every campaign, searchable and filterable. */
 export function CampaignsView() {
-  const { data } = useMailer();
+  const { data, run } = useMailer();
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    // run() reloads the snapshot after the (empty) write — picks up results sent from elsewhere.
+    await run(async () => undefined);
+    setRefreshing(false);
+  }
   const counts = useRecipientCounts();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | "draft" | "sent">("all");
@@ -136,6 +146,15 @@ export function CampaignsView() {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-navy-950/10 bg-white px-3 text-sm font-medium text-navy-950 hover:bg-navy-950/5 disabled:opacity-60"
+          >
+            <RotateCw size={15} className={refreshing ? "animate-spin" : undefined} aria-hidden="true" />
+            Refresh
+          </button>
         </div>
       </div>
       {shown.length === 0 ? (

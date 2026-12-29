@@ -97,6 +97,8 @@ export interface MailerContact {
   joiningDate: string;
   /** Optional department/team, e.g. "Engineering" — {{department}} in team announcements. Older contacts: "". */
   department?: string;
+  /** Optional square photo (lib/mailer/contact-photo.ts) shown on Upcoming Celebrations. Older contacts: none. */
+  photoUrl?: string | null;
   /** Unsubscribed contacts stay in the address book but are never sent to. */
   subscribed: boolean;
   /** Absent for contacts added before this was recorded. */
@@ -111,7 +113,7 @@ export type MailerContactInput = Pick<
   MailerContact,
   "firstName" | "lastName" | "email" | "company" | "phone" | "eventIds" | "roles" | "subscribed"
 > &
-  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department">> & {
+  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department" | "photoUrl">> & {
     permission?: ContactPermissionInput;
     /** They agreed to public posts. Left out: unchanged (no, for a new contact). */
     publicPosts?: boolean;
@@ -124,8 +126,19 @@ export interface MailerList {
   name: string;
   description: string;
   contactIds: string[];
+  /** Live mode: the Resend Audience this List is synced to for Broadcast sends (lib/mailer/broadcast.ts). */
+  resend?: ListResendLink | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ListResendLink {
+  /** The Resend Email Configuration whose API key owns the Audience. */
+  configId: string;
+  audienceId: string;
+  /** audienceFingerprint of the List after its last complete sync; null until one finishes. */
+  fingerprint: string | null;
+  syncedAt: string | null;
 }
 
 export type MailerListInput = Pick<MailerList, "name" | "description" | "contactIds">;
@@ -230,6 +243,10 @@ export interface CampaignDelivery {
   fromEmail: string;
   startedAt: string;
   finishedAt: string | null;
+  /** "broadcast" = sent as one Resend Broadcast to a List's Audience. Absent = one email per person. */
+  mode?: "individual" | "broadcast";
+  /** The Resend Broadcast id (broadcast mode). */
+  broadcastId?: string | null;
 }
 
 /** A verified Email Configuration a live campaign can be sent from (no SMTP details — those never leave the server). */
@@ -239,6 +256,8 @@ export interface MailerSender {
   senderName: string;
   fromEmail: string;
   isDefault: boolean;
+  /** A Resend sender — can send a group campaign as a Resend Broadcast. Absent on older servers = false. */
+  canBroadcast?: boolean;
 }
 
 export type MailerCampaignInput = Pick<

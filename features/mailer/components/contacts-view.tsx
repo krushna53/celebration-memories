@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Download, FileDown, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Download, FileDown, Pencil, Plus, Trash2, Upload } from "lucide-react";
 
 import { CONTACT_ROLES, PERMISSION_BASES, type ContactRole, type MailerContact, type MailerContactInput } from "@/types/mailer";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
@@ -10,6 +10,8 @@ import { useMailer } from "@/features/mailer/mailer-provider";
 import { ErasePersonDialog } from "@/features/mailer/components/erase-person-dialog";
 import { emptyPermission, PermissionFields, permissionProblem, type PermissionDraft } from "@/features/mailer/components/permission-fields";
 import { CsvImportDialog } from "@/features/mailer/components/csv-import-dialog";
+import { ContactAvatar, photoToSquarePng } from "@/features/mailer/components/contact-photo";
+import { CONTACT_PHOTO_ACCEPT_ATTR } from "@/lib/mailer/contact-photo";
 import {
   Card,
   EmptyState,
@@ -174,8 +176,20 @@ export function ContactsView() {
               {shown.slice(0, limit).map((c) => (
                 <tr key={c.id} className="border-t border-navy-950/5 align-top">
                   <td className="px-4 py-3">
-                    <p className="text-navy-950">{contactDisplayName(c)}</p>
-                    <p className="text-xs text-navy-700/60">{c.email}</p>
+                    <div className="flex items-center gap-3">
+                      <ContactAvatar
+                        photoUrl={c.photoUrl}
+                        firstName={c.firstName}
+                        lastName={c.lastName}
+                        email={c.email}
+                        className="h-9 w-9 text-xs"
+                        fallbackClassName="bg-gold-100 text-navy-950"
+                      />
+                      <div>
+                        <p className="text-navy-950">{contactDisplayName(c)}</p>
+                        <p className="text-xs text-navy-700/60">{c.email}</p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-navy-700/80">
                     {c.company || "—"}
@@ -248,11 +262,18 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
           dateOfBirth: contact.dateOfBirth ?? "",
           joiningDate: contact.joiningDate ?? "",
           department: contact.department ?? "",
+          photoUrl: contact.photoUrl ?? null,
           subscribed: contact.subscribed,
           publicPosts: agreedToPublicPosts(contact),
         }
       : { firstName: "", lastName: "", email: "", company: "", phone: "", eventIds: [], roles: [], dateOfBirth: "", joiningDate: "", department: "", subscribed: true, publicPosts: false },
   );
+  // A newly picked photo is only uploaded when the form is saved.
+  const [pendingPhoto, setPendingPhoto] = useState<{ blob: Blob; previewUrl: string } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    if (pendingPhoto) URL.revokeObjectURL(pendingPhoto.previewUrl);
+  }, [pendingPhoto]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [permission, setPermission] = useState<PermissionDraft>(() => (contact?.permission ? { basis: contact.permission.basis, source: contact.permission.source, date: contact.permission.date } : emptyPermission()));
@@ -289,12 +310,61 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
     else setError(result.error);
   }
 
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    try {
+      const blob = await photoToSquarePng(file);
+      setPendingPhoto({ blob, previewUrl: URL.createObjectURL(blob) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That photo couldn't be used.");
+    }
+  }
+
+  function removePhoto() {
+    setPendingPhoto(null);
+    set("photoUrl", null);
+  }
+
+  const shownPhoto = pendingPhoto?.previewUrl ?? form.photoUrl ?? null;
+
   const toggleEvent = (id: string) => set("eventIds", form.eventIds.includes(id) ? form.eventIds.filter((x) => x !== id) : [...form.eventIds, id]);
   const toggleRole = (r: ContactRole) => set("roles", form.roles.includes(r) ? form.roles.filter((x) => x !== r) : [...form.roles, r]);
 
   return (
     <Modal title={contact ? "Edit contact" : "Add contact"} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+        <div className="flex items-center gap-4 sm:col-span-2">
+          <ContactAvatar
+            photoUrl={shownPhoto}
+            firstName={form.firstName}
+            lastName={form.lastName}
+            email={form.email}
+            className="h-16 w-16 text-xl"
+            fallbackClassName="bg-gold-500 text-white"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => photoInput.current?.click()} className={secondaryButton}>
+              <Camera size={15} aria-hidden="true" /> {shownPhoto ? "Change photo" : "Upload photo"}
+            </button>
+            {shownPhoto ? (
+              <button type="button" onClick={removePhoto} className="text-sm text-red-600 hover:underline">
+                Remove
+              </button>
+            ) : null}
+            <p className="w-full text-xs text-navy-700/60">Optional · PNG, JPG or WebP · shown on Upcoming Celebrations</p>
+          </div>
+          <input
+            ref={photoInput}
+            type="file"
+            accept={CONTACT_PHOTO_ACCEPT_ATTR}
+            className="hidden"
+            onChange={(e) => {
+              void pickPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
         <Field label="First name" htmlFor="f-first">
           <input id="f-first" className={inputClasses} value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />
         </Field>

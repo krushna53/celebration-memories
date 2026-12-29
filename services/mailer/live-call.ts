@@ -15,6 +15,8 @@ import {
 } from "@/services/mailer/live-mailer";
 import { checkPlanPayment, startPlanCheckout } from "@/services/mailer/plan-orders";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
+import { createContactPhotoUpload } from "@/services/mailer/contact-photo";
+import { sendCampaignBroadcastLive, syncListToResendLive } from "@/services/mailer/resend-broadcast";
 
 /**
  * The one entry point both live-mode Server Actions share (the admin page's
@@ -55,6 +57,9 @@ export async function handleMailerCall(
     }
     if (method === "requestLogoUpload") {
       return { success: true, data: await createMailerLogoUpload(tenantId, args[0]) };
+    }
+    if (method === "requestContactPhotoUpload") {
+      return { success: true, data: await createContactPhotoUpload(tenantId, args[0]) };
     }
     if (method === "runAutomations") {
       return { success: true, data: await runAutomationsLive(tenantId, { date: args[0] ?? null, origin: await appOrigin() }) };

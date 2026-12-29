@@ -397,3 +397,21 @@ test('personal letter style: plain white email, no header/branding, unsubscribe 
   const { applyAutomationTokens } = load('lib/mailer/automations');
   assert.equal(applyAutomationTokens(content, {}).style, 'personal');
 });
+
+test('contact photos: saved, kept when left out, cleared with null, bad values rejected', async () => {
+  const { cleanContactPhotoUrl } = load('lib/mailer/contact-photo');
+  const repo = new LocalStorageMailerRepository(memoryStore(), () => Date.UTC(2026, 11, 24));
+  await repo.load();
+  const base = { firstName: 'Alka', lastName: 'K', email: 'photo@x.example', company: '', phone: '', eventIds: [], roles: [], subscribed: true };
+  const inline = 'data:image/png;base64,iVBORw0KGgo=';
+  const c = await repo.saveContact({ ...base, photoUrl: inline });
+  assert.equal(c.photoUrl, inline);
+  // Leaving photoUrl out (e.g. an older caller) keeps the photo.
+  assert.equal((await repo.saveContact({ ...base, company: 'Acme' }, c.id)).photoUrl, inline);
+  assert.equal((await repo.saveContact({ ...base, photoUrl: 'https://cdn.example/p.png' }, c.id)).photoUrl, 'https://cdn.example/p.png');
+  assert.equal((await repo.saveContact({ ...base, photoUrl: null }, c.id)).photoUrl, null);
+  await assert.rejects(repo.saveContact({ ...base, photoUrl: 'javascript:alert(1)' }, c.id), /photo/);
+  await assert.rejects(repo.saveContact({ ...base, photoUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, c.id), /photo/);
+  assert.equal(cleanContactPhotoUrl('http://insecure.example/p.png').ok, false);
+  assert.deepEqual(cleanContactPhotoUrl(''), { ok: true, value: null });
+});

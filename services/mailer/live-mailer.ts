@@ -51,6 +51,7 @@ import { pauseMessage, totalsOf } from "@/lib/mailer/sending-health";
 import { sendingHealth } from "@/services/mailer/shared-health";
 import { erasePersonFromLogs, expireLogs, exportPersonFromLogs } from "@/services/mailer/person-data";
 import { ownLogoPath, removeMailerLogo } from "@/services/mailer/brand-logo";
+import { ownContactPhotoPath, removeContactPhoto } from "@/services/mailer/contact-photo";
 import { brandOf, cleanBrandInput } from "@/lib/mailer/brand";
 import { ANNOUNCEMENT_KINDS, announcementEmailFor, defaultAnnouncementSchedule, isAnnouncementKind, sampleAnnouncementGroup } from "@/lib/mailer/announcements";
 import { isValidEmail } from "@/lib/mailer/email";
@@ -105,7 +106,7 @@ function parseData(json: unknown): MailerData {
 }
 
 /** Firestore/setup failures become short messages; MailerErrors pass through. */
-async function guard<T>(run: () => Promise<T>): Promise<T> {
+export async function guard<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (err) {
@@ -123,7 +124,7 @@ async function guard<T>(run: () => Promise<T>): Promise<T> {
  * `mutate` must not have side effects outside `data` and `tx`; anything it
  * does with `tx` must read before it writes).
  */
-async function withMailerData<T>(tenantId: string, mutate: (data: MailerData, tx: Transaction) => T | Promise<T>, options: { create?: boolean } = {}): Promise<T> {
+export async function withMailerData<T>(tenantId: string, mutate: (data: MailerData, tx: Transaction) => T | Promise<T>, options: { create?: boolean } = {}): Promise<T> {
   const create = options.create ?? true;
   const ref = dataRef(tenantId);
   return mailerFirestore().runTransaction(async (tx) => {
@@ -171,7 +172,37 @@ export async function runMailerMethod(tenantId: string, method: string, args: un
   if (method === "deleteContact" || method === "erasePerson") return erasePersonLive(tenantId, method, args[0], args[1]);
   if (method === "exportPerson") return exportPersonLive(tenantId, args[0]);
   if (!REPOSITORY_METHODS.has(method)) throw new MailerError("That request isn't valid.");
+  if (method === "saveContact") return saveContactLive(tenantId, args);
+  if (method === "importContacts") return runRepositoryMethod(tenantId, method, [stripPhotos(args[0]), args[1]]);
   return runRepositoryMethod(tenantId, method, args);
+}
+
+/** CSV imports never carry photos (they're added one at a time from the form or the dashboard). */
+function stripPhotos(inputs: unknown): unknown {
+  if (!Array.isArray(inputs)) return inputs;
+  return inputs.map((i) => (i && typeof i === "object" ? { ...(i as Record<string, unknown>), photoUrl: undefined } : i));
+}
+
+/**
+ * saveContact in live mode: a photo must be this company's own Storage
+ * upload (services/mailer/contact-photo.ts) — never an inline image, which
+ * would bloat the Firestore document. A replaced or removed photo is deleted.
+ */
+async function saveContactLive(tenantId: string, args: unknown[]): Promise<unknown> {
+  const input = args[0] as { photoUrl?: unknown } | null | undefined;
+  const id = typeof args[1] === "string" ? args[1] : undefined;
+  const photoUrl = input && typeof input === "object" ? input.photoUrl : undefined;
+  if (typeof photoUrl === "string" && photoUrl !== "" && !ownContactPhotoPath(tenantId, photoUrl)) {
+    throw new MailerError("That photo couldn't be saved — upload it again.");
+  }
+  const seen: { previous: string | null } = { previous: null };
+  const saved = await runRepositoryMethod(tenantId, "saveContact", args, (data) => {
+    seen.previous = id ? (data.contacts.find((c) => c.id === id)?.photoUrl ?? null) : null;
+  });
+  const next = (saved as { photoUrl?: string | null } | null)?.photoUrl ?? null;
+  const oldPath = seen.previous && seen.previous !== next ? ownContactPhotoPath(tenantId, seen.previous) : null;
+  if (oldPath) await removeContactPhoto(oldPath);
+  return saved;
 }
 
 /**
@@ -285,11 +316,11 @@ export async function listSenders(tenantId: string): Promise<MailerSender[]> {
   const configs = await guard(() => listEmailConfigs(tenantId));
   return configs
     .filter((c) => canSendWith(c).ok)
-    .map((c) => ({ id: c.id, label: c.label, senderName: c.senderName, fromEmail: c.fromEmail, isDefault: c.isDefault }));
+    .map((c) => ({ id: c.id, label: c.label, senderName: c.senderName, fromEmail: c.fromEmail, isDefault: c.isDefault, canBroadcast: c.provider === "resend" }));
 }
 
 /** The verified Email Configuration to send from: the one picked, else the default verified one. */
-async function resolveSender(tenantId: string, senderId: string | null | undefined): Promise<EmailConfigView> {
+export async function resolveSender(tenantId: string, senderId: string | null | undefined): Promise<EmailConfigView> {
   const configs = await guard(() => listEmailConfigs(tenantId));
   const usable = configs.filter((c) => canSendWith(c).ok);
   const config = senderId ? configs.find((c) => c.id === senderId) : (usable.find((c) => c.isDefault) ?? usable[0]);
@@ -457,7 +488,7 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
 }
 
 /** The brand for a real send — an inline (mock-only) logo is dropped, since mail apps block those. */
-function liveBrand(data: MailerData) {
+export function liveBrand(data: MailerData) {
   const brand = brandOf(data);
   if (!brand) return null;
   return brand.logoUrl?.startsWith("data:") ? { ...brand, logoUrl: null } : brand;
@@ -486,6 +517,11 @@ export async function runAutomationsLive(
   const personal = parts.personal ? (await runPersonalAutomationsLive(tenantId, date, options)).entries : [];
   const announcements = parts.announcements ? await guard(() => runAnnouncementsLive(announcementDeps, tenantId, date, options.origin)) : [];
   return { date, entries: [...personal, ...announcements] };
+}
+
+/** The company's Mailer data as saved, or null when there's none yet. */
+export function readMailerData(tenantId: string): Promise<MailerData | null> {
+  return guard(() => announcementDeps.readData(tenantId));
 }
 
 /** What the team-announcement module borrows from here. */

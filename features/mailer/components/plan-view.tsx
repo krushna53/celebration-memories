@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { MAILER_PLANS, mailerPlan, planEndsLabel, type MailerPlanId, type MailerPlanUsage } from "@/lib/mailer/plans";
+import { MAILER_PLANS, isMailerPlanId, mailerPlan, planEndsLabel, type MailerPlanId, type MailerPlanUsage } from "@/lib/mailer/plans";
+import { takePendingPlan } from "@/lib/mailer/pending-plan";
 import { MAX_BOUNCE_RATE } from "@/lib/mailer/sending-health";
 import { cn } from "@/lib/utils";
 import { useMailer } from "@/features/mailer/mailer-provider";
@@ -81,8 +82,20 @@ export function PlanView() {
     const load = async () => {
       const r = await run((repo) => repo.planUsage());
       if (!current) return;
-      if (r.ok) setUsage(r.value);
-      else setError(r.error);
+      if (!r.ok) return setError(r.error);
+      setUsage(r.value);
+      // "Choose …" on the landing page (?buy=team, or remembered across sign-up): open that plan's checkout here.
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("buy");
+      const remembered = takePendingPlan();
+      const wanted = isMailerPlanId(fromUrl) ? fromUrl : remembered;
+      if (fromUrl !== null) {
+        params.delete("buy");
+        const query = params.toString();
+        window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+      }
+      const offer = wanted ? MAILER_PLANS.find((p) => p.id === wanted) : null;
+      if (offer && r.value?.checkout && offer.onSale && offer.priceInr > 0) setBuying(offer.id);
     };
     const orderId = new URLSearchParams(window.location.search).get("order");
     void (async () => {

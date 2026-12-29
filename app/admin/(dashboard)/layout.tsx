@@ -4,7 +4,8 @@ import { LayoutGrid, LogOut } from "lucide-react";
 
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { signOutAction } from "@/features/admin/auth-actions";
-import { clientMayCheckIn, isPathAllowedForRole } from "@/lib/admin-roles";
+import { BUSINESS_OWNER_HIDDEN_PATHS, clientMayCheckIn, isPathAllowedForRole } from "@/lib/admin-roles";
+import { currentSignupRole } from "@/services/signup-role";
 import { TOUR_STEP_COPY } from "@/lib/admin-tour-steps";
 import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-tour-controller";
 import { FaqChatbot } from "@/features/admin/support/faq-chatbot";
@@ -33,10 +34,12 @@ export default async function AdminDashboardLayout({
   const segment = getEventSegment(managedEvent?.category);
   // Organiser branding (services/host-brands.ts): the managed event's owner brand, shown to everyone on that event's team.
   const brand = managedEvent ? await getBrandForEvent(managedEvent.id) : null;
+  const isBusinessOwner = admin.role === "client" && (await currentSignupRole()) === "business_owner";
   const visibleNav = ADMIN_NAV.filter(
     (item) =>
-      isPathAllowedForRole(item.href, admin.role) ||
-      (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment)),
+      (isPathAllowedForRole(item.href, admin.role) ||
+        (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment))) &&
+      !(isBusinessOwner && BUSINESS_OWNER_HIDDEN_PATHS.includes(item.href)),
   );
 
   const tourSteps: TourStep[] = visibleNav

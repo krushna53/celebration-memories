@@ -419,7 +419,7 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   `components/ui.jsx`), except demos, design previews and the guest view, which have none. Pages built with Tailwind
   (`/designs`, its checkout, `/websites/create`) get them from `components/WeddingShell.jsx`, not `SiteShell`.
   `SiteHeader` is the main site menu (`Navbar` + `PLATFORM_NAV_LINKS` from `features/platform/nav-links.ts`, same as every
-  other landing page) with a row of wedding links under it. Inside `.invite-studio` it sits in `.site-chrome`, which studio.css's resets skip.
+  other landing page); the wedding pages are the hover list under its "Weddings" (no second row). Inside `.invite-studio` it sits in `.site-chrome`, which studio.css's resets skip.
 - **One login page**: `/login` serves admin, vendor, forms and wedding accounts (Google, password or an emailed link).
   A couple's Pay / Save draft comes there with `?next=/account/weddings/resume…` (`weddingLoginNext()` allows nothing else);
   without a dashboard of their own, a couple lands on their wedding.

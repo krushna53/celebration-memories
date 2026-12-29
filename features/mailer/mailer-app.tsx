@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { MailerProvider, useMailerStatus } from "@/features/mailer/mailer-provider";
 import type { MailerCall } from "@/features/mailer/repository";
 import { MailerNavContext, type MailerView } from "@/features/mailer/mailer-nav";
+import { peekPendingPlan } from "@/lib/mailer/pending-plan";
 import { CampaignsView, DashboardView, NewCampaignTiles } from "@/features/mailer/components/campaigns-view";
 import { CampaignEditor } from "@/features/mailer/components/campaign-editor";
 import { CampaignDetail } from "@/features/mailer/components/campaign-detail";
@@ -150,6 +151,8 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
     else if (v === "instagram") setView({ name: "instagram" });
     else if (v === "linkedin") setView({ name: "linkedin" });
     else if (v === "plan" && mode === "live") setView({ name: "plan" });
+    // A plan picked on /email-campaigns (lib/mailer/pending-plan.ts): Plan & usage opens its checkout.
+    else if (mode === "live" && peekPendingPlan()) setView({ name: "plan" });
   }, [mode]);
   const [picking, setPicking] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);

@@ -1,4 +1,6 @@
-import { otherDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
+import { WHATSAPP_URL } from "@/features/invite-studio/lib/contact";
+import { WI } from "@/features/invite-studio/lib/routes.mjs";
+import { otherDesignsHref, weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 
 /**
  * Shared nav for every platform-level (non-event) page — Pricing,
@@ -10,8 +12,24 @@ import { otherDesignsHref, weddingInvitationsHref } from "@/features/weddings/pr
  * exist on it.
  */
 export const PLATFORM_NAV_LINKS = [
-  // the EveryMoment Wedding home page
-  { label: "Weddings", href: weddingInvitationsHref, isNew: true },
+  // the EveryMoment Wedding pages: a list under "Weddings" (on hover), not a second row of links
+  {
+    label: "Weddings",
+    href: weddingInvitationsHref,
+    isNew: true,
+    children: [
+      { label: "Wedding home", href: weddingInvitationsHref },
+      { label: "Designs", href: weddingDesignsHref },
+      { label: "Card templates", href: `${WI}/cards` },
+      { label: "Reels", href: `${WI}/reels` },
+      { label: "Wedding websites", href: `${WI}/websites` },
+      { label: "Create my own", href: `${WI}/create` },
+      { label: "Wedding FAQ", href: `${WI}/faq` },
+      { label: "Wedding pricing", href: `${WI}/pricing` },
+      // was on the right of the old second row; opens WhatsApp in a new tab
+      { label: "WhatsApp us", href: WHATSAPP_URL },
+    ],
+  },
   { label: "Birthdays & Events", href: otherDesignsHref },
   { label: "Corporate Events", href: "/corporate" },
   { label: "Email Campaigns", href: "/email-campaigns", isNew: true },
