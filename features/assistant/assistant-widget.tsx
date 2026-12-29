@@ -106,7 +106,7 @@ export function AssistantWidget() {
   if (!open) {
     return (
       <button ref={launcher} type="button" onClick={() => setOpen(true)} aria-label="Ask a question" data-floating
-        className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full bg-navy-950 px-5 text-sm font-medium text-ivory-50 shadow-lg transition-luxury duration-300 hover:brightness-125">
+        className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full bg-navy-950 px-5 text-sm font-medium text-ivory-50 shadow-lg transition-[filter] duration-300 hover:brightness-125">
         <MessageCircle size={20} aria-hidden="true" className="text-gold-400" />
         <span className="max-sm:sr-only">Ask us</span>
       </button>

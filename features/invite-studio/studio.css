@@ -913,7 +913,7 @@
 @keyframes studio-plaque-glow { from { box-shadow: 0 20px 76px rgba(10,14,10,.3), inset 0 0 0 9px rgba(255,255,255,.24); } to { box-shadow: 0 28px 92px rgba(10,14,10,.43), inset 0 0 0 9px rgba(255,255,255,.38); } }
 @keyframes studio-ornament-turn { 0%,70%,100% { transform: rotate(0) scale(1); } 82% { transform: rotate(28deg) scale(1.12); } 90% { transform: rotate(-12deg) scale(1.05); } }
 :where(.invite-studio) .full-journey-demo-close { position: fixed; z-index: 5; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgba(255,255,255,.5); border-radius: 50%; background: rgba(30,27,75,.62); color: #fff8ea; font-size: 27px; line-height: 1; text-decoration: none; backdrop-filter: blur(8px); }
-.invite-studio:has(.full-journey-demo) .support-chat { display: none; }
+body:has(.full-journey-demo) .support-chat { display: none; }
 @media (prefers-reduced-motion: reduce) { :where(.invite-studio) .journey-demo-plaque, :where(.invite-studio) .journey-demo-plaque-ornament { animation: none; }:where(.invite-studio) .journey-demo-opening.is-opening .journey-demo-plaque, :where(.invite-studio) .journey-demo-opening.is-opening { animation-duration: .01ms; animation-delay: 0ms; } }
 @media (max-width: 600px) { :where(.invite-studio) .journey-demo-plaque { width: min(84vw, 430px); min-height: min(66dvh,560px); } }
 

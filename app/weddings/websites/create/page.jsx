@@ -29,7 +29,7 @@ export default async function CreateWeddingWebsitePage({ searchParams }) {
   const saved = await savedGardenForm(), showcase = designFromLink(design);
   const form = saved ? { ...saved, ...(showcase !== undefined && { showcase }) } : sampleFor(showcase);
   return (
-    <WeddingShell active={`${WI}/websites`} contactBand={false}>
+    <WeddingShell active={`${WI}/websites`} contactBand={false} chat={false}>
       <UnderNav>
         <CreateInvitation key={form.showcase} initialForm={form} rsvp={<RsvpTeaserSection category="wedding" sample />} />
       </UnderNav>
