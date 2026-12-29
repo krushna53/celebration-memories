@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
+  BadgeCheck,
+  ClipboardList,
+  Mail,
   Users,
   UsersRound,
   Palette,
@@ -36,7 +39,7 @@ import {
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { resolveAdminEvent } from "@/lib/admin-event";
 import { getDashboardStats } from "@/services/admin-stats";
-import { BUSINESS_OWNER_HIDDEN_PATHS, isPathAllowedForRole } from "@/lib/admin-roles";
+import { BUSINESS_OWNER_NAV_PATHS, isPathAllowedForRole } from "@/lib/admin-roles";
 import { currentSignupRole } from "@/services/signup-role";
 import { signOutAction } from "@/features/admin/auth-actions";
 import { NotificationBell } from "@/features/admin/notifications/notification-bell";
@@ -88,6 +91,9 @@ const APP_TILES: AppTile[] = [
   { href: "/admin/video-editor", label: "Video Editor", icon: Clapperboard, color: "bg-indigo-500" },
   { href: "/admin/share-image", label: "Share Image", icon: ImagePlus, color: "bg-orange-500" },
   { href: "/admin/domain-search", label: "Domain Search", icon: Globe, color: "bg-sky-500" },
+  { href: "/admin/rsvp-form", label: "RSVP Form", icon: ClipboardList, color: "bg-blue-600" },
+  { href: "/admin/mailer", label: "Event Mailer", icon: Mail, color: "bg-amber-600" },
+  { href: "/admin/branding", label: "Branding", icon: BadgeCheck, color: "bg-teal-600" },
   { href: "/admin/backups", label: "Backups", icon: History, color: "bg-yellow-600" },
   { href: "/admin/recycle-bin", label: "Recycle Bin", icon: RotateCcw, color: "bg-slate-500" },
   { href: "/admin/delete-account", label: "Delete Account", icon: Trash2, color: "bg-red-700" },
@@ -147,7 +153,7 @@ export default async function AdminAppsPage() {
   const stats = await getDashboardStats(event.id);
   const isBusinessOwner = admin.role === "client" && (await currentSignupRole()) === "business_owner";
   const tiles = APP_TILES.filter(
-    (tile) => isPathAllowedForRole(tile.href, admin.role) && !(isBusinessOwner && BUSINESS_OWNER_HIDDEN_PATHS.includes(tile.href)),
+    (tile) => isPathAllowedForRole(tile.href, admin.role) && (!isBusinessOwner || BUSINESS_OWNER_NAV_PATHS.includes(tile.href)),
   );
 
   const shortcuts = [

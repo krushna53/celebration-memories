@@ -4,7 +4,7 @@ import { LayoutGrid, LogOut } from "lucide-react";
 
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { signOutAction } from "@/features/admin/auth-actions";
-import { BUSINESS_OWNER_HIDDEN_PATHS, clientMayCheckIn, isPathAllowedForRole } from "@/lib/admin-roles";
+import { BUSINESS_OWNER_NAV_PATHS, clientMayCheckIn, isPathAllowedForRole } from "@/lib/admin-roles";
 import { currentSignupRole } from "@/services/signup-role";
 import { TOUR_STEP_COPY } from "@/lib/admin-tour-steps";
 import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-tour-controller";
@@ -39,7 +39,7 @@ export default async function AdminDashboardLayout({
     (item) =>
       (isPathAllowedForRole(item.href, admin.role) ||
         (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment))) &&
-      !(isBusinessOwner && BUSINESS_OWNER_HIDDEN_PATHS.includes(item.href)),
+      (!isBusinessOwner || BUSINESS_OWNER_NAV_PATHS.includes(item.href)),
   );
 
   const tourSteps: TourStep[] = visibleNav
@@ -95,7 +95,7 @@ export default async function AdminDashboardLayout({
                 Reviewer
               </span>
             ) : null}
-            {admin.role === "reviewer" ? null : (
+            {admin.role === "reviewer" || isBusinessOwner ? null : (
             <Link
               href="/admin/simple"
               title="A simpler, single-page view with just the essentials"
@@ -118,7 +118,7 @@ export default async function AdminDashboardLayout({
             </form>
           </div>
         </div>
-        <AdminNav allowedHrefs={visibleNav.map((item) => item.href)} segment={segment} />
+        <AdminNav allowedHrefs={visibleNav.map((item) => item.href)} segment={segment} showSimpleView={!isBusinessOwner} />
       </header>
 
       <ActiveEventBanner admin={admin} />

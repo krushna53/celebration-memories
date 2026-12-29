@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { MAILER_PLANS, isMailerPlanId, mailerPlan, planEndsLabel, type MailerPlanId, type MailerPlanUsage } from "@/lib/mailer/plans";
+import { MAILER_PLANS, isMailerPlanId, mailerPlan, planButtonLabel, planEndsLabel, type MailerPlanId, type MailerPlanUsage } from "@/lib/mailer/plans";
 import { takePendingPlan } from "@/lib/mailer/pending-plan";
 import { MAX_BOUNCE_RATE } from "@/lib/mailer/sending-health";
 import { cn } from "@/lib/utils";
@@ -161,7 +161,7 @@ export function PlanView() {
             <p className="mt-3 text-xs font-medium text-gold-600">{p.id === plan.id ? "Your plan" : "\u00a0"}</p>
             {usage.checkout && p.onSale && p.priceInr > 0 ? (
               <button type="button" onClick={() => setBuying(p.id)} className={cn(p.id === plan.id ? secondaryButton : primaryButton, "mt-2 w-full justify-center")}>
-                {p.id === plan.id ? "Add a month" : `Choose ${p.label}`}
+                {planButtonLabel(p.id, plan.id)}
               </button>
             ) : null}
           </Card>

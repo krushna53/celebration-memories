@@ -90,6 +90,22 @@ test('a wrong amount, an unpaid order or another company never gets the plan', a
   await assert.rejects(orders.startPlanCheckout('a', 'team', '123', null), /mobile number/);
 });
 
+test('the number the company types goes to Cashfree with the order', async () => {
+  await start('a', 'team');
+  assert.equal(last().sent.customer_details.customer_phone, '9876543210');
+});
+
+test('plan buttons: visitors choose, companies upgrade, add a month or switch', () => {
+  const label = plans.planButtonLabel;
+  assert.equal(label('team', null), 'Choose Team');
+  assert.equal(label('team', 'free'), 'Upgrade to Team');
+  assert.equal(label('business', 'free'), 'Upgrade to Business');
+  assert.equal(label('business', 'team'), 'Upgrade to Business');
+  assert.equal(label('team', 'team'), 'Add a month');
+  assert.equal(label('team', 'business'), 'Switch to Team');
+  assert.equal(label('free', 'team'), 'Start free');
+});
+
 test('the webhook gives the plan only with a valid signature', async () => {
   await start('a', 'team');
   pay();

@@ -59,19 +59,26 @@ export function PlanCheckoutDialog({ planId, usage, onClose }: { planId: MailerP
           <li>You pay once. It doesn&rsquo;t renew by itself.</li>
           {plan.resend === "own" ? <li>You also need your own Resend account, which you pay for separately.</li> : null}
         </ul>
-        <Field label="Mobile number" hint="(for the payment)" htmlFor="pc-phone">
-          <input id="pc-phone" type="tel" autoComplete="tel" required maxLength={25} placeholder="98765 43210" className={inputClasses} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <Field label="Mobile number" htmlFor="pc-phone">
+          <input id="pc-phone" aria-describedby="pc-phone-why" type="tel" autoComplete="tel" required maxLength={25} placeholder="98765 43210" className={inputClasses} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <p id="pc-phone-why" className="mt-1.5 text-xs text-navy-700/70">
+            <strong className="font-medium text-navy-950">Why we ask:</strong> Cashfree, our payment partner, needs a mobile number to open your payment. We keep it with your payment record.
+          </p>
         </Field>
+        <div className="flex items-center gap-4 rounded-xl border border-navy-950/10 bg-ivory-50 px-4 py-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/cashfree-logo.svg" alt="Cashfree Payments" width={118} height={20} className="h-5 w-auto shrink-0" />
+          <p className="text-xs text-navy-700/75">Next, you&rsquo;ll go to Cashfree&rsquo;s secure payment page. You&rsquo;ll come back here once you&rsquo;ve paid.</p>
+        </div>
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} className={secondaryButton}>
             Cancel
           </button>
           <button type="submit" disabled={busy || !ready} className={primaryButton}>
-            {busy ? "Opening payment..." : `Pay ${price}`}
+            {busy ? "Taking you to Cashfree..." : `Pay ${price}`}
           </button>
         </div>
-        <p className="text-xs text-navy-700/60">Secure payment by Cashfree.</p>
       </form>
     </Modal>
   );

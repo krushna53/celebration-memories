@@ -192,9 +192,9 @@ export default function EmailCampaignsPage() {
                     <li>{plan.aiPerMonth.toLocaleString("en-IN")} AI requests a month</li>
                     <li>{plan.resend === "own" ? "Your own Resend account (paid to Resend)" : "EveryMoment sending included"}</li>
                   </ul>
-                  {/* Same as "Choose …" under Plan & usage: opens that plan's checkout (after sign-up when needed). */}
+                  {/* Same as the buttons under Plan & usage: opens that plan's checkout (after sign-up when needed). */}
                   <div className="mt-auto pt-6">
-                    <MailerPlanButton planId={plan.id} label={plan.label} paid={plan.priceInr > 0} />
+                    <MailerPlanButton planId={plan.id} paid={plan.priceInr > 0} />
                   </div>
                 </div>
               ))}

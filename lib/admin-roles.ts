@@ -51,26 +51,17 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
 ];
 
 /**
- * Event-website pages hidden from the nav for a Business Owner (a client
- * admin whose sign-up role is business_owner, lib/signup-role.ts) — they
- * mainly use the Event Mailer, so the event-site tools are left out.
+ * The only menu items a Business Owner sees (a client admin whose sign-up
+ * role is business_owner, lib/signup-role.ts) — they are here for the Event
+ * Mailer, so every event-site page is left out. This only hides links; the
+ * pages stay reachable by URL. To show another page, add its path here.
  */
-export const BUSINESS_OWNER_HIDDEN_PATHS: readonly string[] = [
-  "/admin/privacy",
-  "/admin/event-settings",
-  "/admin/team",
-  "/admin/templates",
-  "/admin/invitees",
-  "/admin/event-whatsapp",
-  "/admin/gallery",
-  "/admin/timeline",
-  "/admin/event-day",
-  "/admin/session-attendees",
-  "/admin/memories",
-  "/admin/media-library",
-  "/admin/planner",
-  "/admin/games",
-  "/admin/share-image",
+export const BUSINESS_OWNER_NAV_PATHS: readonly string[] = [
+  "/admin",
+  "/admin/rsvp-form",
+  "/admin/mailer",
+  "/admin/branding",
+  "/admin/help",
 ];
 
 /**

@@ -60,6 +60,18 @@ export function mailerPlan(id: unknown): MailerPlan {
   return MAILER_PLANS.find((p) => p.id === id) ?? MAILER_PLANS[0]!;
 }
 
+/**
+ * A plan button's words. `current` is the signed-in company's plan, or null
+ * for a visitor (or when it isn't known).
+ */
+export function planButtonLabel(planId: MailerPlanId, current: MailerPlanId | null): string {
+  const plan = mailerPlan(planId);
+  if (plan.priceInr === 0) return "Start free";
+  if (!current) return `Choose ${plan.label}`;
+  if (current === plan.id) return "Add a month";
+  return `${plan.priceInr > mailerPlan(current).priceInr ? "Upgrade" : "Switch"} to ${plan.label}`;
+}
+
 /** mailerTenants/{tenantId}/billing/plan */
 export interface PlanRecord {
   plan: MailerPlanId;
