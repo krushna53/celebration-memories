@@ -14,17 +14,3 @@ export async function mailerCallAction(method: string, args: unknown[]): Promise
   if (!account.ok) return { success: false, error: account.error };
   return handleMailerCall(account.admin.id, method, args, { email: account.admin.email });
 }
-
-/**
- * The signed-in company's Event Mailer plan (lib/mailer/plans.ts), for the
- * "renew" banner. null when there's no admin session or billing isn't reachable.
- */
-export async function mailerPlanAction(): Promise<MailerEntitlement | null> {
-  const admin = await getCurrentAdmin();
-  if (!admin) return null;
-  try {
-    return await getMailerEntitlement(admin.id);
-  } catch {
-    return null;
-  }
-}

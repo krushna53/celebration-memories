@@ -40,7 +40,6 @@ import { canSendWith } from "@/lib/mailer/email-config/status";
 import { LocalStorageMailerRepository, MAILER_STORAGE_KEY, memoryStore } from "@/features/mailer/repository/local-storage-repository";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/services/mailer-firestore";
-import { getMailerEntitlement, recordMailerEmails, requireMailerSend } from "@/services/mailer/subscription";
 import { EmailConfigError, listEmailConfigs, loadTransportForConfig, type ConfigTransport } from "@/services/mailer-email-config/store";
 import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
@@ -174,7 +173,7 @@ export async function runMailerMethod(tenantId: string, method: string, args: un
   if (method === "exportPerson") return exportPersonLive(tenantId, args[0]);
   if (!REPOSITORY_METHODS.has(method)) throw new MailerError("That request isn't valid.");
   if (method === "saveContact") return saveContactLive(tenantId, args);
-  if (method === "importContacts") return runContactMethod(tenantId, method, [stripPhotos(args[0]), args[1]]);
+  if (method === "importContacts") return runRepositoryMethod(tenantId, method, [stripPhotos(args[0]), args[1]]);
   return runRepositoryMethod(tenantId, method, args);
 }
 
@@ -197,42 +196,13 @@ async function saveContactLive(tenantId: string, args: unknown[]): Promise<unkno
     throw new MailerError("That photo couldn't be saved — upload it again.");
   }
   const seen: { previous: string | null } = { previous: null };
-  const saved = await runContactMethod(tenantId, "saveContact", args, (data) => {
+  const saved = await runRepositoryMethod(tenantId, "saveContact", args, (data) => {
     seen.previous = id ? (data.contacts.find((c) => c.id === id)?.photoUrl ?? null) : null;
   });
   const next = (saved as { photoUrl?: string | null } | null)?.photoUrl ?? null;
   const oldPath = seen.previous && seen.previous !== next ? ownContactPhotoPath(tenantId, seen.previous) : null;
   if (oldPath) await removeContactPhoto(oldPath);
   return saved;
-}
-
-/**
- * Adding contacts is capped by the plan (lib/mailer/plans.ts): the method runs,
- * and if the address book grew past the limit the transaction is abandoned, so
- * nothing is saved. Editing existing contacts is always allowed.
- */
-async function runContactMethod(tenantId: string, method: string, args: unknown[], before?: (data: MailerData) => void): Promise<unknown> {
-  const ent = await guard(() => getMailerEntitlement(tenantId));
-  if (ent.state === "unlimited") return runRepositoryMethod(tenantId, method, args, before);
-  const cap = ent.state === "expired" ? 0 : ent.limits!.contacts;
-  const seen = { before: 0 };
-  return runRepositoryMethod(
-    tenantId,
-    method,
-    args,
-    (data) => {
-      seen.before = data.contacts.length;
-      before?.(data);
-    },
-    (data) => {
-      const after = data.contacts.length;
-      if (after <= seen.before || after <= cap) return;
-      if (ent.state === "expired") throw new MailerError("Your Event Mailer plan has ended, so new contacts can't be added. Renew from Plan & Billing (/account/profile).");
-      throw new MailerError(
-        `Your plan allows ${cap.toLocaleString("en-IN")} contacts — this would make ${after.toLocaleString("en-IN")}. Upgrade from Plan & Billing (/account/profile).`,
-      );
-    },
-  );
 }
 
 /**
@@ -312,8 +282,6 @@ async function runRepositoryMethod(
   args: unknown[],
   /** Sees the data before the method runs (inside the transaction — no side effects). */
   before?: (data: MailerData) => void,
-  /** Sees the data after the method ran; throwing abandons the write. */
-  after?: (data: MailerData) => void,
 ): Promise<unknown> {
   const plan = planLimitsOn() && (method === "saveContact" || method === "importContacts") ? await guard(() => planOf(tenantId)) : null;
   return guard(() =>
@@ -427,12 +395,6 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
   if (typeof campaignId !== "string" || !campaignId) throw new MailerError("That campaign no longer exists.");
   if (senderId !== null && senderId !== undefined && typeof senderId !== "string") throw new MailerError("Pick who the campaign is sent from.");
 
-  // Plan check first: the plan must be running and this send must fit in the month's email limit.
-  const snapshot = await guard(() => announcementDeps.readData(tenantId));
-  const planned = snapshot?.campaigns.find((c) => c.id === campaignId);
-  const plannedCount = planned && snapshot ? resolveAudience(planned.audience, snapshot.contacts, snapshot.lists).recipients.length : 0;
-  await guard(() => requireMailerSend(tenantId, plannedCount));
-
   const config = await resolveSender(tenantId, senderId);
 
   const claim = await guard(() =>
@@ -522,7 +484,6 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
     await releaseEmails(reservation, [...outcomes.values()].filter((o) => o.status === "failed").length);
   }
 
-  await recordMailerEmails(tenantId, [...outcomes.values()].filter((o) => o.status !== "failed").length);
   return saveProgress(tenantId, campaign.id, outcomes, true);
 }
 
@@ -553,13 +514,9 @@ export async function runAutomationsLive(
 ): Promise<AutomationRunResult> {
   const date = typeof options.date === "string" && isValidCalendarDate(options.date) ? options.date : todayIn(Date.now());
   const parts = options.parts ?? { personal: true, announcements: true };
-  // An ended plan (or a full month) sends nothing — the daily job logs it and moves on.
-  await guard(() => requireMailerSend(tenantId, 1));
   const personal = parts.personal ? (await runPersonalAutomationsLive(tenantId, date, options)).entries : [];
   const announcements = parts.announcements ? await guard(() => runAnnouncementsLive(announcementDeps, tenantId, date, options.origin)) : [];
-  const entries = [...personal, ...announcements];
-  await recordMailerEmails(tenantId, entries.reduce((n, e) => n + (e.sentCount ?? (e.status === "sent" ? 1 : 0)), 0));
-  return { date, entries };
+  return { date, entries: [...personal, ...announcements] };
 }
 
 /** The company's Mailer data as saved, or null when there's none yet. */
@@ -626,7 +583,6 @@ export async function sendAutomationTestLive(tenantId: string, toEmail: string |
     throw new MailerError("That request isn't valid.");
   }
 
-  await guard(() => requireMailerSend(tenantId, 1));
   const config = await resolveSender(tenantId, settings.senderId);
   const fromName = settings.senderName.trim() || config.senderName;
   const reader: MailerContact = { ...sampleReader, firstName: "Priya" };
@@ -659,7 +615,6 @@ export async function sendAutomationTestLive(tenantId: string, toEmail: string |
     if (reservation && !sent) await releaseEmails(reservation, 1);
     loaded?.transport.close();
   }
-  await recordMailerEmails(tenantId, 1);
   return { sentTo: to };
 }
 

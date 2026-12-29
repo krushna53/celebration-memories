@@ -113,7 +113,7 @@ export type MailerContactInput = Pick<
   MailerContact,
   "firstName" | "lastName" | "email" | "company" | "phone" | "eventIds" | "roles" | "subscribed"
 > &
-  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department">> & {
+  Partial<Pick<MailerContact, "dateOfBirth" | "joiningDate" | "department" | "photoUrl">> & {
     permission?: ContactPermissionInput;
     /** They agreed to public posts. Left out: unchanged (no, for a new contact). */
     publicPosts?: boolean;
