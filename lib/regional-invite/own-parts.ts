@@ -62,7 +62,7 @@ export function withOwnPictures(html: string, theme: string, art: { frame?: stri
 const MARKS: [string, string, string?, string?][] = [
   ["#gate .door.l", "envelopeArt", "corner"], ["#gate .om", "blessing"], ["#gate .t", "@names"], ["#gate .sub", "startAt"], ["#seal", "wSeal", "below"], ["#gate .hint b", "wOpenLine"], ["#gate .hint span", "wOpenHint"],
   ["#arch", "frameArt", "corner"], ["#arch .photo", "@artwork", "corner"], ["#arch .om", "blessing"], ["#arch .small", "wTogether"], ["#arch .nm", "@names"], ["#arch .req", "wRequest"], [".scrollcue", "wScroll"],
-  ["#date .eyebrow", "wSaveDate"], ["#date h2", "wPull"], ["#paper .day", "startAt"], ["#paper .when", "wMuhurat startAt venueName"], ["#pullhint", "wDrag"], ["#date .after p", "wCounting"],
+  ["#date .eyebrow", "wSaveDate"], ["#date h2", "wPull"], ["#paper .dow", "startAt"], ["#paper .day", "startAt"], ["#paper .mon", "startAt"], ["#paper .yr", "startAt"], ["#paper .when", "wMuhurat startAt venueName"], ["#pullhint", "wDrag"], ["#date .after p", "wCounting"],
   ["#count .u:nth-child(1) b", "startAt", "left"], ["#count .u:nth-child(1) small", "wDays", "below"], ["#count .u:nth-child(2) small", "wHours", "below"], ["#count .u:nth-child(3) small", "wMinutes", "below"], ["#count .u:nth-child(4) small", "wSeconds", "below"],
   ["#date .after .btn", "wCalendar"], [".marq", "wBlessing @names startAt venueName", "corner"],
   ["#fest .eyebrow", "wCelebrations"], ["#fest h2", "wFestivities"], ["#fest .swipe", "wSwipe"],
@@ -81,7 +81,7 @@ export function withEditMarks(html: string, schedule: readonly { name: string }[
     all('#festRail > *').forEach((el, i) => { if (i < ${schedule.length}) el.dataset.ceremony = i; else el.querySelectorAll('[data-edit]').forEach((one) => mark(one, 'startAt')); });
     all('#reception .rcard').forEach((el) => { el.dataset.ceremony = ${receptionIndex(schedule)}; });
     all('[data-fx]').forEach((el) => el.removeAttribute('data-fx'));
-    all('#storyRail > *').forEach((el, i) => { const n = el.dataset.photo || i + 1; el.querySelectorAll('.ph').forEach((one) => mark(one, 'storyPhoto' + n, 'corner', '#storyRail')); el.querySelectorAll('p').forEach((one) => mark(one, 'wCaption' + n, '', '#storyRail')); });
+    all('#storyRail > *').forEach((el, i) => { const n = el.dataset.photo || i + 1; el.querySelectorAll('.ph').forEach((one) => mark(one, 'storyPhoto' + n + ' wCaption' + n, 'corner', '#storyRail')); el.querySelectorAll('p').forEach((one) => mark(one, 'wCaption' + n, '', '#storyRail')); });
     ${open ? `document.querySelector('#gate').remove(); document.body.classList.remove('locked');
     all('[data-r],[data-split],[data-draw],#arch .q,#arch .ch').forEach((el) => el.classList.add('in'));
     document.querySelector('#tassel').click();` : ""} })();`;

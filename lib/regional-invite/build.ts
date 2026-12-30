@@ -141,7 +141,7 @@ export function sealSvg(initials: string, theme: Theme): string {
 }
 
 const ART = "/punjabi-wedding/regional";
-/** Designs with their own sample photos (couple, venue, attire); the others share one set. */
+/** Designs with their own sample venue and attire photos; the others share one set. The sample couple is always the design's own. */
 const OWN_PHOTOS = new Set(["kerala-kasavu", "emerald-nikah", "kashmiri-chinar", "odia-konark", "seaside-sunset"]);
 /** Their frame photo shows real paper: until the couple adds a photo, the words stand right on it. */
 const BARE_PAPER = "#arch .photo{border-color:transparent}#arch .photo::before,#arch .photo::after{display:none}"
@@ -223,7 +223,7 @@ export function build(cfg: InviteConfig): string {
   const samples = `${ART}/${OWN_PHOTOS.has(tname) ? tname : "shared"}`;
   const images: Record<string, string> = {
     "frame.jpg": `${ART}/${tname}/frame.webp`, "envelope.jpg": `${ART}/${tname}/envelope.webp`, "curtain.jpg": `${ART}/${tname}/curtain.webp`,
-    "couple.jpg": photos.couple || `${samples}/couple.webp`, "venue.jpg": photos.venue || `${samples}/venue.webp`, "attire.jpg": `${samples}/attire.webp`,
+    "couple.jpg": photos.couple || `${ART}/${tname}/couple.webp`, "venue.jpg": photos.venue || `${samples}/venue.webp`, "attire.jpg": `${samples}/attire.webp`,
   };
 
   const particles = { petal: theme.petal, gold: ["#f7e3a6", "#e6cc93", "#d9ad52", "#fff4d0"], heart: theme.heart };
