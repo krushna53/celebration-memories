@@ -5,10 +5,10 @@ import { authRequired, toolError, toolResult } from "@/features/chatgpt-app/erro
 import { withToolLogging } from "@/features/chatgpt-app/observability";
 import { OAUTH_SCOPES } from "@/features/chatgpt-app/config";
 import { weddingCreationRequirements } from "@/features/chatgpt-app/requirements";
-import { findPublicWeddingTemplate, listPublicWeddingTemplates, type DemoWedding } from "@/features/chatgpt-app/templates";
+import { findPublicWeddingTemplate, listPublicWeddingTemplates, type DemoWedding, type PublicWeddingTemplate } from "@/features/chatgpt-app/templates";
 
 /**
- * The EveryMoment Wedding MCP server (ChatGPT app). Built fresh for every
+ * The EveryMoment Wedding MCP server (ChatGPT app, and the wedding connector of the Claude plugin). Built fresh for every
  * HTTP request — the /mcp route is stateless — so nothing here may keep
  * per-user state. Tools are thin: they validate input, call trusted
  * helpers/services and shape a minimal result. See
@@ -40,15 +40,15 @@ function callerFrom(extra: { authInfo?: { extra?: Record<string, unknown> } }): 
 
 const INSTRUCTIONS = `EveryMoment Wedding helps couples plan a wedding webpage on EveryMoment (everymoment.in).
 Right now this app can show the public wedding designs, explain what details a wedding page needs, and (once the user connects their EveryMoment account) confirm which account is connected.
-Creating, editing, previewing and publishing a page are not available in ChatGPT yet: send the user to the websiteUrl returned by get_wedding_creation_requirements.
+Creating, editing, previewing and publishing a page are not available in this chat yet: send the user to the createUrl of the design they like, or the websiteUrl returned by get_wedding_creation_requirements.
 Never say a page was created or published unless a tool result confirms it.`;
 
 const READ_ONLY_PUBLIC = { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true } as const;
 const NO_AUTH = { securitySchemes: [{ type: "noauth" }] };
 const OAUTH = { securitySchemes: [{ type: "oauth2", scopes: OAUTH_SCOPES }] };
 
-const PAGE_SIZE_MAX = 20;
-const STYLES = ["romantic", "formal"] as const;
+const PAGE_SIZE_MAX = 40;
+const STYLES = ["romantic", "formal", "traditional", "modern"] as const;
 
 const templateShape = z.object({
   id: z.string(),
@@ -58,10 +58,15 @@ const templateShape = z.object({
   highlights: z.array(z.string()),
   previewImageUrl: z.string(),
   previewUrl: z.string().nullable(),
+  createUrl: z.string(),
   available: z.boolean(),
 });
 
 const templateIdSchema = z.string().min(1).max(64).regex(/^[a-z0-9-]+$/, "Use a template id from list_wedding_templates.");
+
+/** One design as text, with its links: some apps show the model only a result's text, not its structuredContent. */
+const designLine = (t: PublicWeddingTemplate) =>
+  `- ${t.name} (id: ${t.id}, ${t.style}): ${t.description}${t.previewUrl ? ` Sample: ${t.previewUrl}` : ""} Create: ${t.createUrl}`;
 
 export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
   const server = new McpServer({ name: "everymoment-wedding", version: "0.1.0" }, { instructions: INSTRUCTIONS });
@@ -75,7 +80,7 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
       inputSchema: z
         .object({
           style: z.enum(STYLES).optional().describe("Only designs in this style."),
-          limit: z.number().int().min(1).max(PAGE_SIZE_MAX).optional().describe(`Page size, 1–${PAGE_SIZE_MAX} (default 10).`),
+          limit: z.number().int().min(1).max(PAGE_SIZE_MAX).optional().describe(`Page size, 1–${PAGE_SIZE_MAX} (default ${PAGE_SIZE_MAX}).`),
           cursor: z.string().regex(/^\d{1,3}$/).optional().describe("nextCursor from a previous call."),
         })
         .strict(),
@@ -83,13 +88,13 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
       annotations: READ_ONLY_PUBLIC,
       _meta: NO_AUTH,
     },
-    withToolLogging("list_wedding_templates", deps.requestId, async ({ style, limit = 10, cursor }) => {
+    withToolLogging("list_wedding_templates", deps.requestId, async ({ style, limit = PAGE_SIZE_MAX, cursor }) => {
       const all = listPublicWeddingTemplates(deps.siteUrl, await deps.demoWeddings()).filter((t) => !style || t.style === style);
       const start = cursor ? Number(cursor) : 0;
       const templates = all.slice(start, start + limit);
       const nextCursor = start + limit < all.length ? String(start + limit) : null;
       const summary = templates.length
-        ? `${templates.length} wedding design${templates.length === 1 ? "" : "s"}: ${templates.map((t) => t.name).join(", ")}.`
+        ? `${templates.length} of ${all.length} wedding design${all.length === 1 ? "" : "s"}:\n${templates.map(designLine).join("\n")}${nextCursor ? `\nMore: call again with cursor "${nextCursor}".` : ""}`
         : "No wedding designs match that.";
       return toolResult({ templates, nextCursor }, summary);
     }),
@@ -110,9 +115,9 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
       if (!template) return toolError("NOT_FOUND", "That wedding design isn't available. Call list_wedding_templates to see the current designs.");
       const nextStep = {
         text: "To save a wedding page in this design, create it on the EveryMoment website (an account is needed to save and publish).",
-        url: `${deps.siteUrl}/wedding-websites/create`,
+        url: template.createUrl,
       };
-      return toolResult({ template, nextStep }, `${template.name}: ${template.description}`);
+      return toolResult({ template, nextStep }, `${designLine(template)}\nIncludes: ${template.highlights.join(", ")}.\n${nextStep.text}`);
     }),
   );
 
@@ -121,14 +126,20 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
     {
       title: "What a wedding page needs",
       description:
-        "Explains which details are required and optional for an EveryMoment wedding page, the supported RSVP options, how publishing works, and what can't be done from ChatGPT. No account needed.",
+        "Explains which details are required and optional for an EveryMoment wedding page, the supported RSVP options, how publishing works, and what can't be done from this chat. No account needed.",
       inputSchema: z.object({}).strict(),
       annotations: READ_ONLY_PUBLIC,
       _meta: NO_AUTH,
     },
     withToolLogging("get_wedding_creation_requirements", deps.requestId, async () => {
       const requirements = weddingCreationRequirements(deps.siteUrl);
-      return toolResult(requirements, "Required: groom's name, bride's name, and the wedding date and start time. Everything else is optional.");
+      return toolResult(requirements, [
+        "Required: groom's name, bride's name, and the wedding date and start time. Everything else is optional.",
+        `Optional: ${requirements.optional.map((f) => f.label).join(", ")}, and a list of functions.`,
+        requirements.publishing.rule,
+        `Only on the website: ${requirements.notAvailableInChatGpt.join(", ")}.`,
+        `Create the page: ${requirements.websiteUrl}`,
+      ].join("\n"));
     }),
   );
 

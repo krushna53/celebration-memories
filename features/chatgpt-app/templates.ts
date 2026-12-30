@@ -1,3 +1,4 @@
+import { weddingDesignEditHref, weddingPreviewCatalog, weddingWebsiteCatalog, weddingWebsiteEditHref } from "@/features/weddings/preview-catalog";
 import { TEMPLATE_CATALOG, type TemplateSummary } from "@/lib/template-catalog";
 
 /**
@@ -5,7 +6,8 @@ import { TEMPLATE_CATALOG, type TemplateSummary } from "@/lib/template-catalog";
  * (lib/template-catalog.ts) stays the source of truth for which templates
  * exist; this file only picks the public, wedding-tagged ones and adds
  * customer-facing copy — catalog descriptions are written for the admin
- * picker. Pure (no I/O), so the MCP tools and tests share it.
+ * picker. The website gallery's designs (features/weddings/preview-catalog.ts)
+ * are added to them, so a design added there shows up here by itself. Pure (no I/O), so the MCP tools and tests share it.
  */
 
 export interface PublicWeddingTemplate {
@@ -18,6 +20,8 @@ export interface PublicWeddingTemplate {
   previewImageUrl: string;
   /** A live sample wedding shown in this design, or null if none is published. */
   previewUrl: string | null;
+  /** Opens the maker with this design, where the couple type their details. */
+  createUrl: string;
   available: boolean;
 }
 
@@ -90,16 +94,52 @@ export function toPublicWeddingTemplate(t: TemplateSummary, siteUrl: string, dem
     highlights: copy.highlights,
     previewImageUrl: new URL(t.thumbnail, siteUrl).toString(),
     previewUrl,
+    createUrl: `${siteUrl}${t.slug === "sacred-garden" ? weddingWebsiteEditHref(t.slug) : "/wedding-websites/create"}`,
     available: true,
   };
 }
 
+/** The gallery's one-line text for designs that have none of their own there. */
+const GALLERY_COPY: Record<string, { description: string; style?: string }> = {
+  "royal-punjabi-palace": { description: "A Punjabi palace wedding with a couple caricature, behind gold curtains." },
+  "royal-punjabi-palace-v2": { description: "The Punjabi palace design with new artwork, behind gold curtains." },
+  "modern-luxury": { description: "A clean, modern look with an ivory rose envelope.", style: "modern" },
+  "punjabi-phulkari": { description: "Bright Punjabi phulkari embroidery and marigolds, with a couple caricature." },
+  "punjabi-phulkari-v2": { description: "The phulkari design with new embroidered artwork and curtains." },
+  "cinematic-wedding": { description: "A dramatic film-like look behind burgundy velvet curtains.", style: "romantic" },
+  "royal-rajasthani": { description: "A Rajasthani palace look that opens through an arch with a gold seal." },
+  "christian-elegance": { description: "A graceful church wedding look behind ivory floral curtains.", style: "formal" },
+  "maharashtrian-tradition": { description: "A Maharashtrian wedding look behind gold curtains." },
+  "south-indian-heritage": { description: "A South Indian wedding look in a wax-sealed envelope." },
+  "royal-wax-seal": { description: "The royal design in a wax-sealed envelope." },
+  "candlelit-envelope": { description: "A warm candlelit look in a burgundy envelope.", style: "romantic" },
+};
+const WEBSITE_HIGHLIGHTS = ["Wedding website with its own link", "Schedule of functions", "Photo gallery", "Venue map", "Online RSVP", "Background music"];
+const INVITATION_HIGHLIGHTS = ["Animated opening", "A card for each function", "Couple's story", "Travel and stay details", "Venue map", "Online RSVP"];
+
+/** The designs of the website's gallery that lib/template-catalog.ts doesn't have. */
+function galleryDesigns(siteUrl: string): PublicWeddingTemplate[] {
+  const websites = weddingWebsiteCatalog.filter((d) => !(d.slug in WEDDING_COPY)).map((d) => ({
+    id: d.slug, name: d.label, description: d.description, style: "romantic", highlights: WEBSITE_HIGHLIGHTS,
+    previewImageUrl: `${siteUrl}${d.image}`, previewUrl: `${siteUrl}${d.href}`, createUrl: `${siteUrl}${weddingWebsiteEditHref(d.slug)}`, available: true,
+  }));
+  const invitations = weddingPreviewCatalog.map((d) => ({
+    id: d.slug, name: d.label, description: d.description ?? GALLERY_COPY[d.slug]?.description ?? `${d.label} wedding invitation.`,
+    style: GALLERY_COPY[d.slug]?.style ?? "traditional", highlights: INVITATION_HIGHLIGHTS,
+    previewImageUrl: `${siteUrl}/punjabi-wedding/${d.cardImage ?? d.image}`, previewUrl: `${siteUrl}/weddings/designs/${d.slug}`,
+    createUrl: `${siteUrl}${weddingDesignEditHref(d)}`, available: true,
+  }));
+  return [...websites, ...invitations];
+}
+
+/** Every public wedding design: the complete websites and gallery invitations first, then the section designs. */
 export function listPublicWeddingTemplates(siteUrl: string, demos: DemoWedding[]): PublicWeddingTemplate[] {
-  return TEMPLATE_CATALOG.filter(isPublicWeddingTemplate).map((t) => toPublicWeddingTemplate(t, siteUrl, demos));
+  const own = TEMPLATE_CATALOG.filter(isPublicWeddingTemplate).map((t) => toPublicWeddingTemplate(t, siteUrl, demos));
+  const isWebsite = (t: PublicWeddingTemplate) => weddingWebsiteCatalog.some((d) => d.slug === t.id);
+  return [...own.filter(isWebsite), ...galleryDesigns(siteUrl), ...own.filter((t) => !isWebsite(t))];
 }
 
 /** null for an unknown, private or non-wedding id. */
 export function findPublicWeddingTemplate(id: string, siteUrl: string, demos: DemoWedding[]): PublicWeddingTemplate | null {
-  const t = TEMPLATE_CATALOG.find((entry) => entry.slug === id);
-  return t && isPublicWeddingTemplate(t) ? toPublicWeddingTemplate(t, siteUrl, demos) : null;
+  return listPublicWeddingTemplates(siteUrl, demos).find((t) => t.id === id) ?? null;
 }
