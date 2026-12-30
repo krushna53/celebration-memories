@@ -1,5 +1,5 @@
 import { FORM_GROUPS } from "./invitation-form";
-import { partsFor } from "./page-parts";
+import { isShown, partsFor } from "./page-parts";
 import { otherDesign } from "./website-designs";
 
 /**
@@ -10,13 +10,20 @@ import { otherDesign } from "./website-designs";
  * selector: the section on the page. until: the section ends where this one starts. look: what to bring into view when
  * it is not at the top of its section. opening: it lies over the page until the guest opens it.
  * bar: shown as a button (barLabel) over the preview, for what has no place on the page (true), or none until one of these fields
- * is filled in (["hashtag"]).
+ * is filled in (["hashtag"]). only: with this choice in the form, as for the parts.
  * items: [selector, ...keys]; the first key names the pencil. An object at the end can add: first (one pencil, on the
  * first match), at ("corner" of a box, "below" or "left" of a text; a text has it on the right), name, within (only
  * while it can be seen inside this box), of (the larger box around it that it changes) and event (a line of one of the
  * schedule's events, `of` being the whole event: only that event is edited).
  */
 const DRESS = ["dressTitle", "dress", "gifts"];
+const OPENING_WORDS = ["opLine", "opButton", "opHint", "opSkip"];
+// a ready opening lies over the whole page (a dialog) in the full-screen preview
+const READY = { id: "ready", label: "Opening", bar: true, opening: true, selector: "dialog[open]", keys: ["openingFilm", ...OPENING_WORDS], items: [
+  ["dialog [data-edit='wOpenLine']", "opLine"], ["dialog [data-edit='@names']:not([aria-hidden])", "groom", "bride"], ["dialog [data-edit='wOpenButton']", "opButton"],
+  ["dialog [data-edit='wOpenHint']", "opHint"], ["dialog [data-edit='wSkip']", "opSkip", { at: "left" }],
+] };
+const OWN_OPENING = { bar: true, opening: true, only: ["openingFilm", ""] };
 const PHOTOS = ["galleryPhoto1", "galleryPhoto2", "galleryPhoto3", "galleryPhoto4"];
 const DESIGN = { id: "design", label: "Design", bar: true, keys: ["showcase"] };
 const MUSIC = { id: "music", label: "Music", bar: true, items: [["button[class*='usicToggle'], button[class*='MusicToggle']", "music"]] };
@@ -33,7 +40,7 @@ const sg = (section, at, axis = "y") => `#sg-${section} ${placed(axis, at)}`;
 const SPOTS = {
   "": [
     DESIGN,
-    { id: "opening", label: "Opening", bar: true, keys: ["introVideo", "introVideoDesktop", "autoOpen", "autoScroll", "sgTap"] },
+    { id: "opening", label: "Opening", bar: true, keys: ["openingFilm", ...OPENING_WORDS, "sgTap", "introVideo", "introVideoDesktop", "autoOpen", "autoScroll"] },
     MUSIC, LINK,
     { id: "fonts", label: "Fonts", bar: true, keys: ["fontScript", "fontNames", "fontBody", "fontBodyStyle"] },
     { id: "colours", label: "Colours", bar: true, keys: ["colorAccent", "colorText", "colorBackground", "colorDetail", "colorTime", "colorButton"] },
@@ -75,7 +82,8 @@ const SPOTS = {
   ],
   "royal-elephant": [
     DESIGN,
-    { id: "opening", label: "Closed card", bar: true, opening: true, selector: ".rf-stage", keys: ["blessing"], items: [
+    READY,
+    { id: "opening", label: "Closed card", ...OWN_OPENING, selector: ".rf-stage", keys: ["blessing"], items: [
       [".rf-ganesha", "reGanesha"], [".rf-blessing", "blessing"], [".rf-lead", "reLead"], [".rf-tap span", "reTap"], [".rf-elephant", "reElephant", { first: true }], [".rf-sprig", "reSprig", { first: true }],
     ] },
     MUSIC, LINK,
@@ -132,7 +140,8 @@ const SPOTS = {
   ],
   "curtain-card": [
     DESIGN,
-    { id: "opening", label: "Curtain", bar: true, opening: true, selector: "[data-phase]", keys: ["groom", "bride"], items: [
+    READY,
+    { id: "opening", label: "Curtain", ...OWN_OPENING, selector: "[data-phase]", keys: ["groom", "bride"], items: [
       ["[data-phase] p[class*='kicker']", "ccGettingMarried"], ["[data-phase] p[class*='names']", "groom", "bride"], ["[data-phase] button [class*='label']", "ccTapToOpen"],
     ] },
     MUSIC, LINK,
@@ -205,4 +214,4 @@ export function spotById(showcase, id) {
 
 /** The sections to offer as buttons over the preview: those with no place on the page, or nothing on it yet. */
 export const barSpots = (showcase, form) => editSpots(showcase)
-  .filter(({ bar }) => bar === true || (bar && bar.every((key) => !form[key]?.trim())));
+  .filter((spot) => isShown(spot, form)).filter(({ bar }) => bar === true || (bar && bar.every((key) => !form[key]?.trim())));

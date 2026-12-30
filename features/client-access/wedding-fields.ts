@@ -2,7 +2,6 @@ import { weddingPictureSlots, type WeddingPictureSlot } from "@/lib/wedding-part
 
 export const PUNJABI_TEMPLATE = "punjabi-wedding";
 export const PUNJABI_DEMO_SLUG = "simran-arjun-punjabi-wedding";
-export const PUNJABI_ART = "/punjabi-wedding/palace.webp";
 
 export { ceremonies } from "@/lib/wedding-content";
 
@@ -87,7 +86,6 @@ export const weddingOpeningFields = ["openingStyle", "sealMonogram", "coupleCari
 export const sealMonogramLimit = 12;
 
 export const weddingEnvelopeFilms = [
-  ["ivory-wax", "Ivory & burgundy wax seal"],
   ["palace-gold", "Palace arch & gold seal"],
   ["ivory-rose", "Ivory rose envelope"],
   ["phulkari", "Phulkari & marigold envelope"],
@@ -120,7 +118,9 @@ export function isWeddingOpeningStyle(value: unknown, curtainAvailable: boolean)
     (curtainAvailable && (value === "curtain" || isWeddingEnvelopeFilm(value) || isWeddingCurtainFilm(value)));
 }
 
-export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean) {
+export function resolveWeddingOpeningStyle(value: unknown, curtainAvailable: boolean): WeddingOpeningStyle {
+  // a film no longer offered: it had K&A on its seal; the drawn envelope carries the couple's own initials
+  if (value === "ivory-wax") return "envelope";
   return isWeddingOpeningStyle(value, curtainAvailable) ? value : curtainAvailable ? "curtain" : "none";
 }
 

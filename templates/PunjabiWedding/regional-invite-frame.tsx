@@ -1,6 +1,7 @@
 import { build, esc } from "@/lib/regional-invite/build";
 import { weddingToInviteConfig, type RegionalWeddingData } from "@/lib/regional-invite/from-wedding";
 import { withEditMarks, withOwnPictures, withOwnWords } from "@/lib/regional-invite/own-parts";
+import { withPageExtras } from "@/lib/regional-invite/page-extras";
 import type { SayWords } from "@/lib/wedding-parts";
 import { RegionalPreviewFrame } from "./regional-preview-frame";
 
@@ -23,7 +24,7 @@ function hashtagSection(hashtag: string, say: SayWords): string {
     </div></section>\n\n  `;
 }
 
-export function RegionalInviteFrame({ data, title, hide = [], hashtag, demoPhotos = true, say, art = {}, story = [], editor }: {
+export function RegionalInviteFrame({ data, title, hide = [], hashtag, demoPhotos = true, say, art = {}, story = [], editor, autoScroll = true }: {
   data: RegionalWeddingData; title: string; hide?: RegionalInviteSection[]; hashtag?: string; demoPhotos?: boolean;
   say: SayWords;
   /** The couple's own pictures instead of the design's, and their story photos by place. */
@@ -31,6 +32,8 @@ export function RegionalInviteFrame({ data, title, hide = [], hashtag, demoPhoto
   story?: (string | undefined)[];
   /** In the editor's preview: the page itself, or its sealed doors. */
   editor?: "page" | "opening";
+  /** Glides down the page once the guest has opened it, until they touch it. */
+  autoScroll?: boolean;
 }) {
   const config = weddingToInviteConfig(data);
   let html = withOwnWords(build(config), say);
@@ -43,6 +46,7 @@ export function RegionalInviteFrame({ data, title, hide = [], hashtag, demoPhoto
   // A real couple without their own photo never gets the demo couple behind their names
   if (!demoPhotos && !data.couplePhoto) html += `\n<style>.arch .photo::before{display:none}</style>\n`;
   if (hide.length) html += `\n<style>${hide.map((id) => `#${id}`).join(",")}{display:none!important}</style>\n`;
+  html = withPageExtras(html, autoScroll && !editor);
   if (editor) return <RegionalPreviewFrame html={withEditMarks(html, data.schedule, editor === "page")} title={title} />;
   return (
     <iframe srcDoc={html} title={title} allow="autoplay; fullscreen; clipboard-write"

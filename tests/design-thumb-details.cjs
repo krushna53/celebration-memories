@@ -40,4 +40,9 @@ test('the regional cards show the couple inside each design', () => {
   assert.equal(card('telugu-tradition'), 'Sravani, Karthik, 04 · 03 · 2027, Hyderabad');
   assert.equal(card('banarasi-royal'), 'Shreya, Aditya, 10 · 02 · 2027, Varanasi');
   assert.equal(card('vedic-minimal'), 'Meera, Ishaan, 18 · 04 · 2027, Pune');
+  assert.equal(card('kerala-kasavu'), 'Anjali, Vishnu, 25 · 04 · 2027, Kottayam');
+  assert.equal(card('emerald-nikah'), 'Zoya, Ayaan, 20 · 02 · 2027, Lucknow');
+  assert.equal(card('kashmiri-chinar'), 'Aarohi, Rohan, 24 · 10 · 2027, Srinagar');
+  assert.equal(card('odia-konark'), 'Subhashree, Soumya, 24 · 02 · 2027, Bhubaneswar');
+  assert.equal(card('seaside-sunset'), 'Tara, Neil, 11 · 12 · 2027, Varkala');
 });

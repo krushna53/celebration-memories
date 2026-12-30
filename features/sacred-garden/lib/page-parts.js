@@ -1,4 +1,5 @@
 import { STRINGS } from "@/features/sacred-garden/components/i18n-strings";
+import { DRAWN, WITH_BUTTON } from "./openings";
 import { otherDesign } from "./website-designs";
 
 /**
@@ -7,7 +8,7 @@ import { otherDesign } from "./website-designs";
  * (design.ts), under the keys below, and only when they differ from the design's own.
  *
  * value: the design's own text or file. keep: a button or label that may not be left empty.
- * only: it shows with this choice in the form.
+ * only: it shows with this choice in the form ([field, one or more values]).
  * art: a decoration that needs a see-through background (kept when a PNG is uploaded).
  */
 const words = (key, label, value, more) => ({ key, label, type: value.length > 60 || value.includes("\n") ? "textarea" : "text", value, ...more });
@@ -20,6 +21,13 @@ const RSVP = [
   words("rsvpTitle", "RSVP heading", "Will you be joining us?", { keep: true }),
   words("rsvpIntro", "RSVP text", "One quick reply — say yes and confirm with Google. Got a personal invitation link? Use that one instead."),
 ];
+// an opening chosen in place of the design's own (openings.js); empty words suit themselves to that opening
+const OPENING = [
+  words("opLine", "Small line above the names", "Together with their families", { only: ["openingFilm", "curtain"] }),
+  words("opButton", "Open button (empty: Open the curtains, Open the envelope…)", "", { only: ["openingFilm", ...WITH_BUTTON] }),
+  words("opHint", "Line under the envelope (empty: Tap the seal to open…)", "", { only: ["openingFilm", ...DRAWN] }),
+  words("opSkip", "Skip button", "Skip intro", { keep: true, only: ["openingFilm", ...WITH_BUTTON, ...DRAWN] }),
+];
 const counter = (prefix) => ["Days", "Hours", "Minutes", "Seconds"].map((unit) => words(`${prefix}${unit}`, `Countdown: ${unit.toLowerCase()}`, unit));
 
 const SG = "/invite-art/sacred/";
@@ -30,7 +38,8 @@ const card = (t, label, more) => words(`cc${t[0].toUpperCase()}${t.slice(1)}`, l
 export const PAGE_PARTS = {
   // slot: its name in SG_ART (components/garden/assets.js)
   "": [
-    words("sgTap", "Words on the envelope", "Tap to open", { keep: true }),
+    ...OPENING,
+    words("sgTap", "Words on the envelope", "Tap to open", { keep: true, only: ["openingFilm", ""] }),
     words("sgWeddingDay", "Line above the date", "Wedding Day"),
     words("sgScroll", "Scroll line", "Scroll down"),
     { key: "sgHeroFilm", label: "Film behind the names", type: "video", value: `${SG}hero-swans.mp4` },
@@ -63,6 +72,7 @@ export const PAGE_PARTS = {
     art("sgFlowersClosing", "Flowers at the bottom", `${SG}flowers-closing.webp`, { slot: "flowersClosing" }),
   ],
   "royal-elephant": [
+    ...OPENING,
     words("reLead", "Words on the closed card", "we cordially invite you to grace the auspicious occasion of the marriage of…"),
     words("reTap", "Button on the closed card", "Tap to open", { keep: true }),
     art("reGanesha", "Picture on the card (Ganesha)", `${RE}ganesha.svg`),
@@ -117,6 +127,7 @@ export const PAGE_PARTS = {
     picture("reClosingPhoto", "Closing picture", `${RE}mandap-courtyard.webp`),
   ],
   "curtain-card": [
+    ...OPENING,
     card("tapToOpen", "Button on the curtain", { keep: true }),
     card("gettingMarried", "Line above the names"),
     card("scroll", "Scroll line"),
@@ -143,6 +154,9 @@ export const PAGE_PARTS = {
 export const partsFor = (showcase) => PAGE_PARTS[otherDesign(showcase) ? showcase : ""];
 export const isChanged = ({ type, value }, saved) => saved !== undefined && saved !== value && (saved !== "" || type === "text" || type === "textarea");
 
+/** Whether the couple's choices in the form leave this part on the page. */
+export const isShown = ({ only: [field, ...values] = [] }, form) => !field || values.includes(form[field] ?? "");
+
 /** What a design shows for each of its parts: { key: the couple's own, else the design's }. */
 export const partValues = (showcase, form = {}) => Object.fromEntries(partsFor(showcase).map((part) => {
   const own = isChanged(part, form[part.key]) ? form[part.key] : part.value;
@@ -153,6 +167,12 @@ export const partValues = (showcase, form = {}) => Object.fromEntries(partsFor(s
 export const changedParts = (showcase, form = {}, by = "key") => Object.fromEntries(partsFor(showcase)
   .filter((part) => part[by] && isChanged(part, form[part.key]) && !(part.keep && !form[part.key].trim()))
   .map((part) => [part[by], form[part.key]]));
+
+/** The words on a chosen opening, as OpeningIntro takes them. */
+export function openingWords(form) {
+  const { opLine: line, opButton: button, opHint: hint, opSkip: skip } = partValues("", form);
+  return { line, button, hint, skip };
+}
 
 /** The RSVP section's words the couple changed (features/rsvp/rsvp-words.tsx). */
 export function rsvpWords(form) {

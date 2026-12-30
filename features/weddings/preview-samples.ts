@@ -91,7 +91,7 @@ const samples: Record<string, PreviewSample> = {
       { key: "pheras", name: "Pheras", time: "Sunday, 28 November 2027 · 8:30 PM", venue: "Palace Mandap, Jaipur", details: "The seven sacred rounds around the holy fire, followed by dinner." },
     ],
   },
-  // The five regional designs: sample content from everymoment-5-templates/reference/configs
+  // The regional designs: the first five have sample content from everymoment-5-templates/reference/configs
   "gujarati-elegance": regional({
     bride: "Khushi Shah", groom: "Dhruv Patel", brideParents: "Hetal and Nilesh Shah", groomParents: "Jigna and Rajesh Patel",
     heroIntro: "The Patel and Shah families invite you to celebrate", hashtag: "#DhruvWedsKhushi",
@@ -152,6 +152,65 @@ const samples: Record<string, PreviewSample> = {
     ["haldi", "Haldi", "2027-04-17", "9:00 AM", "Turmeric and blessings. Pastel yellow."],
     ["wedding", "Wedding", "2027-04-18", "10:30 AM", "The pheras at 11:00 AM around the sacred fire. Ivory and gold."],
     ["dinner", "Dinner", "2027-04-18", "7:30 PM", "A relaxed dinner with family and friends. Smart casual."],
+  ]),
+  "kerala-kasavu": regional({
+    bride: "Anjali Nair", groom: "Vishnu Menon", brideParents: "Latha and Suresh Nair", groomParents: "Geetha and Rajan Menon",
+    heroIntro: "The Menon and Nair families invite you to celebrate", hashtag: "#AnjaliWedsVishnu",
+    venueName: "Backwater Convention Centre", venueAddress: "Kumarakom, Kottayam, Kerala", startAt: "2027-04-25T10:30",
+    wishMessage: "From the first beat of the chenda to the last helping of payasam, we would love to have you with us. Join our families for the kalyanam and a Kerala sadya.",
+    dressCode: "Yellow for Haldi, kasavu sarees and mundu for the Kalyanam, festive wear for the reception.",
+  }, "Backwater Convention Centre, Kumarakom", [
+    ["haldi", "Haldi", "2027-04-24", "10:00 AM", "Turmeric, songs and blessings. Wear yellow.", "Nair Tharavad, Kottayam"],
+    ["kalyanam", "Kalyanam", "2027-04-25", "9:30 AM", "Thalikettu at 10:30 AM, with nadaswaram and chenda melam. Kasavu sarees and mundu."],
+    ["sadya", "Sadya", "2027-04-25", "12:30 PM", "A traditional feast on the banana leaf."],
+    ["reception", "Reception", "2027-04-25", "7:00 PM", "Dinner and music by the backwaters. Festive wear."],
+  ]),
+  "emerald-nikah": regional({
+    bride: "Zoya Khan", groom: "Ayaan Siddiqui", brideParents: "Nasreen and Imran Khan", groomParents: "Farah and Salman Siddiqui",
+    heroIntro: "The Siddiqui and Khan families invite you to celebrate", hashtag: "#ZoyaWedsAyaan",
+    venueName: "Noor Mahal Lawns", venueAddress: "Gomti Nagar, Lucknow, Uttar Pradesh", startAt: "2027-02-20T17:30",
+    wishMessage: "Your presence and your duas would make our day complete. Join our families for the nikah, a Lucknowi dinner and an evening of happiness.",
+    dressCode: "Green for the Mehendi, sherwanis, shararas and ghararas for the Nikah, formal wear for the Walima.",
+  }, "Noor Mahal Lawns, Lucknow", [
+    ["mehendi", "Mehendi", "2027-02-19", "5:00 PM", "Henna, songs and sweets with family. Wear green.", "Khan Residence, Lucknow"],
+    ["nikah", "Nikah", "2027-02-20", "5:00 PM", "The nikah at 5:30 PM, followed by dua and dinner. Traditional wear."],
+    ["reception", "Walima", "2027-02-21", "8:00 PM", "The Siddiqui family welcomes you to dinner. Formal wear."],
+  ]),
+  "kashmiri-chinar": regional({
+    bride: "Aarohi Kaul", groom: "Rohan Dhar", brideParents: "Neerja and Sanjay Kaul", groomParents: "Usha and Ashok Dhar",
+    heroIntro: "The Dhar and Kaul families invite you to celebrate", hashtag: "#AarohiWedsRohan",
+    venueName: "Chinar Lake Gardens", venueAddress: "Boulevard Road, Srinagar", startAt: "2027-10-24T11:45",
+    wishMessage: "When the chinars turn gold, our families come together. Join us by the lake for the lagan, a wazwan-style feast and an evening of Kashmiri music.",
+    dressCode: "Warm festive colours for Maenzraat, pherans and silk for the Lagan, formal wear for the reception. Carry a shawl.",
+  }, "Chinar Lake Gardens, Srinagar", [
+    ["maenzraat", "Maenzraat", "2027-10-22", "6:00 PM", "The mehendi night, with songs and kahwa.", "Kaul Residence, Srinagar"],
+    ["devgon", "Devgon", "2027-10-23", "10:00 AM", "Prayers and blessings for the couple with close family."],
+    ["lagan", "Lagan", "2027-10-24", "11:00 AM", "The lagan at 11:45 AM under the chinars. Pherans and silk."],
+    ["reception", "Reception", "2027-10-24", "7:30 PM", "Dinner and santoor music by the lake."],
+  ]),
+  "odia-konark": regional({
+    bride: "Subhashree Patnaik", groom: "Soumya Mohanty", brideParents: "Sasmita and Bijay Patnaik", groomParents: "Mamata and Prakash Mohanty",
+    heroIntro: "The Mohanty and Patnaik families invite you to celebrate", hashtag: "#SubhashreeWedsSoumya",
+    venueName: "Kalinga Utsav Mandap", venueAddress: "Chandrasekharpur, Bhubaneswar, Odisha", startAt: "2027-02-24T20:15",
+    wishMessage: "From the first hulahuli to the last rasagola, we would love to have you with us. Join our families for the bahaghara and Odia hospitality.",
+    dressCode: "Yellow for Mangan, Sambalpuri and Bomkai silks for the Bahaghara, festive wear for the reception.",
+  }, "Kalinga Utsav Mandap, Bhubaneswar", [
+    ["mangan", "Mangan", "2027-02-23", "10:00 AM", "Turmeric and blessings for the bride. Wear yellow.", "Patnaik Residence, Bhubaneswar"],
+    ["barajatri", "Barajatri", "2027-02-24", "6:30 PM", "Welcome the groom’s procession with conches and hulahuli."],
+    ["bahaghara", "Bahaghara", "2027-02-24", "7:30 PM", "Hastaganthi at 8:15 PM under the mandap. Sambalpuri and Bomkai silks."],
+    ["reception", "Reception", "2027-02-26", "7:30 PM", "The Mohanty family welcomes you to dinner.", "Mohanty Residence, Cuttack"],
+  ]),
+  "seaside-sunset": regional({
+    bride: "Tara Kapoor", groom: "Neil Mathur", brideParents: "Ritu and Vikram Kapoor", groomParents: "Leena and Arun Mathur",
+    heroIntro: "The Mathur and Kapoor families invite you to celebrate", hashtag: "#TaraWedsNeil",
+    venueName: "Palm Cove Beach Resort", venueAddress: "Varkala, Kerala", startAt: "2027-12-11T17:15",
+    wishMessage: "Sand under our feet, the sea behind us and everyone we love around us. Join us for a weekend of sunshine, music and one very special sunset.",
+    dressCode: "Whites and blues for welcome drinks, yellow for Haldi, pastel linens for the wedding, cocktail attire for the party.",
+  }, "Palm Cove Beach Resort, Varkala", [
+    ["welcome", "Welcome Drinks", "2027-12-10", "6:00 PM", "Coconut water, cocktails and a bonfire. Whites and blues."],
+    ["haldi", "Haldi", "2027-12-11", "10:00 AM", "Turmeric and marigolds by the pool. Wear yellow."],
+    ["wedding", "Wedding", "2027-12-11", "5:00 PM", "Vows by the sea at 5:15 PM, just before sunset. Pastels and linen."],
+    ["reception", "Reception", "2027-12-11", "7:30 PM", "Dinner under fairy lights, then dancing on the sand."],
   ]),
 };
 

@@ -6,7 +6,7 @@ import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
 import { isWeddingCurtainFilm, isWeddingEnvelopeFilm, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, autoPreview = false, autoOpen = false, scrollAfter = true }: { /** The couple's own words; an empty button or hint is written to suit the opening. */ words: { line: string; button: string; hint: string; skip: string }; ownVideo?: { phone: string; wide: string }; mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; musicUrl: string | null; autoPreview?: boolean;
+export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, autoPreview = false, autoOpen = false, scrollAfter = true, onDone }: { /** Played over an editor, which stays where it is: told when the opening has gone. */ onDone?: () => void; /** The couple's own words; an empty button or hint is written to suit the opening. */ words: { line: string; button: string; hint: string; skip: string }; ownVideo?: { phone: string; wide: string }; mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; musicUrl: string | null; autoPreview?: boolean;
   /** Opens by itself after two seconds. */ autoOpen?: boolean; /** Glides through the page once open. */ scrollAfter?: boolean }) {
   // The couple's own video plays instead of any built-in opening, full screen like the curtain films.
   const own = Boolean(ownVideo);
@@ -40,10 +40,13 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
   useAutoScroll(autoScroll, scrollRoot, () => setAutoScroll(false));
 
   // The invitation always opens on the hero: a reload would otherwise put the guest back where they had scrolled to.
+  const done = useRef(onDone), overEditor = Boolean(onDone);
+  done.current = onDone;
   const scrollToHero = useCallback(() => {
+    if (overEditor) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     scrollRoot.current?.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, []);
+  }, [overEditor]);
 
   const dismiss = useCallback(() => {
     if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
@@ -52,6 +55,7 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
     setIntroOpen(false);
     if (!window.location.hash) scrollToHero();
     document.getElementById("punjabi-wedding-title")?.focus({ preventScroll: true });
+    done.current?.();
   }, [scrollToHero]);
 
   const finishOpening = useCallback(() => {

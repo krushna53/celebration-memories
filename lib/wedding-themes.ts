@@ -16,6 +16,11 @@ export const weddingThemeRegistry = {
   teluguPelli: { label: "Telugu Tradition", composition: "regional-invite" },
   banarasiGhat: { label: "Banarasi Royal", composition: "regional-invite" },
   vedicMinimal: { label: "Vedic Minimal", composition: "regional-invite" },
+  keralaKasavu: { label: "Kerala Kasavu", composition: "regional-invite" },
+  emeraldNikah: { label: "Emerald Nikah", composition: "regional-invite" },
+  kashmiriChinar: { label: "Kashmiri Chinar", composition: "regional-invite" },
+  odiaKonark: { label: "Odia Konark", composition: "regional-invite" },
+  seasideSunset: { label: "Seaside Sunset", composition: "regional-invite" },
 } as const;
 
 export type WeddingThemeId = keyof typeof weddingThemeRegistry;
