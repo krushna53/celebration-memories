@@ -16,6 +16,7 @@ import {
 import { checkPlanPayment, startPlanCheckout } from "@/services/mailer/plan-orders";
 import { createMailerLogoUpload } from "@/services/mailer/brand-logo";
 import { createContactPhotoUpload } from "@/services/mailer/contact-photo";
+import { importContactPhotoLive } from "@/services/mailer/contact-photo-import";
 import { sendCampaignBroadcastLive, syncListToResendLive } from "@/services/mailer/resend-broadcast";
 
 /**
@@ -49,6 +50,12 @@ export async function handleMailerCall(
     if (method === "sendCampaign") {
       return { success: true, data: await sendCampaignLive(tenantId, args[0], args[1] ?? null, await appOrigin()) };
     }
+    if (method === "syncListToResend") {
+      return { success: true, data: await syncListToResendLive(tenantId, args[0], args[1] ?? null) };
+    }
+    if (method === "sendCampaignBroadcast") {
+      return { success: true, data: await sendCampaignBroadcastLive(tenantId, args[0], args[1] ?? null) };
+    }
     if (method === "startPlanCheckout") {
       return { success: true, data: await startPlanCheckout(tenantId, args[0], args[1], ctx.email ?? null) };
     }
@@ -60,6 +67,9 @@ export async function handleMailerCall(
     }
     if (method === "requestContactPhotoUpload") {
       return { success: true, data: await createContactPhotoUpload(tenantId, args[0]) };
+    }
+    if (method === "importContactPhoto") {
+      return { success: true, data: await importContactPhotoLive(tenantId, args[0], args[1]) };
     }
     if (method === "runAutomations") {
       return { success: true, data: await runAutomationsLive(tenantId, { date: args[0] ?? null, origin: await appOrigin() }) };

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { CheckCircle2, FileUp, Loader2 } from "lucide-react";
 
-import { analyzeContactCsv, IMPORT_OUTCOME_LABELS, type ImportAnalysis, type ImportRowOutcome } from "@/lib/mailer/csv-import";
+import { analyzeContactCsv, IMPORT_OUTCOME_LABELS, type ImportAnalysis, type ImportPhoto, type ImportRowOutcome } from "@/lib/mailer/csv-import";
+import { MailerError } from "@/features/mailer/repository/types";
 import { useMailer } from "@/features/mailer/mailer-provider";
 import { emptyPermission, PermissionFields, permissionProblem, type PermissionDraft } from "@/features/mailer/components/permission-fields";
 import { ErrorText, Field, inputClasses, Modal, primaryButton, secondaryButton } from "@/features/mailer/components/ui";
@@ -11,6 +12,13 @@ import { cn } from "@/lib/utils";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const PROBLEM_OUTCOMES: ImportRowOutcome[] = ["invalid_email", "missing_email", "duplicate_in_file", "duplicate_existing"];
+/** Photos are fetched a few at a time: each one is a download on the server in live mode. */
+const PHOTO_CONCURRENCY = 3;
+
+interface PhotoResult {
+  added: number;
+  failed: (ImportPhoto & { error: string })[];
+}
 
 /** Pick a CSV → see what will happen per row → confirm → summary. */
 export function CsvImportDialog({ onClose }: { onClose: () => void }) {
@@ -23,7 +31,8 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [permission, setPermission] = useState<PermissionDraft>(emptyPermission);
-  const [done, setDone] = useState<{ imported: number; unsubscribed: number; analysis: ImportAnalysis } | null>(null);
+  const [done, setDone] = useState<{ imported: number; unsubscribed: number; analysis: ImportAnalysis; photos: PhotoResult | null } | null>(null);
+  const [photoProgress, setPhotoProgress] = useState<{ done: number; total: number } | null>(null);
 
   function analyze(text: string, events: string[]) {
     setAnalysis(analyzeContactCsv(text, data.contacts.map((c) => c.email), { eventIds: events }));
@@ -55,9 +64,42 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
     const rows = analysis.toImport.map((c) => ({ ...c, permission: { ...rest, basis } }));
     setBusy(true);
     const result = await run((repo) => repo.importContacts(rows, listId || null));
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.error);
+      return;
+    }
+    const photos = analysis.photos.length ? await addPhotos(analysis.photos, new Map(result.value.map((c) => [c.email, c.id]))) : null;
     setBusy(false);
-    if (result.ok) setDone({ imported: result.value.length, unsubscribed: result.value.filter((c) => !c.subscribed).length, analysis });
-    else setError(result.error);
+    setDone({ imported: result.value.length, unsubscribed: result.value.filter((c) => !c.subscribed).length, analysis, photos });
+  }
+
+  /** After the contacts exist: gives each one the picture from its Photo URL cell. One failure never stops the rest. */
+  async function addPhotos(photos: ImportPhoto[], idByEmail: Map<string, string>): Promise<PhotoResult> {
+    const outcome: PhotoResult = { added: 0, failed: [] };
+    let finished = 0;
+    setPhotoProgress({ done: 0, total: photos.length });
+    const queue = [...photos];
+    await run(async (repo) => {
+      const worker = async () => {
+        for (let photo = queue.shift(); photo; photo = queue.shift()) {
+          const id = idByEmail.get(photo.email);
+          try {
+            if (!id) throw new MailerError("The contact wasn't imported.");
+            await repo.importContactPhoto(id, photo.url);
+            outcome.added += 1;
+          } catch (err) {
+            outcome.failed.push({ ...photo, error: err instanceof MailerError ? err.message : "Couldn't add this photo." });
+          }
+          finished += 1;
+          setPhotoProgress({ done: finished, total: photos.length });
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(PHOTO_CONCURRENCY, photos.length) }, worker));
+    });
+    setPhotoProgress(null);
+    outcome.failed.sort((a, b) => a.line - b.line);
+    return outcome;
   }
 
   if (done) {
@@ -72,10 +114,17 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
             </p>
             {done.unsubscribed > 0 ? <p className="mt-0.5">{done.unsubscribed} of them had opted out, so they were added as unsubscribed and won&rsquo;t be emailed.</p> : null}
             {skipped > 0 ? <p className="mt-0.5">{skipped} row{skipped === 1 ? "" : "s"} skipped — see below.</p> : null}
+            {done.photos ? (
+              <p className="mt-0.5">
+                {done.photos.added} photo{done.photos.added === 1 ? "" : "s"} added
+                {done.photos.failed.length ? `, ${done.photos.failed.length} couldn’t be added — see below` : ""}.
+              </p>
+            ) : null}
           </div>
         </div>
         <SummaryGrid analysis={done.analysis} importedOverride={done.imported} />
         <ProblemRows analysis={done.analysis} />
+        <PhotoProblems title="Photos not added" rows={[...(done.photos?.failed ?? []), ...done.analysis.badPhotos.map((p) => ({ ...p, error: "Not an https:// link" }))]} />
         <div className="mt-5 flex justify-end">
           <button type="button" onClick={onClose} className={primaryButton}>
             Done
@@ -89,7 +138,8 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Import contacts from CSV" onClose={onClose} wide>
       <p className="text-sm text-navy-700/75">
         Needs an <strong>Email</strong> column. First Name, Last Name (or a single Name), Company and Phone are picked up too. A Public Posts
-        column with &ldquo;Yes&rdquo; records who agreed to be named in public posts. Invalid and duplicate emails are skipped.
+        column with &ldquo;Yes&rdquo; records who agreed to be named in public posts. A <strong>Photo URL</strong> column (an https:// link to a JPG, PNG or
+        WebP) adds each person&rsquo;s picture. Invalid and duplicate emails are skipped.
       </p>
 
       <label className="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold-500/40 px-4 py-8 text-center hover:border-gold-500">
@@ -143,7 +193,13 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
       {analysis && !analysis.fatalError ? (
         <>
           <SummaryGrid analysis={analysis} />
+          {analysis.photos.length ? (
+            <p className="mt-3 text-xs text-navy-700/70">
+              {analysis.photos.length} photo link{analysis.photos.length === 1 ? "" : "s"} found — the pictures are added right after the import.
+            </p>
+          ) : null}
           <ProblemRows analysis={analysis} />
+          <PhotoProblems title="Photo links that will be skipped" rows={analysis.badPhotos.map((p) => ({ ...p, error: "Not an https:// link" }))} />
         </>
       ) : null}
 
@@ -159,7 +215,7 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
           className={primaryButton}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : null}
-          Import {analysis && !analysis.fatalError ? analysis.toImport.length : ""} contact{analysis?.toImport.length === 1 ? "" : "s"}
+          {photoProgress ? `Adding photos ${photoProgress.done} of ${photoProgress.total}…` : <>Import {analysis && !analysis.fatalError ? analysis.toImport.length : ""} contact{analysis?.toImport.length === 1 ? "" : "s"}</>}
         </button>
       </div>
     </Modal>
@@ -184,6 +240,31 @@ function SummaryGrid({ analysis, importedOverride }: { analysis: ImportAnalysis;
         </div>
       ))}
     </div>
+  );
+}
+
+function PhotoProblems({ title, rows }: { title: string; rows: (ImportPhoto & { error: string })[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <details className="mt-3 rounded-xl border border-amber-500/30 px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium text-navy-950">
+        {title} ({rows.length})
+      </summary>
+      <div className="mt-2 max-h-48 overflow-y-auto">
+        <table className="w-full text-left text-xs">
+          <tbody>
+            {rows.slice(0, 200).map((r) => (
+              <tr key={`${r.line}-${r.url}`} className="border-t border-navy-950/5">
+                <td className="py-1.5 pr-3 text-navy-700/55">Line {r.line}</td>
+                <td className="py-1.5 pr-3 text-navy-950 [overflow-wrap:anywhere]">{r.email}</td>
+                <td className="py-1.5 text-navy-700/75">{r.error}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length > 200 ? <p className="py-1.5 text-xs text-navy-700/55">…and {rows.length - 200} more</p> : null}
+      </div>
+    </details>
   );
 }
 

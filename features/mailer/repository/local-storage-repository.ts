@@ -35,7 +35,7 @@ import {
   todayIn,
 } from "@/lib/mailer/automations";
 import { cleanBrandInput, INLINE_LOGO_MAX_CHARS } from "@/lib/mailer/brand";
-import { cleanContactPhotoUrl, INLINE_CONTACT_PHOTO_MAX_CHARS } from "@/lib/mailer/contact-photo";
+import { cleanContactPhotoUrl, INLINE_CONTACT_PHOTO_MAX_CHARS, isContactPhotoSourceUrl } from "@/lib/mailer/contact-photo";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { resolveAudience } from "@/lib/mailer/audience";
 import { addOptOut, cleanPermission, erasePersonFrom, expireOldData, exportPersonFrom, findPerson, isOptedOut, removeOptOut, retentionCutoff, RETENTION_MONTHS, syncOptOuts, type EraseResult, type PersonExport } from "@/lib/mailer/privacy";
@@ -627,6 +627,17 @@ export class LocalStorageMailerRepository implements MailerRepository {
     const url = `data:image/png;base64,${btoa(binary)}`;
     if (url.length > INLINE_CONTACT_PHOTO_MAX_CHARS) throw new MailerError("That photo is too large to keep in this browser — try a smaller image.");
     return url;
+  }
+
+  /** Mock mode: the link itself becomes the photo (the browser loads it like any image). */
+  async importContactPhoto(contactId: string, url: string): Promise<MailerContact> {
+    if (typeof url !== "string" || !isContactPhotoSourceUrl(url)) throw new MailerError("The photo link must start with https://.");
+    return this.update((data) => {
+      const contact = data.contacts.find((c) => c.id === contactId);
+      if (!contact) throw new MailerError("That contact no longer exists.");
+      Object.assign(contact, { photoUrl: url.trim(), updatedAt: this.now() });
+      return structuredClone(contact);
+    });
   }
 
   async resetDemoData(): Promise<void> {

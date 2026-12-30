@@ -128,6 +128,12 @@ export interface MailerRepository {
    * contact's photoUrl: inline in mock mode, public Storage in live mode.
    */
   uploadContactPhoto(png: Blob): Promise<string>;
+  /**
+   * Gives a contact the picture at `url` (an https link, from a CSV import):
+   * mock mode keeps the link, live mode downloads it, makes the square PNG and
+   * stores it like an uploaded photo.
+   */
+  importContactPhoto(contactId: string, url: string): Promise<MailerContact>;
 
   /** The company's plan and this month's usage (null in mock mode, which has no plan). */
   planUsage(): Promise<MailerPlanUsage | null>;

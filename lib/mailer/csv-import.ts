@@ -3,6 +3,7 @@ import Papa from "papaparse";
 import { CONTACT_ROLES, normalizeRoles, type MailerContact, type MailerContactInput } from "@/types/mailer";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { normalizeDateInput } from "@/lib/mailer/automations";
+import { isContactPhotoSourceUrl } from "@/lib/mailer/contact-photo";
 
 /**
  * CSV → contacts for the Mailer's import screen. Pure (no storage
@@ -12,6 +13,10 @@ import { normalizeDateInput } from "@/lib/mailer/automations";
  * Headers are matched loosely ("First Name", "first_name", "firstname"
  * all work). A single "Name" column is split into first/last on the
  * first space when there are no separate name columns.
+ *
+ * A "Photo URL" column (https links to a picture) is read too. Photos aren't
+ * part of the contacts created here: after the import the dialog adds each
+ * one with repo.importContactPhoto (live mode downloads and stores it).
  */
 
 const HEADER_ALIASES: Record<keyof ParsedRow, string[]> = {
@@ -27,6 +32,7 @@ const HEADER_ALIASES: Record<keyof ParsedRow, string[]> = {
   department: ["department", "dept", "team", "division"],
   subscribed: ["subscribed"],
   publicPosts: ["publicposts", "public_posts", "agreedtopublicposts"],
+  photo: ["photourl", "photo_url", "photo", "image", "imageurl", "image_url", "picture", "pictureurl", "avatar", "avatarurl", "profilephoto", "profileimage", "profilepicture"],
 };
 
 interface ParsedRow {
@@ -46,6 +52,8 @@ interface ParsedRow {
   subscribed: string;
   /** Only a clear "Yes" counts as agreeing to be named in public posts. */
   publicPosts: string;
+  /** An https link to the contact's picture. Anything else is reported and skipped (the contact is still imported). */
+  photo: string;
 }
 
 export type ImportRowOutcome = "imported" | "invalid_email" | "missing_email" | "duplicate_in_file" | "duplicate_existing";
@@ -57,9 +65,20 @@ export interface ImportRowReport {
   outcome: ImportRowOutcome;
 }
 
+/** A picture to add to a contact once it has been imported. */
+export interface ImportPhoto {
+  line: number;
+  email: string;
+  url: string;
+}
+
 export interface ImportAnalysis {
   totalRows: number;
   toImport: MailerContactInput[];
+  /** Photo URLs of rows being imported (only valid https links). */
+  photos: ImportPhoto[];
+  /** Rows being imported whose photo cell isn't an https link (the contact comes in without one). */
+  badPhotos: ImportPhoto[];
   rows: ImportRowReport[];
   counts: Record<ImportRowOutcome, number>;
   /** Set when the file couldn't be used at all (e.g. no email column). */
@@ -86,7 +105,7 @@ export function analyzeContactCsv(
     duplicate_in_file: 0,
     duplicate_existing: 0,
   };
-  const empty: ImportAnalysis = { totalRows: 0, toImport: [], rows: [], counts, fatalError: null };
+  const empty: ImportAnalysis = { totalRows: 0, toImport: [], photos: [], badPhotos: [], rows: [], counts, fatalError: null };
 
   // Strip a UTF-8 BOM (Excel adds one) so the first header still matches.
   const parsed = Papa.parse<Record<string, string>>(csvText.replace(/^﻿/, ""), {
@@ -107,10 +126,12 @@ export function analyzeContactCsv(
   const existing = new Set([...existingEmails].map(normalizeEmail));
   const seen = new Set<string>();
   const toImport: MailerContactInput[] = [];
+  const photos: ImportPhoto[] = [];
+  const badPhotos: ImportPhoto[] = [];
   const rows: ImportRowReport[] = [];
 
   parsed.data.forEach((record, index) => {
-    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "", department: "", subscribed: "", publicPosts: "" };
+    const row: ParsedRow = { email: "", firstName: "", lastName: "", name: "", company: "", phone: "", roles: "", dateOfBirth: "", joiningDate: "", department: "", subscribed: "", publicPosts: "", photo: "" };
     for (const [field, key] of mapping) row[key] = String(record[field] ?? "").trim();
 
     const line = index + 2;
@@ -147,10 +168,11 @@ export function analyzeContactCsv(
         subscribed: !/^(no|n|false|0|unsubscribed)$/i.test(row.subscribed),
         publicPosts: /^(yes|y|true|1)$/i.test(row.publicPosts),
       });
+      if (row.photo) (isContactPhotoSourceUrl(row.photo) ? photos : badPhotos).push({ line, email, url: row.photo });
     }
   });
 
-  return { totalRows: parsed.data.length, toImport, rows, counts, fatalError: null };
+  return { totalRows: parsed.data.length, toImport, photos, badPhotos, rows, counts, fatalError: null };
 }
 
 export const IMPORT_OUTCOME_LABELS: Record<ImportRowOutcome, string> = {
@@ -172,7 +194,7 @@ export function exportContactsCsv(
   contacts: readonly (Pick<
     MailerContactInput,
     "firstName" | "lastName" | "email" | "company" | "phone" | "roles" | "dateOfBirth" | "joiningDate" | "department" | "subscribed"
-  > & Pick<MailerContact, "publicPostsAgreedAt">)[],
+  > & Pick<MailerContact, "publicPostsAgreedAt"> & { photoUrl?: string | null })[],
 ): string {
   const label = new Map(CONTACT_ROLES.map((r) => [r.role, r.label]));
   const safe = (value: string | undefined) => {
@@ -191,16 +213,18 @@ export function exportContactsCsv(
     safe(c.department),
     c.subscribed ? "Yes" : "No",
     c.publicPostsAgreedAt ? "Yes" : "No",
+    // only links (mock mode keeps photos inline as data: URLs, which don't belong in a CSV)
+    c.photoUrl && isContactPhotoSourceUrl(c.photoUrl) ? c.photoUrl : "",
   ]);
   return Papa.unparse({
-    fields: ["First Name", "Last Name", "Email", "Company", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed", "Public Posts"],
+    fields: ["First Name", "Last Name", "Email", "Company", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed", "Public Posts", "Photo URL"],
     data: rows,
   }) + "\n";
 }
 
 /** A small file people can download to see the expected columns. */
-export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Public Posts
-Ananya,Iyer,ananya.iyer@globex.example,Globex Corp,+91 98200 11111,Client; Partner,,,
-Rahul,Mehta,rahul.mehta@initech.example,Initech,+91 98200 22222,Employee; Subscriber,1994-08-21,2022-04-01,Yes
-Pooja,Nair,pooja.nair@initech.example,Initech,,HR; Employee,15/02/1990,01/06/2019,No
+export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Public Posts,Photo URL
+Ananya,Iyer,ananya.iyer@globex.example,Globex Corp,+91 98200 11111,Client; Partner,,,,
+Rahul,Mehta,rahul.mehta@initech.example,Initech,+91 98200 22222,Employee; Subscriber,1994-08-21,2022-04-01,Yes,https://example.com/photos/rahul.jpg
+Pooja,Nair,pooja.nair@initech.example,Initech,,HR; Employee,15/02/1990,01/06/2019,No,
 `;

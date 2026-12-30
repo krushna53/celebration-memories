@@ -23,6 +23,14 @@ function publicUrlOf(path: string): string {
   return supabaseAdmin().storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
+/** Where a new photo of this company goes (`name` is a fresh UUID). */
+export function contactPhotoPathFor(tenantId: string, name: string): string {
+  return `${folderFor(tenantId)}${name}.png`;
+}
+
+/** The public link of a stored contact photo. */
+export const publicContactPhotoUrl = publicUrlOf;
+
 /** A one-time link the browser PUTs the PNG to, plus where it can be loaded from afterwards. */
 export async function createContactPhotoUpload(tenantId: string, size: unknown): Promise<{ signedUrl: string; publicUrl: string }> {
   if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) throw new MailerError("That photo couldn't be read — try another image.");

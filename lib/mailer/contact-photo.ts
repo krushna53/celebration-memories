@@ -32,6 +32,17 @@ function isHttpsUrl(url: string): boolean {
   }
 }
 
+/** A link a CSV import may download a contact's photo from: https, no login in it, a sane length. */
+export function isContactPhotoSourceUrl(value: string): boolean {
+  if (value.length > 2048) return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" && !url.username && !url.password && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export type ContactPhotoCheck = { ok: true; value: string | null } | { ok: false; error: string };
 
 /**
