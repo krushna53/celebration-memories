@@ -37,7 +37,7 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "candlelit-envelope", label: "Candlelit Envelope", theme: "cinematic", opening: "burgundy", image: "cinematic-detail.webp" },
   // Regional designs (lib/wedding-regional-themes.ts): the invite has its own seal-and-ribbon opening
   ...regionalInviteCatalog.map(({ theme, id, slug, label, description }) => ({
-    slug, label, theme: theme as WeddingThemeId, opening: "none", image: `regional/${id}/card.webp`, description,
+    slug, label, theme: theme as WeddingThemeId, opening: "none", image: `regional/${id}/scene.webp`, description,
   })),
 ];
 

@@ -467,6 +467,7 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   under 300 KB); `features/weddings/share-image.ts` puts it in the page's tags. A new design needs one (`tests/wedding-share.cjs` checks).
 - **Regional designs** (`lib/regional-invite`): `template.ts` stays as it is; what the page does beyond it (auto-scroll once open, all
   cards side by side on a computer, swiping on phones and tablets only) is in `page-extras.ts`.
+  Gallery picture: `public/punjabi-wedding/regional/<id>/scene.webp` (3:2, no words in it); `components/DesignThumb` writes the names over it.
 - **Env**: `XAI_API_KEY` + `AI_VIDEO_ACCESS_CODE` (16+ characters; AI reels and the
   Sacred Garden seal film both require it outside localhost), optional
   `XAI_MANAGEMENT_API_KEY` + `XAI_TEAM_ID` (credit balance),
