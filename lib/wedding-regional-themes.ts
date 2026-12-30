@@ -1,9 +1,9 @@
 import themes from "@/lib/regional-invite/themes.json";
 
 /**
- * The five regional wedding designs (Gujarati Bandhani, Bengali Topor, Telugu Pelli, Banarasi Ghat,
- * Vedic Minimal). Their page is the standalone invite from everymoment-5-templates
- * (lib/regional-invite/build.ts) shown in a full-screen iframe, not the shared wedding sections.
+ * The regional wedding designs. The first five came from everymoment-5-templates; the others have
+ * photo-like art made in the Figma file "EveryMoment – realistic wedding design art". Their page is
+ * the standalone invite from everymoment-5-templates (lib/regional-invite/build.ts) shown in a full-screen iframe, not the shared wedding sections.
  * Wedding theme id (saved on events) → the theme id used by themes.json and the art folders
  * public/punjabi-wedding/regional/<id>/.
  */
@@ -13,6 +13,11 @@ export const regionalInviteThemeIds = {
   teluguPelli: "telugu-pelli",
   banarasiGhat: "banarasi-ghat",
   vedicMinimal: "vedic-minimal",
+  keralaKasavu: "kerala-kasavu",
+  emeraldNikah: "emerald-nikah",
+  kashmiriChinar: "kashmiri-chinar",
+  odiaKonark: "odia-konark",
+  seasideSunset: "seaside-sunset",
 } as const;
 
 export type RegionalInviteThemeId = (typeof regionalInviteThemeIds)[keyof typeof regionalInviteThemeIds];
@@ -30,6 +35,11 @@ const publicNames: Record<RegionalInviteThemeId, { slug: string; label: string }
   "telugu-pelli": { slug: "telugu-tradition", label: "Telugu Tradition" },
   "banarasi-ghat": { slug: "banarasi-royal", label: "Banarasi Royal" },
   "vedic-minimal": { slug: "vedic-minimal", label: "Vedic Minimal" },
+  "kerala-kasavu": { slug: "kerala-kasavu", label: "Kerala Kasavu" },
+  "emerald-nikah": { slug: "emerald-nikah", label: "Emerald Nikah" },
+  "kashmiri-chinar": { slug: "kashmiri-chinar", label: "Kashmiri Chinar" },
+  "odia-konark": { slug: "odia-konark", label: "Odia Konark" },
+  "seaside-sunset": { slug: "seaside-sunset", label: "Seaside Sunset" },
 };
 
 /** URL slug, name and one-line description (who it's for, how it looks) for the gallery. */

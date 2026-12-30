@@ -127,7 +127,7 @@ test('each of the regional designs’ words is found on the page and can be chan
   // the ones the invite's own config carries (from-wedding.ts), and those drawn elsewhere
   const elsewhere = ['wSonOf', 'wDaughterOf', 'wMuhurat', 'wBlessing', 'wFamilies', 'wSeal', 'wTagLine', 'wCopy', ...[1, 2, 3, 4, 5, 6].map((n) => `wCaption${n}`)];
   const keys = parts.weddingWords('gujaratiBandhani').map(({ key }) => key).filter((key) => !elsewhere.includes(key));
-  assert.ok(regional.length === 5 && keys.length > 25);
+  assert.ok(regional.length === 10 && keys.length > 25);
   for (const theme of regional) {
     const html = invite(at('lib/wedding-regional-themes.ts').regionalInviteTheme(theme)), plain = own.withOwnWords(html, parts.wordsFor(theme, {}));
     assert.equal(plain, html, `${theme}: nothing changed, nothing touched`);

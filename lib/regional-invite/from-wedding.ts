@@ -11,6 +11,11 @@ const ENGLISH_TEXT: Record<string, { invocation: string; blessing: string }> = {
   "telugu-pelli": { invocation: "|| Shri Ganeshaya Namah ||", blessing: "Shubha Vivaham" },
   "banarasi-ghat": { invocation: "|| Shri Ganeshaya Namah ||", blessing: "Shubh Vivah" },
   "vedic-minimal": { invocation: "|| Om ||", blessing: "Shubh Vivah" },
+  "kerala-kasavu": { invocation: "|| Shri Ganeshaya Namah ||", blessing: "Mangala Ashamsakal" },
+  "emerald-nikah": { invocation: "Bismillah ir-Rahman ir-Rahim", blessing: "Nikah Mubarak" },
+  "kashmiri-chinar": { invocation: "|| Shri Ganeshaya Namah ||", blessing: "Shubh Vivah" },
+  "odia-konark": { invocation: "|| Shri Jagannathaya Namah ||", blessing: "Shubha Bibaha" },
+  "seaside-sunset": { invocation: "With love and blessings", blessing: "Happily Ever After" },
 };
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -93,7 +98,7 @@ export function weddingToInviteConfig(data: RegionalWeddingData): InviteConfig {
     };
   });
   // The ceremony on the wedding day itself is the main one (the countdown and big date point at it)
-  const mainWords = ["shaadi", "wedding", "vivah", "vivaah", "nikah", "biye", "anand karaj", "kalyanam", "pheras", "lagan", "lagna", "pelli"];
+  const mainWords = ["shaadi", "wedding", "vivah", "vivaah", "nikah", "biye", "anand karaj", "kalyanam", "pheras", "lagan", "lagna", "pelli", "bahaghara"];
   const main = events.find((e) => e.date === mainDate && mainWords.some((w) => e.name.toLowerCase().includes(w)))
     ?? events.find((e) => e.date === mainDate);
   if (main) main.main = true;
