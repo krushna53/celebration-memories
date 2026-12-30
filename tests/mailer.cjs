@@ -63,6 +63,23 @@ test('CSV import maps loose headers, splits names and reports every problem row'
   assert.deepEqual(withRoles.toImport[0].roles, ['employee', 'subscriber']);
 });
 
+test('CSV import reads a Photo URL column: https links only, the contact comes in either way', async () => {
+  const csv = 'Email,Photo URL\na@x.example,https://cdn.example/a.jpg\nb@x.example,http://cdn.example/b.jpg\nc@x.example,\nd@x.example,https://u:p@cdn.example/d.jpg\n';
+  const r = analyzeContactCsv(csv, [], { eventIds: [] });
+  assert.equal(r.toImport.length, 4);
+  assert.ok(r.toImport.every((c) => !('photoUrl' in c)));
+  assert.deepEqual(r.photos, [{ line: 2, email: 'a@x.example', url: 'https://cdn.example/a.jpg' }]);
+  assert.deepEqual(r.badPhotos.map((p) => p.line), [3, 5]);
+  for (const header of ['Photo', 'image_url', 'Avatar', 'Profile Photo']) {
+    assert.equal(analyzeContactCsv(`Email,${header}\na@x.example,https://cdn.example/a.png\n`, [], { eventIds: [] }).photos.length, 1, header);
+  }
+  // mock mode keeps the link as the photo
+  const repo = new LocalStorageMailerRepository(memoryStore(), () => Date.UTC(2026, 10, 16));
+  const [contact] = await repo.importContacts(r.toImport.slice(0, 1));
+  assert.equal((await repo.importContactPhoto(contact.id, 'https://cdn.example/a.jpg')).photoUrl, 'https://cdn.example/a.jpg');
+  await assert.rejects(repo.importContactPhoto(contact.id, 'http://cdn.example/a.jpg'), /https/);
+});
+
 test('exportContactsCsv: imports back unchanged and defuses formulas', () => {
   const { exportContactsCsv } = load('lib/mailer/csv-import');
   const contacts = [

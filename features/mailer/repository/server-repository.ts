@@ -66,6 +66,7 @@ export class ServerMailerRepository implements MailerRepository {
     if (!put.ok) throw new MailerError("The logo upload didn't go through — please try again.");
     return target.publicUrl;
   };
+  importContactPhoto = (contactId: string, url: string) => this.invoke<MailerContact>("importContactPhoto", contactId, url);
   /** Same as uploadLogo, for a contact's photo. */
   uploadContactPhoto = async (png: Blob) => {
     const target = await this.invoke<{ signedUrl: string; publicUrl: string }>("requestContactPhotoUpload", png.size);
