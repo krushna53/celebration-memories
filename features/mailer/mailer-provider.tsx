@@ -20,8 +20,9 @@ interface MailerContextValue {
   /**
    * Runs a repository write, then reloads the snapshot. Resolves with the
    * write's result, or `{ error }` with a message to show for MailerErrors.
+   * `reload: false` skips the reload, for calls that don't change the data.
    */
-  run: <T>(fn: (repo: MailerRepository) => Promise<T>) => Promise<{ ok: true; value: T } | { ok: false; error: string }>;
+  run: <T>(fn: (repo: MailerRepository) => Promise<T>, options?: { reload?: boolean }) => Promise<{ ok: true; value: T } | { ok: false; error: string }>;
 }
 
 const MailerContext = createContext<MailerContextValue | null>(null);
@@ -39,11 +40,11 @@ export function MailerProvider({ mode, call, children }: { mode: MailerMode; cal
   }, [mode, call]);
 
   const run = useCallback<MailerContextValue["run"]>(
-    async (fn) => {
+    async (fn, options) => {
       if (!repo) return { ok: false, error: "Still loading — try again in a moment." };
       try {
         const value = await fn(repo);
-        setData(await repo.load());
+        if (options?.reload !== false) setData(await repo.load());
         return { ok: true, value };
       } catch (err) {
         if (err instanceof MailerError) return { ok: false, error: err.message };
