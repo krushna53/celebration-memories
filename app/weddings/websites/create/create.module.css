@@ -107,7 +107,9 @@ textarea.input { min-height: 86px; resize: vertical; font-size: 13.5px; line-hei
 .envelopeBtn { margin-left: 8px; padding: 8px 14px; border: 1px solid #1e1b4b; border-radius: 999px; background: #1e1b4b; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .envelopeBtn:disabled { opacity: 0.55; cursor: default; }
 /* Reset, Preview and Publish on one line */
-.actions { display: flex; flex-wrap: nowrap; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tourBtn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #d9d3e6; border-radius: 999px; background: #fff; color: #1e1b4b; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tourBtn:hover { border-color: #1e1b4b; }
 .actions .envelopeBtn { margin-left: 0; }
 .actions button { white-space: nowrap; }
 /* the page's own Pay and Save draft */
@@ -126,6 +128,7 @@ textarea.input { min-height: 86px; resize: vertical; font-size: 13.5px; line-hei
 .spotHint { flex: none; align-self: center; font-size: 13px; font-weight: 600; color: #1e1b4b; white-space: nowrap; }
 .spotBar { position: sticky; top: -24px; z-index: 46; display: flex; gap: 8px; box-sizing: border-box; height: 50px; margin: -24px calc(-1 * clamp(12px, 2.4vw, 32px)) 0; padding: 7px 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #f0d6cd; background: #fffaf3; }
 .spotBar button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 0 13px; border: 1px solid #e5503c; border-radius: 999px; background: #fff; color: #c23b28; font-size: 13px; font-weight: 600; cursor: pointer; }
+@media (max-width: 1440px) { .spotBar { gap: 5px; } .spotBar button { gap: 5px; padding: 0 9px; font-size: 12.5px; } .spotHint { margin-right: 3px; font-size: 12.5px; } } /* all of them in sight on a small laptop */
 .spotBar button:hover, .spotBar button[aria-pressed="true"] { background: #1e1b4b; border-color: #1e1b4b; color: #fff; }
 .spotPanel {
   grid-area: 1 / 2; align-self: end; justify-self: center; position: sticky; bottom: 16px; z-index: 46;

@@ -26,8 +26,11 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 function editorTour(own: OwnInvitation | undefined): TourStep[] {
   const checkout = needsPayment(own);
   return [
-    { href: "design", title: "Choose your design", description: "Pick one of the wedding designs. The preview on the right updates as you change anything." },
-    { href: "opening", title: "Opening animation", description: "How guests first see your invitation: curtains, an envelope or a wax seal. Changing it replays it in the preview." },
+    { href: "hint", title: "Edit on the page itself", description: "Tap any text or photo in the preview and change it right there. The red pencil on a section opens everything in it." },
+    { href: "bar-design", title: "Design", description: "Pick one of the wedding designs, its colours and its fonts. The preview updates as you change anything." },
+    { href: "bar-opening", title: "Opening", description: "How guests first see your invitation: curtains, an envelope or a wax seal. Changing it replays it in the preview." },
+    { href: "bar-music", title: "Music", description: "Keep the design's music, add your own song, or turn it off." },
+    { href: "bar", title: "Everything else", description: "These buttons are for what you can't tap on the page yet, such as your story, a venue photo or a closing video." },
     { href: "artwork", title: "Couple artwork", description: "Keep the design's illustration, or upload your own caricature or photo." },
     { href: "details", title: "Your wedding details", description: "Start here: the bride's and groom's names, both families, the invitation line, hashtag, venue and the wedding date and time." },
     { href: "schedule", title: "Ceremony schedule", description: "Open this to add each function (Mehendi, Sangeet, Baraat, Reception…) with its time, venue and a note. Reorder or remove the ones you don't need." },
@@ -45,7 +48,7 @@ function needsPayment(own: OwnInvitation | undefined) {
   return !own || (!own.live && !own.paid);
 }
 
-const tourSeenKey = "em-wedding-editor-tour-seen";
+const tourSeenKey = "em-wedding-editor-tour-seen-2"; // 2: with the buttons over the preview
 function readTourSeen() {
   try {
     return window.localStorage.getItem(tourSeenKey) === "1";
@@ -125,7 +128,6 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
   const [saved, setSaved] = useState("");
   const [restored, setRestored] = useState(false);
   const [tourUnseen] = useState(() => typeof window !== "undefined" && !readTourSeen());
-  const tourSteps = useMemo(() => editorTour(own), [own]);
   useEffect(() => {
     // Their own invitation loads from the server, not this browser's demo draft.
     if (!own) {
@@ -343,8 +345,8 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
   }
 
   // Fields that the form and the pencils' panel share
-  const openingField = (tour?: string) => (
-    <label data-tour-id={tour} className="grid gap-1 text-sm font-medium">
+  const openingField = () => (
+    <label className="grid gap-1 text-sm font-medium">
       Invitation opening
       <select className={control} value={draft.fields.openingStyle} onChange={(event) => changeOpening(event.target.value)}>
         <optgroup label="Curtain films">
@@ -432,8 +434,8 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
       <p className="basis-full text-stone-600">Custom artwork is visible in this browser while the editor is open. Choose a built-in option to share a link.</p>
     </div>}
   </>;
-  const designField = (tour?: string) => (
-    <label data-tour-id={tour} className="grid gap-1 text-sm font-medium">
+  const designField = () => (
+    <label className="grid gap-1 text-sm font-medium">
       Wedding design
       <select value={draft.fields.weddingTheme} className={control} onChange={(event) => update("weddingTheme", event.target.value)}>
         {themes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -492,6 +494,10 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
     if (isPictureSlot(key)) return <PictureField label={labelOf(theme, key)} art={weddingPictures(theme).find(({ slot }) => slot === key)?.art} {...media(key as WeddingMediaSlot)} />;
     return formField(key);
   }
+  /** The buttons over the preview: what has no place on the page, or nothing on it yet. */
+  const barButtons = barSpots(theme, draft.fields).filter(({ keys }) => keys.some((key) => panelField(key)));
+  const hasMusicButton = barButtons.some(({ id }) => id === "music");
+  const tourSteps = useMemo(() => editorTour(own).filter(({ href }) => href !== "bar-music" || hasMusicButton), [own, hasMusicButton]);
   const lines = spot?.keys.filter((key) => scheduleFields.some(([name]) => key === `@${name}`) || key === "@photo") ?? [];
   const ceremony = spot && lines.length ? draft.schedule[spot.ceremony ?? 0] : undefined;
   const panelFields = spot?.keys.filter((key) => !lines.includes(key)).map((key) => ({ key, field: panelField(key) })).filter(({ field }) => field) ?? [];
@@ -544,13 +550,13 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(19rem,1fr)_minmax(0,2.5fr)]">
         <section className="grid gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
           <h2 className="text-lg font-semibold">Opening and artwork</h2>
-          {openingField("opening")}
+          {openingField()}
           {["sealMonogram", "openingVideo", "openingVideoWide", "openingStart", "afterOpening", "invitationAudio", "ownMusic"].map(formField)}
           {artworkFields("artwork")}
           <a href={fullUrl} target="_blank" rel="noreferrer" className="text-sm underline">Preview the opening</a>
           {formField("@questions")}
           <h2 className="text-lg font-semibold">Design</h2>
-          {designField("design")}
+          {designField()}
           {appearanceFields.map(appearanceField)}
           <details open className="rounded-lg border border-stone-200 p-3">
             <summary data-tour-id="details" className="cursor-pointer font-medium">Wedding information</summary>
@@ -606,10 +612,10 @@ export function WeddingPreviewEditor({ path, initial, original, requested = {}, 
           </div>}
           {share?.error && <p role="alert" className="mb-3 text-sm text-red-800">{share.error}</p>}
           {/* What has no place on the page, or nothing on it yet; the rest has its pencil there */}
-          <p className="mb-2 text-sm font-semibold text-stone-800">Tap any text or photo to edit</p>
-          <div role="toolbar" aria-label="Also edit" className="mb-3 flex gap-2 overflow-x-auto pb-1">
-            {barSpots(theme, draft.fields).filter(({ keys }) => keys.some((key) => panelField(key))).map(({ id, label, barLabel }) => (
-              <button key={id} type="button" aria-pressed={spot?.section === id} onClick={() => openSpot(id)}
+          <p data-tour-id="hint" className="mb-2 w-fit text-sm font-semibold text-stone-800">Tap any text or photo to edit</p>
+          <div role="toolbar" aria-label="Also edit" data-tour-id="bar" className="mb-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-wrap">
+            {barButtons.map(({ id, label, barLabel }) => (
+              <button key={id} type="button" data-tour-id={`bar-${id}`} aria-pressed={spot?.section === id} onClick={() => openSpot(id)}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#e5503c] bg-white px-3 py-1.5 text-sm font-semibold text-[#c23b28] hover:bg-stone-100 aria-pressed:border-stone-900 aria-pressed:bg-stone-900 aria-pressed:text-white">
                 <Pencil size={13} aria-hidden /> {barLabel ?? label}
               </button>

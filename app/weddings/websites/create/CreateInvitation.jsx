@@ -5,9 +5,12 @@ import { InviteShell } from "@/features/sacred-garden/components";
 import { SacredGardenInvitation, SgEnvelope } from "@/features/sacred-garden/components/garden";
 import { formGroupsFor, sampleDefaults, sampleFor, buildInvitation, DESIGN_MUSIC, SAMPLE_CLOSING_VIDEO, colorFields, slugOptions, slugFor, withField, programRows, programText } from "@/features/sacred-garden/lib/invitation-form";
 import DesignFrame from "@/features/sacred-garden/DesignFrame";
+import { AdminTourController } from "@/features/admin/tour/admin-tour-controller";
+import ChosenOpening from "@/features/sacred-garden/ChosenOpening";
 import EditPencils from "@/features/sacred-garden/EditPencils";
+import { makerTour, markTourSeen, tourSeen } from "./maker-tour";
 import { barSpots, editSpots, spotById } from "@/features/sacred-garden/lib/edit-spots";
-import { isChanged, partsFor } from "@/features/sacred-garden/lib/page-parts";
+import { isChanged, isShown, partsFor } from "@/features/sacred-garden/lib/page-parts";
 import { readImage } from "@/features/sacred-garden/lib/image-upload";
 import useGrokFilm from "./useGrokFilm";
 import { dmSans } from "@/lib/fonts";
@@ -109,9 +112,13 @@ function VideoField({ value, onChange, sample = SAMPLE_CLOSING_VIDEO, empty = "N
 
 /** A dropdown; for fonts each choice is also shown in its own lettering. */
 function SelectField({ value, onChange, choices, sample }) {
+  // a choice can name the group it stands in
+  const groups = [...new Set(choices.map(([, , group]) => group))];
+  const options = (of) => choices.filter(([, , group]) => group === of).map(([v, label]) => <option key={v} value={v}>{label}</option>);
   return <>
     <select className={s.input} value={value} onChange={(e) => onChange(e.target.value)}>
-      {choices.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      {groups.length > 1 ? choices.map(([v, label, group], i) => (!group ? <option key={v} value={v}>{label}</option>
+        : group !== choices[i - 1]?.[2] && <optgroup key={group} label={group}>{options(group)}</optgroup>)) : options(groups[0])}
     </select>
     {sample && <span className={s.fontSample} style={sample}>Kabir &amp; Aditi — Wedding Day</span>}
   </>;
@@ -170,7 +177,7 @@ async function uploadDataUrl(requestUpload, dataUrl) {
 export default function CreateInvitation({ draftToken = null, initialForm = sampleDefaults, inWizard = false, rsvp = null, eventId = null, own = null }) {
   const router = useRouter();
   const [form, setForm] = useState(initialForm);
-  const [envelope, setEnvelope] = useState(false);
+  const [envelope, setEnvelope] = useState(false); // the opening over the page: true = as a guest gets it, "play" = by itself, once
   const [spotId, setSpotId] = useState(""); // the section being edited on the page itself, with its pencil
   const pane = useRef(null);
   const [pencils, setPencils] = useState(false); // pencils in the full-screen preview
@@ -182,20 +189,26 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
   const paidWebsite = own?.paid ? own.weddingId : null; // its price includes the seal
   const c = useMemo(() => buildInvitation(form), [form]);
   const garden = !form.showcase; // Sacred Garden: the only design with the wax-seal envelope film
-  const noFilmYet = garden && !c.envelope.ready;
+  const noFilmYet = garden && !c.envelope.ready && !c.opening;
+  const readyOpening = Boolean(c.opening) && c.opening !== "none"; // chosen in place of the design's own
   // another design keeps the couple's details; untouched sample details become that design's own sample
   const chooseDesign = (showcase) => setForm((f) => {
     const sample = sampleFor(f.showcase);
     return Object.keys(sample).every((key) => f[key] === sample[key]) ? sampleFor(showcase) : { ...f, showcase };
   });
   const set = (key) => (value) => setForm((f) => withField(f, key, value));
+  // like the wedding editor: another opening plays straight away
+  const chooseOpening = (value) => {
+    set("openingFilm")(value);
+    if (value ? value !== "none" : garden) setEnvelope("play");
+  };
   const fontSample = (key) => (key === "fontBodyStyle"
     ? { fontFamily: `"${form.fontBody}", serif`, fontStyle: form.fontBodyStyle }
     : key.startsWith("font") ? { fontFamily: `"${form[key]}", serif` } : null);
 
   const slug = slugFor(form);
   // Grok re-letters our envelope film whenever the couple's initials change (not needed while their own opening video is used)
-  const grok = useGrokFilm(c.monogram, form.introVideo || !garden ? c.monogram : form.envelopeLetters, (film, letters) => {
+  const grok = useGrokFilm(c.monogram, form.introVideo || !garden || c.opening ? c.monogram : form.envelopeLetters, (film, letters) => {
     setForm((f) => ({ ...f, envelopeFilm: film, envelopeLetters: letters }));
     if (paidWebsite) setPublish({ busy: false, error: "", saved: `Your ${letters} seal is ready. Press ${own.live ? "Publish changes" : "Save changes"} to keep it.` });
   }, paidWebsite);
@@ -279,9 +292,9 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
       <input className={`${s.input} ${s.hex}`} value={form[key]} maxLength={7} aria-label={`${label} (hex)`}
         onChange={(e) => { const v = e.target.value.trim(); if (/^#[0-9a-f]{0,6}$/i.test(v)) set(key)(v); }} />
     </label>;
-    return <label key={key} className={s.label}>
+    return <label key={key} className={s.label} data-tour-id={key === "groom" ? "form" : undefined}>
       <span>{label}</span>
-      {type === "select" ? <SelectField value={form[key]} onChange={set(key)} choices={choices} sample={fontSample(key)} />
+      {type === "select" ? <SelectField value={form[key] ?? ""} onChange={key === "openingFilm" ? chooseOpening : set(key)} choices={choices} sample={fontSample(key)} />
         : type === "textarea" ? <textarea className={s.input} rows={4} value={form[key]} onChange={(e) => set(key)(e.target.value)} />
           : <input className={s.input} type={type} value={form[key]} onChange={(e) => set(key)(e.target.value)} />}
     </label>;
@@ -313,7 +326,7 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
   const spotGroups = spot ? formGroupsFor(form.showcase).filter((group) => group.fields.some(([key]) => spot.keys.includes(key))) : [];
   const spotFields = spot ? spot.keys.flatMap((key) => spotGroups.flatMap((group) => group.fields.filter(([name]) => name === key))) : [];
   // …then what only the page has: its other words and pictures (lib/page-parts.js), and whether they are still the design's
-  const spotParts = spot ? spot.keys.flatMap((key) => partsFor(form.showcase).filter((part) => part.key === key && (!part.only || form[part.only[0]] === part.only[1]))) : [];
+  const spotParts = spot ? spot.keys.flatMap((key) => partsFor(form.showcase).filter((part) => part.key === key && isShown(part, form))) : [];
   const choosing = spotGroups.some((group) => group.closingChoice);
   const partField = (part) => {
     const { key, label, type, value, art } = part, saved = form[key], put = (next) => setForm((f) => ({ ...f, [key]: next }));
@@ -328,6 +341,10 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
     </div>;
   };
   const closeSpot = () => setSpotId("");
+  const [tourUnseen] = useState(() => typeof window !== "undefined" && !tourSeen());
+  const saveLabel = guided ? (own?.live ? "Publish changes" : "Save changes") : eventId ? "Save design" : "Save & Continue";
+  const live = Boolean(own?.live);
+  const tour = useMemo(() => makerTour({ price: PRICE, unpaid, live, saveLabel }), [unpaid, live, saveLabel]);
   const spotBox = useRef(null);
   // the cursor goes to the clicked text's field, once: typing in the form must not lose it
   useEffect(() => {
@@ -364,19 +381,20 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
           {eventId || own
             ? <button type="button" className={s.reset} onClick={() => setForm(initialForm)} title="Undo changes since the last save">Undo</button>
             : <button type="button" className={s.reset} onClick={() => setForm(sampleFor(form.showcase))} title="Reset to sample">Reset</button>}
-          <button type="button" className={s.envelopeBtn} disabled={noFilmYet} onClick={() => { closeSpot(); setEnvelope(true); }}
-            title={!garden ? "See it as your guests will" : c.envelope.ready ? "Preview the envelope" : "The envelope film is being made"}>Preview</button>
-          {!guided && <button type="button" className={s.envelopeBtn} disabled={publish.busy || noFilmYet} onClick={publishSite}>{publish.busy ? "Saving…" : eventId ? "Save design" : "Save & Continue"}</button>}
+          <button type="button" data-tour-id="preview" className={s.envelopeBtn} disabled={noFilmYet || (garden && c.opening === "none")} onClick={() => { closeSpot(); setEnvelope(true); }}
+            title={!garden ? "See it as your guests will" : c.opening === "none" ? "It opens straight on the invitation, as you see it here" : readyOpening || c.envelope.ready ? "Preview the opening" : "The envelope film is being made"}>Preview</button>
+          {!guided && <button type="button" data-tour-id="save" className={s.envelopeBtn} disabled={publish.busy || noFilmYet} onClick={publishSite}>{publish.busy ? "Saving…" : saveLabel}</button>}
+          <AdminTourController steps={tour} autoStart={tourUnseen} onSeen={markTourSeen} scrollBlock="center" triggerClassName={s.tourBtn} />
         </div>
         {guided && <>
-          <div className={s.payRow}>
+          <div className={s.payRow} data-tour-id="save">
             <button type="button" className={s.payBtn} disabled={Boolean(publish.busy)} onClick={() => saveGuided("pay")}>
-              {publish.busy === "pay" ? "Saving…" : unpaid ? `Pay ${PRICE}` : own.live ? "Publish changes" : "Save changes"}</button>
+              {publish.busy === "pay" ? "Saving…" : unpaid ? `Pay ${PRICE}` : saveLabel}</button>
             {unpaid && <button type="button" className={s.draftBtn} disabled={Boolean(publish.busy)} onClick={() => saveGuided("draft")}>{publish.busy === "draft" ? "Saving draft…" : "Save draft"}</button>}
           </div>
           <p className={s.hint}>{unpaid ? "Save a draft any time. Pay when you're ready to choose your web address and publish."
             : own.live ? "Changes go live on your website straight away." : "Your changes are saved to your account."}</p>
-          {unpaid && garden && <p className={s.hint}>{PRICE} includes the wax seal with your initials: you make it after paying.</p>}
+          {unpaid && garden && !c.opening && <p className={s.hint}>{PRICE} includes the wax seal with your initials: you make it after paying.</p>}
           {noFilmYet && <p className={s.hint}>Until the seal shows {c.monogram}, your website opens without the envelope. You can also add your own opening video.</p>}
           {paidWebsite && grok.needed && !grok.status && (grok.sealsLeft > 0
             ? <button type="button" className={s.draftBtn} disabled={Boolean(publish.busy)} onClick={grok.start}>Make your {c.monogram} seal ({grok.sealsLeft} left)</button>
@@ -401,9 +419,9 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
     </aside>
     <main ref={pane} className={s.previewPane}>
       {/* what has no place of its own on the page */}
-      <div className={`${s.spotBar} ${formFont.className}`} role="toolbar" aria-label="Also edit">
-        <span className={s.spotHint}>Tap any text or photo to edit</span>
-        {barSpots(form.showcase, form).filter(({ keys }) => !(own?.live && keys.includes("slug"))).map(({ id, label, barLabel }) => <button key={id} type="button" aria-pressed={spotId === id} onClick={() => setSpotId(id)}>
+      <div className={`${s.spotBar} ${formFont.className}`} role="toolbar" aria-label="Also edit" data-tour-id="bar">
+        <span className={s.spotHint} data-tour-id="hint">Tap any text or photo to edit</span>
+        {barSpots(form.showcase, form).filter(({ keys }) => !(own?.live && keys.includes("slug"))).map(({ id, label, barLabel }) => <button key={id} type="button" data-tour-id={`bar-${id === "ready" ? "opening" : id === "opening" && !garden ? "own-opening" : id}`} aria-pressed={spotId === id} onClick={() => setSpotId(id)}>
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>{barLabel ?? label}</button>)}
       </div>
       {garden
@@ -413,8 +431,8 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
         </div>
         : <DesignFrame key={form.showcase} form={form} pencils editing={spotId} onEdit={openFramedSpot} className={s.previewFrame} />}
     </main>
-    {!(envelope && !garden) && spotPanel}
-    {envelope && !garden && <div className={s.fullPreview}>
+    {!(envelope === true && !garden) && spotPanel}
+    {envelope === true && !garden && <div className={s.fullPreview}>
       <DesignFrame form={form} cover pencils={pencils} editing={pencils ? spotId : ""} onEdit={setSpotId} />
       <div className={`${s.previewBar} ${formFont.className}`}>
         <button type="button" className={s.closePreview} aria-pressed={pencils} onClick={() => { setPencils(!pencils); closeSpot(); }}>{pencils ? "Hide pencils" : "Edit here"}</button>
@@ -422,6 +440,7 @@ export default function CreateInvitation({ draftToken = null, initialForm = samp
       </div>
       {spotPanel}
     </div>}
-    {envelope && garden && <SgEnvelope video={c.envelope.video} desktopVideo={c.envelope.desktopVideo} music={c.music || undefined} monogram={c.monogram} sealTrack={c.envelope.sealTrack} sealImage={c.envelope.sealImage} tapLabel={c.envelope.tapLabel} onDone={() => setEnvelope(false)} />}
+    {envelope && readyOpening && (garden || envelope === "play") && <ChosenOpening key={c.opening} c={c} music={envelope === "play" ? "" : c.music} autoPreview={envelope === "play"} onDone={() => setEnvelope(false)} />}
+    {envelope && garden && !c.opening && c.envelope.ready && <SgEnvelope key={String(envelope)} autoOpen={envelope === "play" ? 0.5 : 0} video={c.envelope.video} desktopVideo={c.envelope.desktopVideo} music={(envelope === true && c.music) || undefined} monogram={c.monogram} sealTrack={c.envelope.sealTrack} sealImage={c.envelope.sealImage} tapLabel={c.envelope.tapLabel} onDone={() => setEnvelope(false)} />}
   </InviteShell>;
 }

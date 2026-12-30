@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { useGlide } from "./use-glide";
 
 /**
  * Royal Rajasthani: the moving parts of the design (rajasthani-v6.tsx). The palace-gate intro, the
@@ -112,6 +113,8 @@ type Petal = { id: number; style: CSSProperties };
 /** The palace gate: tap the seal, the doors swing open into light, petals fall, the page appears. */
 export function RajasthaniIntro({ invocation, welcome, hint, skip, names, monogram }: { invocation: string; welcome: string; hint: string; skip: string; names: string; monogram: [string, string] }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "done" | "gone">("idle");
+  const [opened, setOpened] = useState(false);
+  useGlide(opened);
   const [petals, setPetals] = useState<Petal[]>([]);
 
   useEffect(() => {
@@ -145,7 +148,7 @@ export function RajasthaniIntro({ invocation, welcome, hint, skip, names, monogr
       window.setTimeout(() => setPetals([]), 9400);
     }, 1100);
     window.setTimeout(() => setPhase("done"), 2700);
-    window.setTimeout(() => setPhase("gone"), 3700);
+    window.setTimeout(() => { setPhase("gone"); setOpened(true); }, 3700);
   }
 
   return (

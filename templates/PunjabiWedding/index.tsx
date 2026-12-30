@@ -214,7 +214,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
           ...(hidden.has("eventDetails") ? ["reach" as const] : []),
           // RSVP stays hidden: the project's RSVP isn't wired to this invite's form
           "rsvp" as const,
-        ]} hashtag={design.hashtag?.trim() || undefined} demoPhotos={demo} say={say} editor={editor} story={ownStory}
+        ]} hashtag={design.hashtag?.trim() || undefined} demoPhotos={demo} say={say} editor={editor} autoScroll={design.afterOpening !== "off"} story={ownStory}
           art={{ frame: added("frameArt"), envelope: added("envelopeArt"), curtain: added("curtainArt") }} data={{
           theme: regional, startAt: event.startAt, timezone: event.timezone,
           bride: design.bride, groom: design.groom, honoreeName: event.honoreeName,

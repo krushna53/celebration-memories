@@ -1,4 +1,4 @@
-import { PUNJABI_ART, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
+import { weddingEventShareImage } from "@/features/weddings/share-image";
 import { cache } from "react";
 import type { Metadata } from "next";
 
@@ -15,7 +15,8 @@ import type { EventRecord } from "@/types/event";
  *
  * Image priority: the organizer's chosen Link Preview Image
  * (events.share_image_path, set on Event Settings) first, then the
- * oldest Gallery photo as a reasonable default, then no image — this
+ * oldest Gallery photo as a reasonable default, then (weddings) the
+ * picture of the design it uses, then the EveryMoment card — this
  * should never throw and break a page render even if Supabase is
  * unreachable.
  *
@@ -45,7 +46,7 @@ export const resolveEventCoverImage = cache(async function resolveEventCoverImag
     return publicMediaUrl("gallery", event.shareImagePath);
   }
   try {
-    return await getCoverPhoto(event.id) ?? (event.templateSlug === PUNJABI_TEMPLATE ? new URL(PUNJABI_ART, SITE_URL).href : null);
+    return await getCoverPhoto(event.id) ?? weddingEventShareImage(event);
   } catch (err) {
     console.error("resolveEventCoverImage failed to load cover photo:", err);
     return null;
@@ -61,6 +62,7 @@ export async function buildEventMetadata(event: EventRecord | null): Promise<Met
     .join(" · ");
 
   const coverImage = await resolveEventCoverImage(event);
+  const designImage = event && weddingEventShareImage(event);
   // Event-specific imagery is ideal, but a shared link must never be
   // unbranded. This route generates the EveryMoment logo/name card used by
   // the root layout, and works as a raster image in social crawlers.
@@ -81,7 +83,7 @@ export async function buildEventMetadata(event: EventRecord | null): Promise<Met
       type: "website",
       images: [
         coverImage
-          ? { url: coverImage, width: 1200, height: 900 }
+          ? { url: coverImage, width: 1200, height: coverImage === designImage ? 630 : 900 }
           : { url: shareImage, width: 1200, height: 630, alt: `${SITE_NAME} logo` },
       ],
       videos: previewVideo ? [{ url: previewVideo, secureUrl: previewVideo, type: "video/mp4" }] : undefined,

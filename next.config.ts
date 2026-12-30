@@ -26,6 +26,8 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // read while building on Netlify: a deploy preview's share pictures come from the preview itself (features/weddings/share-image.ts)
+  env: { SHARE_IMAGE_ORIGIN: process.env.CONTEXT && process.env.CONTEXT !== "production" ? process.env.DEPLOY_PRIME_URL ?? "" : "" },
   // The design galleries used to live under the Punjabi demo event and /samples; old links keep working.
   // Every EveryMoment Wedding page now lives under /weddings (features/invite-studio/lib/routes.mjs);
   // the old wedding URLs redirect there. Not moved: /wedding/<slug> (published websites), /i/<id>,

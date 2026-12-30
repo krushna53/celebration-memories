@@ -45,7 +45,8 @@ export default async function GuidedWeddingPage({ params, searchParams }: {
   const pending = justReturned?.status === "pending";
   const inReview = orders.some((order) => order.status === "review");
   const unlocked = justReturned?.kind === "edit" && justReturned.status === "paid";
-  const needsSeal = designSlug === "sacred-garden" && paid && canEdit && !buildInvitation({ ...formDefaults, ...design }).envelope.ready;
+  const built = designSlug === "sacred-garden" && paid && canEdit ? buildInvitation({ ...formDefaults, ...design }) : null;
+  const needsSeal = built && !built.envelope.ready && !built.opening;
   const names = website ? event.honoreeName : [design.bride, design.groom].filter(Boolean).join(" & ") || event.honoreeName;
   const editHref = `/account/weddings/${event.id}/edit`;
   const editDays = published && !canEdit ? (await getEditWindowSettings()).unlockDays : 0;

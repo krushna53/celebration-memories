@@ -64,7 +64,8 @@ function load(file) {
 }
 const { startGardenDraftAction, saveGardenAction, requestGardenUploadAction } = load(path.join(root, 'features/sacred-garden/guided-actions.ts'));
 const { savedGardenForm } = load(path.join(root, 'features/sacred-garden/guided-store.ts'));
-const { sampleDefaults } = load(path.join(root, 'features/sacred-garden/lib/invitation-form.js'));
+const { sampleDefaults, buildInvitation, withField } = load(path.join(root, 'features/sacred-garden/lib/invitation-form.js'));
+const { OPENING_CHOICES } = load(path.join(root, 'features/sacred-garden/lib/openings.js'));
 const { guidedDesignSlug } = load(path.join(root, 'features/weddings/preview-catalog.ts'));
 const { weddingPublicationPriceFor } = load(path.join(root, 'lib/wedding-publication.ts'));
 const form = (changes) => ({ ...sampleDefaults, groom: 'Ravi', bride: 'Asha', slug: 'ravi-asha', ...changes });
@@ -84,6 +85,19 @@ test('a visitor gets one private draft, ready for publish_guided_wedding, and fi
   assert.equal((await savedGardenForm()).slug, 'ravi-asha');
   assert.ok(jar.has('em_guided_garden') && !jar.has('em_guided_wedding'));
   assert.equal(weddingPublicationPriceFor(guidedDesignSlug(map(row))).amountPaise, 49_900);
+});
+
+test('a chosen opening is saved, plays in place of the design\'s own, and gives way to the couple\'s own video', async () => {
+  await startGardenDraftAction();
+  assert.equal((await saveGardenAction(null, form({ openingFilm: 'curtain-gold' }))).success, true);
+  assert.equal((await savedGardenForm()).openingFilm, 'curtain-gold');
+  assert.equal((await saveGardenAction(null, form({ openingFilm: 'fireworks' }))).success, false);
+  for (const showcase of ['', 'royal-elephant', 'curtain-card']) for (const [value] of OPENING_CHOICES) {
+    const c = buildInvitation(form({ showcase, openingFilm: value, introVideo: '/intro.mp4' }));
+    assert.equal(c.opening, value);
+    assert.equal(c.envelope.ready, !value, `${showcase} ${value}`); // never two openings
+  }
+  assert.equal(withField(form({ openingFilm: 'curtain-gold' }), 'introVideo', '/intro.mp4').openingFilm, '');
 });
 
 test('without a draft, both names or a date, nothing is saved', async () => {
@@ -135,7 +149,7 @@ test('a wedding-editor invitation is refused, and a replaced photo is deleted un
   assert.equal((await saveGardenAction(id, form({ couplePhoto: 'media:gallery/other/design/a.jpg' }))).success, false);
 });
 
-const { FORM_GROUPS, buildInvitation, sampleFor, formGroupsFor, withField } = load(path.join(root, 'features/sacred-garden/lib/invitation-form.js'));
+const { FORM_GROUPS, sampleFor, formGroupsFor } = load(path.join(root, 'features/sacred-garden/lib/invitation-form.js'));
 const { DESIGN_CHOICES, designFromLink, otherDesign } = load(path.join(root, 'features/sacred-garden/lib/website-designs.js'));
 const { royalElephantContent, curtainCardContent } = load(path.join(root, 'features/sacred-garden/lib/design-content.js'));
 const { weddingWebsiteCatalog } = load(path.join(root, 'features/weddings/preview-catalog.ts'));

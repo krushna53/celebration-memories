@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { useGlide } from "./use-glide";
 
 /**
  * Maharashtrian Tradition: the moving parts of the design (maharashtrian-v6.tsx). The antarpat
@@ -50,6 +51,8 @@ function throwAkshata(count: number, from: number): Grain[] {
 
 export function MaharashtrianIntro({ words, invocation, chant, bride, groom, names }: { words: { before1: string; before2: string; hint: string; skip: string }; invocation: string; chant: string; bride: string; groom: string; names: string }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "done" | "gone">("idle");
+  const [opened, setOpened] = useState(false);
+  useGlide(opened);
   const [chants, setChants] = useState(0);
   const [grains, setGrains] = useState<Grain[]>([]);
 
@@ -69,7 +72,7 @@ export function MaharashtrianIntro({ words, invocation, chant, bride, groom, nam
     window.setTimeout(() => { setChants(2); setGrains((g) => [...g, ...throwAkshata(n, 1000)]); }, 950);
     window.setTimeout(() => setGrains((g) => [...g, ...throwAkshata(n * 2, 2000)]), 1850);
     window.setTimeout(() => setPhase("done"), 3700);
-    window.setTimeout(() => setPhase("gone"), 4800);
+    window.setTimeout(() => { setPhase("gone"); setOpened(true); }, 4800);
     window.setTimeout(() => setGrains([]), 7000);
   }
 
