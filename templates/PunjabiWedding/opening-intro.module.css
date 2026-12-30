@@ -48,6 +48,9 @@
 
 .intro[hidden] { display: none; }
 
+/* the names stay light on the dark opening, whatever colour the design gives its headings */
+.dialog[data-revealing] h2 { color: #fff0dc; }
+
 .intro h2 {
   font: 400 clamp(2.6rem, 8vw, 6rem)/1.05 Georgia, serif;
   text-shadow: 0 .12rem 1.2rem #271814;

@@ -32,7 +32,7 @@ export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
   { slug: "royal-rajasthani", label: "Royal Rajasthani", theme: "rajasthani", opening: "palace-gold", image: "rajasthani-decor.webp" },
   { slug: "christian-elegance", label: "Christian Elegance", theme: "christian", opening: "curtain-ivory", image: "christian-decor.webp" },
   { slug: "maharashtrian-tradition", label: "Maharashtrian Tradition", theme: "maharashtrian", opening: "curtain-gold", image: "maharashtrian-decor.webp" },
-  { slug: "south-indian-heritage", label: "South Indian Heritage", theme: "southIndian", opening: "ivory-wax", image: "south-indian-decor.webp" },
+  { slug: "south-indian-heritage", label: "South Indian Heritage", theme: "southIndian", opening: "envelope", image: "south-indian-decor.webp" },
   { slug: "royal-wax-seal", label: "Royal Wax Seal", theme: "royal", opening: "envelope", image: "royal-decor.webp" },
   { slug: "candlelit-envelope", label: "Candlelit Envelope", theme: "cinematic", opening: "burgundy", image: "cinematic-detail.webp" },
   // Regional designs (lib/wedding-regional-themes.ts): the invite has its own seal-and-ribbon opening

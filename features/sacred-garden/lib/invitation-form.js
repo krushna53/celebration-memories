@@ -2,7 +2,8 @@
 // buildInvitation() turns them into the garden's content (lib/sacred-garden.js).
 import { demoInvitation as demo } from "./demo-invitation";
 import { DESIGN_CHOICES, otherDesign, usesField } from "./website-designs";
-import { changedParts, partValues, rsvpWords } from "./page-parts";
+import { chosenOpening, OPENING_CHOICES } from "./openings";
+import { changedParts, openingWords, partValues, rsvpWords } from "./page-parts";
 import { sacredGardenFrom, DEFAULT_WELCOME_TITLE, DEFAULT_MUSIC, DEFAULT_FONTS, FONT_CHOICES, COLOR_PRESETS, DEFAULT_COLORS, DATE_FORMATS, CLOSING_REEL } from "./sacred-garden";
 
 /**
@@ -21,6 +22,7 @@ const CLOSING_LAYOUTS = [["", "Framed by flowers (design)"], ["bleed", "Full wid
 
 export const FORM_GROUPS = [
   { title: "Design", hint: "Change it any time: your details stay.", fields: [["showcase", "Website design", "select", DESIGN_CHOICES]] },
+  { title: "Opening", hint: "What guests see before your invitation. Pick one and it plays.", fields: [["openingFilm", "Invitation opening", "select", OPENING_CHOICES]] },
   { title: "Couple", fields: [["blessing", "God's name / blessing line (e.g. ॥ श्री कृष्णाय नमः ॥)"], ["groom", "Groom's name"], ["groomParents", "Line under the groom's name (optional, e.g. S/O Mrs. … and Mr. …)"], ["bride", "Bride's name"], ["brideParents", "Line under the bride's name (optional, e.g. D/O Mrs. … and Mr. …)"], ["date", "Wedding date & time", "datetime-local"], ["dateFormat", "Date style on the cover", "select", DATE_FORMATS],
     ["coverDate", "Date on the cover in your own words (optional, e.g. 23rd–24th Nov 2026)"], ["heroPhoto", "Photo shown faintly behind the names (optional)", "image"]] },
   { title: "Family names", hint: "Optional. Leave a box empty and that part is not shown.", fields: [
@@ -139,6 +141,8 @@ export const formDefaults = {
   introVideo: "",
   // a wide version for computers; empty = the phone video (or envelope film) there too
   introVideoDesktop: "",
+  // one of the ready openings in place of the design's own (openings.js)
+  openingFilm: "",
   autoOpen: "",
   autoScroll: "",
   fontScript: DEFAULT_FONTS.script,
@@ -174,11 +178,12 @@ export const sampleDefaults = {
 /** What a new website in this design starts with. */
 export const sampleFor = (showcase) => ({ ...sampleDefaults, ...otherDesign(showcase)?.sample, showcase: otherDesign(showcase) ? showcase : "" });
 
-const VENUE = ["venueName", "venueAddress"];
-/** The form with one field changed. A new venue drops the sample's map search, so the map finds the couple's own venue. */
+const VENUE = ["venueName", "venueAddress"], OWN_VIDEO = ["introVideo", "introVideoDesktop"];
+/** The form with one field changed. A new venue drops the sample's map search, so the map finds the couple's own venue; their own opening video takes the place of a ready opening. */
 export const withField = (form, key, value) => ({
   ...form, [key]: value,
   ...(VENUE.includes(key) && DESIGN_CHOICES.some(([showcase]) => sampleFor(showcase).venueMap === form.venueMap) ? { venueMap: "" } : {}),
+  ...(OWN_VIDEO.includes(key) && value ? { openingFilm: "" } : {}),
 });
 
 /** "Kunal" → "kunal"; letters outside a–z are dropped (names in other scripts give ""). */
@@ -265,6 +270,8 @@ export function buildInvitation(f) {
     countdown: { ...c.countdown, title: w.sgCountdown, labels: [w.sgDays, w.sgHours, w.sgMinutes, w.sgSeconds] },
     schedule: { ...c.schedule, title: w.sgSchedule }, location: { ...c.location, title: w.sgLocation }, gifts: { ...c.gifts, title: w.sgGiftTitle }, closing: { ...c.closing, title: w.sgClosing },
   };
+  // a ready opening, if they chose one: the envelope stays away
+  const opening = chosenOpening(f);
   // never letters drawn over a film by code: the envelope is shown only once Grok's film (or the couple's own video) is ready
-  return { ...c, ...words, envelope: { ...c.envelope, tapLabel: w.sgTap, ...(video ? { video, desktopVideo } : {}), ready: Boolean(video), autoOpen: Number(f.autoOpen) || 0 }, autoScroll: f.autoScroll === "on" };
+  return { ...c, ...words, opening, openingWords: openingWords(f), envelope: { ...c.envelope, tapLabel: w.sgTap, ...(video ? { video, desktopVideo } : {}), ready: Boolean(video) && !opening, autoOpen: Number(f.autoOpen) || 0 }, autoScroll: f.autoScroll === "on" };
 }

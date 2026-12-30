@@ -15,6 +15,6 @@ export default function FramedDesign({ rsvp, cover }) {
   return <PlatformChromeProvider hidden>
     {form ? <WebsiteDesign form={form} rsvp={rsvp} cover={cover} /> : <DesignLoading />}
     {/* full screen, the maker's own buttons are at the top */}
-    {form && pencils && <EditPencils spots={editSpots(form.showcase)} editing={message.editing} onEdit={askToEdit} top={cover ? "72px" : undefined} />}
+    {form && pencils && <EditPencils spots={editSpots(form.showcase)} editing={message.editing} onEdit={askToEdit} openingIn="dialog[open]" top={cover ? "72px" : undefined} />}
   </PlatformChromeProvider>;
 }

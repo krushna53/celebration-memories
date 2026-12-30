@@ -449,6 +449,7 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   and what they open: `lib/edit-spots.js`), also full screen in the two framed designs (Preview → Edit here). They open the form's
   own fields, and words and pictures the form does not have (`lib/page-parts.js`: "Son of", "Tap to open", bouquets…), saved in
   `design_config` only when changed. The buttons over the preview are for what has no place on the page (music, link, colours…).
+  Any design can play one of the wedding editor's openings in place of its own (`openingFilm`; `lib/openings.js`, `ChosenOpening.jsx`).
   The form stays as it is: a new text or picture in a design goes in page-parts, not in `FORM_GROUPS`. Pay ₹499 / Save draft, like the wedding editor. A guided
   wedding with `template_slug = sacred-garden`, held by its own cookie (`em_guided_garden`) until sign-in
   (`features/sacred-garden/guided-{store,actions,editor}`), then the same `/account/weddings/<id>` pages for payment,
@@ -460,7 +461,12 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
   `lib/regional-invite/own-parts.ts`), and `features/wedding-preview/edit-spots.ts` says what each section opens. The panel in `editor.tsx`
   shows the form's own fields plus the words and pictures only the page has: `lib/wedding-parts.ts` (drawn with `say("key")`), saved in
   `design_config` only when changed (`"~"` = removed). A new text or picture in a design goes there and gets a `data-edit`, not a form field.
+  Both editors start with a short tour of the preview's bar, once per browser (`maker-tour.js`; `tourSteps` in `editor.tsx`).
   The frame loads once and gets every change as a message (`preview-link.ts`, `preview-pencils.tsx`). Test: `tests/wedding-pencils.cjs`.
+- **Shared links**: every wedding design has a picture without names, `public/punjabi-wedding/share/<design>.jpg` (1200×630 JPEG,
+  under 300 KB); `features/weddings/share-image.ts` puts it in the page's tags. A new design needs one (`tests/wedding-share.cjs` checks).
+- **Regional designs** (`lib/regional-invite`): `template.ts` stays as it is; what the page does beyond it (auto-scroll once open, all
+  cards side by side on a computer, swiping on phones and tablets only) is in `page-extras.ts`.
 - **Env**: `XAI_API_KEY` + `AI_VIDEO_ACCESS_CODE` (16+ characters; AI reels and the
   Sacred Garden seal film both require it outside localhost), optional
   `XAI_MANAGEMENT_API_KEY` + `XAI_TEAM_ID` (credit balance),

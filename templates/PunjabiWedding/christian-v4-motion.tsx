@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { useGlide } from "./use-glide";
 
 /**
  * Christian Elegance: the moving parts of the design (christian-v4.tsx). The ribbon-tied card intro
@@ -100,6 +101,8 @@ type Bit = { id: number; style: CSSProperties };
 /** The ribbon-tied card: tap the bow, the ribbon slips off, the cover opens, confetti falls. */
 export function ChristianIntro({ words, couple, names, monogram, dateMark }: { words: { invited: string; request: string; faith: string; hint: string; skip: string }; couple: string; names: string; monogram: string; dateMark: string }) {
   const [phase, setPhase] = useState<"idle" | "opening" | "done" | "gone">("idle");
+  const [opened, setOpened] = useState(false);
+  useGlide(opened);
   const [bits, setBits] = useState<Bit[]>([]);
 
   useEffect(() => {
@@ -131,7 +134,7 @@ export function ChristianIntro({ words, couple, names, monogram, dateMark }: { w
       window.setTimeout(() => setBits([]), 7500);
     }, 1500);
     window.setTimeout(() => setPhase("done"), 3100);
-    window.setTimeout(() => setPhase("gone"), 4200);
+    window.setTimeout(() => { setPhase("gone"); setOpened(true); }, 4200);
   }
 
   return (
