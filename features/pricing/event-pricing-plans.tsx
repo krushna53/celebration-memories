@@ -114,7 +114,7 @@ export function EventPricingPlans() {
             {[`Up to ${plan.maxContacts.toLocaleString("en-IN")} contacts`, `${plan.emailsPerMonth.toLocaleString("en-IN")} emails a month`, `${plan.aiPerMonth.toLocaleString("en-IN")} AI requests a month`].map(feature => <li key={feature} className="flex gap-2"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gold-600"/>{feature}</li>)}
           </ul>
           {/* Same as the /email-campaigns cards: opens this plan's checkout in Plan & usage (sign-up first if needed). */}
-          <div className="mt-auto pt-6"><MailerPlanButton planId={plan.id} label={plan.label} paid={plan.priceInr > 0} /></div>
+          <div className="mt-auto pt-6"><MailerPlanButton planId={plan.id} paid={plan.priceInr > 0} /></div>
         </article>)}
       </div>
       <p className="mt-4 text-center text-xs text-navy-700">An AI request is one email, post or greeting written with AI, or one new AI holiday search. <Link href="/email-campaigns" className="underline">See Email Campaigns</Link>.</p>

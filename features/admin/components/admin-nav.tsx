@@ -10,12 +10,13 @@ import { ADMIN_NAV, GROUP_ORDER, navLabelsForSegment, type NavItem } from "@/lib
 import type { EventSegment } from "@/lib/event-segment";
 
 /** The phone bottom bar's fixed tabs, in priority order — the first four this admin is allowed to see are shown. */
-const PRIMARY_TAB_PREFERENCE = ["/admin", "/admin/invitees", "/admin/memories", "/admin/checkin", "/admin/event-settings", "/admin/session-attendees", "/admin/my-sessions", "/admin/rsvps"];
+const PRIMARY_TAB_PREFERENCE = ["/admin", "/admin/invitees", "/admin/memories", "/admin/checkin", "/admin/event-settings", "/admin/session-attendees", "/admin/my-sessions", "/admin/rsvps", "/admin/mailer", "/admin/rsvp-form", "/admin/branding"];
 
 const SHORT_LABELS: Record<string, string> = {
   "/admin/event-settings": "Settings",
   "/admin/session-attendees": "Attendees",
   "/admin/my-sessions": "Sessions",
+  "/admin/mailer": "Mailer",
 };
 
 function isActive(pathname: string, href: string): boolean {
@@ -28,6 +29,8 @@ interface AdminNavProps {
   allowedHrefs: string[];
   /** Segment of the event being managed — corporate swaps a few labels ("Invitees" → "Attendees"). */
   segment?: EventSegment;
+  /** Off for a Business Owner: Simple View only lists event-site tools. */
+  showSimpleView?: boolean;
 }
 
 /**
@@ -46,7 +49,7 @@ interface AdminNavProps {
  * (features/admin/tour/admin-tour-controller.tsx) can find whichever
  * copy is visible.
  */
-export function AdminNav({ allowedHrefs, segment = "family" }: AdminNavProps) {
+export function AdminNav({ allowedHrefs, segment = "family", showSimpleView = true }: AdminNavProps) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -161,6 +164,7 @@ export function AdminNav({ allowedHrefs, segment = "family" }: AdminNavProps) {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
+            {showSimpleView ? (
             <Link
               href="/admin/simple"
               className="mb-5 flex min-h-12 items-center gap-3 rounded-xl border border-gold-500/30 bg-gold-500/10 px-4 text-sm font-medium text-navy-950"
@@ -169,6 +173,7 @@ export function AdminNav({ allowedHrefs, segment = "family" }: AdminNavProps) {
               Switch to Simple View
               <span className="ml-auto text-xs font-normal text-navy-700/60">easiest on a phone</span>
             </Link>
+            ) : null}
             {GROUP_ORDER.map((group) => {
               const groupItems = items.filter((i) => i.group === group && !primaryHrefs.has(i.href));
               if (groupItems.length === 0) return null;

@@ -12,7 +12,7 @@ export type SignupRole = "event_owner" | "business_owner";
 
 export const SIGNUP_ROLES: readonly { role: SignupRole; label: string; description: string }[] = [
   { role: "event_owner", label: "Event Owner", description: "Birthdays, anniversaries, family celebrations and parties." },
-  { role: "business_owner", label: "Business Owner", description: "Business events, employee greetings and email campaigns." },
+  { role: "business_owner", label: "Business Owner", description: "Employee greetings and email campaigns." },
 ];
 
 export const BUSINESS_HOME_PATH = "/admin/mailer";
