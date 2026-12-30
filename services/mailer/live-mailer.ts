@@ -53,6 +53,7 @@ import { erasePersonFromLogs, expireLogs, exportPersonFromLogs } from "@/service
 import { ownLogoPath, removeMailerLogo } from "@/services/mailer/brand-logo";
 import { ownContactPhotoPath, removeContactPhoto } from "@/services/mailer/contact-photo";
 import { brandOf, cleanBrandInput } from "@/lib/mailer/brand";
+import { companyNameOf, companyTokenInputOf } from "@/lib/mailer/company";
 import { ANNOUNCEMENT_KINDS, announcementEmailFor, defaultAnnouncementSchedule, isAnnouncementKind, sampleAnnouncementGroup } from "@/lib/mailer/announcements";
 import { isValidEmail } from "@/lib/mailer/email";
 import { forgetAnnouncementsOn, previewAnnouncementsLive, runAnnouncementsLive, type AnnouncementDeps } from "@/services/mailer/live-announcements";
@@ -160,6 +161,7 @@ const REPOSITORY_METHODS = new Set([
   "saveCampaign",
   "deleteCampaign",
   "saveAutomationSettings",
+  "saveCompanyProfile",
 ]);
 
 /** Runs one MailerRepository method against the company's Firestore data. */
@@ -440,11 +442,11 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
       }));
       const event: MailerEvent | null = data.events.find((e) => e.id === campaign.eventId) ?? null;
       const brand = liveBrand(data);
-      return { campaign: structuredClone(campaign), contacts: structuredClone(recipients) as MailerContact[], event, brand, reservation };
+      return { campaign: structuredClone(campaign), contacts: structuredClone(recipients) as MailerContact[], event, brand, company: companyTokenInputOf(data), reservation };
     }),
   );
 
-  const { campaign, contacts, event, brand, reservation } = claim;
+  const { campaign, contacts, event, brand, company, reservation } = claim;
   const delivery = campaign.delivery!;
   const outcomes = new Map<string, Outcome>();
   let loaded: ConfigTransport | null = null;
@@ -462,7 +464,7 @@ export async function sendCampaignLive(tenantId: string, campaignId: unknown, se
     for (const [i, contact] of contacts.entries()) {
       const token = createUnsubscribeToken(tenantId, contact.id)!;
       const unsubscribeUrl = `${origin}/mailer/unsubscribe?t=${encodeURIComponent(token)}`;
-      const rendered = renderEmail(campaign.kind, campaign, tokenValuesFor(contact, event, delivery.fromName), { unsubscribeUrl, brand, headerLogo: campaign.showLogo !== false });
+      const rendered = renderEmail(campaign.kind, campaign, tokenValuesFor(contact, event, delivery.fromName, company), { unsubscribeUrl, brand, headerLogo: campaign.showLogo !== false });
       outcomes.set(
         contact.id,
         await sendOne(loaded.transport, {
@@ -587,9 +589,9 @@ export async function sendAutomationTestLive(tenantId: string, toEmail: string |
   const fromName = settings.senderName.trim() || config.senderName;
   const reader: MailerContact = { ...sampleReader, firstName: "Priya" };
   const content = isAnnouncementKind(kind)
-    ? announcementEmailFor(settings, sampleAnnouncementGroup(kind), reader, fromName)
+    ? announcementEmailFor(settings, sampleAnnouncementGroup(kind), reader, fromName, companyNameOf(data))
     : applyAutomationTokens(settings.rules[kind].content, sampleAutomationTokens());
-  const rendered = renderEmail(kind, content, tokenValuesFor(reader, null, fromName), { brand: liveBrand(data) });
+  const rendered = renderEmail(kind, content, tokenValuesFor(reader, null, fromName, companyTokenInputOf(data)), { brand: liveBrand(data) });
 
   // Tests through the shared account count towards the plan, like the one in Email Settings.
   const reservation = config.provider === "shared" ? await guard(() => reserveEmails(tenantId, 1, { provider: config.provider })) : null;
@@ -657,12 +659,12 @@ async function runPersonalAutomationsLive(tenantId: string, date: string, option
           const at = new Date().toISOString();
           data.automationLog = mergeLog(data.automationLog, jobs.map((j) => logEntryFor(j, "sending", null, at)));
         }
-        return { settings, jobs: structuredClone(jobs) as AutomationJob[], brand: liveBrand(data) };
+        return { settings, jobs: structuredClone(jobs) as AutomationJob[], brand: liveBrand(data), company: companyTokenInputOf(data) };
       },
       { create: false },
     ),
   );
-  const { settings, jobs, brand } = claim;
+  const { settings, jobs, brand, company } = claim;
   if (jobs.length === 0) return { date, entries: [] };
 
   const results: AutomationLogEntry[] = [];
@@ -707,7 +709,7 @@ async function runPersonalAutomationsLive(tenantId: string, date: string, option
       const token = createUnsubscribeToken(tenantId, job.recipient.id)!;
       const unsubscribeUrl = `${options.origin}/mailer/unsubscribe?t=${encodeURIComponent(token)}`;
       const content = applyAutomationTokens(settings.rules[job.kind].content, job.tokens);
-      const rendered = renderEmail(job.kind, content, tokenValuesFor(job.recipient, null, fromName), { unsubscribeUrl, brand });
+      const rendered = renderEmail(job.kind, content, tokenValuesFor(job.recipient, null, fromName, company), { unsubscribeUrl, brand });
       const outcome = await sendOne(loaded.transport, {
         from: { name: fromName, address: config.fromEmail },
         replyTo: config.replyToEmail ? { name: config.replyToName, address: config.replyToEmail } : null,

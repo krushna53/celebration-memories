@@ -15,6 +15,8 @@ import type {
   MailerListInput,
   MailerBrand,
   MailerBrandInput,
+  MailerCompanyProfile,
+  MailerCompanyProfileInput,
   MailerSender,
   MailerTemplate,
   MailerTemplateInput,
@@ -116,6 +118,8 @@ export interface MailerRepository {
 
   /** Brand Settings (lib/mailer/brand.ts): logo + colours applied to every email. */
   saveBrandSettings(input: MailerBrandInput): Promise<MailerBrand>;
+  /** Company Profile (lib/mailer/company.ts): the company's name and address, used by {{company_name}} / {{company_address}}. */
+  saveCompanyProfile(input: MailerCompanyProfileInput): Promise<MailerCompanyProfile>;
   /**
    * Stores a logo PNG (already converted in the browser) and returns the URL
    * to save with saveBrandSettings: an inline data URL in mock mode, a

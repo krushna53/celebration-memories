@@ -10,7 +10,7 @@ import { TermsConsentCheckbox } from "@/components/legal/terms-consent-checkbox"
 import { GOOGLE_ACCEPTANCE_PARAM } from "@/lib/legal";
 import { TurnstileWidget } from "@/features/onboarding/turnstile-widget";
 import { signUpWithEmailAction } from "@/features/onboarding/actions";
-import { homePathForRole, SIGNUP_ROLES, type SignupRole } from "@/lib/signup-role";
+import { COMPANY_EMAIL_REQUIRED, homePathForRole, isCompanyEmail, SIGNUP_ROLES, type SignupRole } from "@/lib/signup-role";
 import { cn } from "@/lib/utils";
 
 const inputClasses =
@@ -26,10 +26,13 @@ const labelClasses = "text-xs uppercase tracking-[0.15em] text-ivory-100/60";
 export function SignupForm({
   captchaSiteKey,
   initialRole = null,
+  initialError = null,
 }: {
   captchaSiteKey: string | null;
   /** Pre-selected role, e.g. from /signup?role=business_owner (email campaign landing page). */
   initialRole?: SignupRole | null;
+  /** A reason sent back by the Google sign-in callback (e.g. a Gmail address for a Business Owner). */
+  initialError?: string | null;
 }) {
   const router = useRouter();
   const [role, setRole] = useState<SignupRole | null>(initialRole);
@@ -41,7 +44,7 @@ export function SignupForm({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
@@ -49,6 +52,7 @@ export function SignupForm({
     setError(null);
     if (!role) return setError("Choose your role first.");
     if (!agreedToTerms) return setError("Please agree to the Terms and Conditions to continue.");
+    if (role === "business_owner" && !isCompanyEmail(email)) return setError(COMPANY_EMAIL_REQUIRED);
     if (password !== confirm) return setError("The two passwords don't match.");
     if (captchaSiteKey && !captchaToken) return setError("Please complete the \"I'm not a robot\" check.");
     setLoading(true);
@@ -139,6 +143,7 @@ export function SignupForm({
           }
         />
         {!role || !agreedToTerms ? <p className="mt-2 text-xs text-ivory-100/45">{role ? "Agree to the terms to continue." : "Choose your role to continue."}</p> : null}
+        {role === "business_owner" ? <p className="mt-2 text-xs text-ivory-100/55">Business Owners sign up with a company email (like info@yourcompany.com) — Gmail, Yahoo and other free mailboxes aren&rsquo;t accepted.</p> : null}
       </div>
 
       </div>

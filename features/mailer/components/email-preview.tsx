@@ -8,6 +8,7 @@ import { renderEmail, type EmailTheme } from "@/lib/mailer/email-html";
 import { brandOf } from "@/lib/mailer/brand";
 import { useMailerStatus } from "@/features/mailer/mailer-provider";
 import { sampleTokenValues, tokenValuesFor } from "@/lib/mailer/tokens";
+import { companyTokenInputOf } from "@/lib/mailer/company";
 import { contactDisplayName } from "@/lib/mailer/email";
 import { cn } from "@/lib/utils";
 import { inputClasses } from "@/features/mailer/components/ui";
@@ -40,18 +41,21 @@ export function EmailPreview({
   const [contactId, setContactId] = useState<string>("");
   const contact = contacts.find((c) => c.id === contactId) ?? contacts[0] ?? null;
 
+  const company = useMemo(() => companyTokenInputOf(data), [data]);
   const rendered = useMemo(() => {
     let values = sampleTokenValues();
     if (contact) {
-      values = tokenValuesFor(contact, event, senderName);
+      values = tokenValuesFor(contact, event, senderName, company);
     } else {
       // No contacts to preview as: keep the sample person, but use the real event and sender when set.
       const real = tokenValuesFor(null, event, senderName);
       if (event) values = { ...values, event_name: real.event_name, event_date: real.event_date, event_venue: real.event_venue };
       if (real.sender_name) values = { ...values, sender_name: real.sender_name };
+      // The real Company Profile, once it's filled in.
+      if (company.name) values = { ...values, company_name: company.name, company_address: company.address };
     }
     return renderEmail(kind, content, values, { brand, headerLogo: showLogo });
-  }, [kind, content, senderName, event, contact, brand, showLogo]);
+  }, [kind, content, senderName, event, contact, brand, showLogo, company]);
 
   return (
     <div className="flex h-full flex-col">

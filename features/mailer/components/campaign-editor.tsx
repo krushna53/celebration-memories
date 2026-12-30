@@ -5,7 +5,7 @@ import { ArrowLeft, Loader2, Send, Trash2, Users } from "lucide-react";
 
 import { campaignCanBeShared } from "@/lib/mailer/social";
 import { automationSettingsOf } from "@/lib/mailer/automations";
-import { defaultAnnouncementSchedule } from "@/lib/mailer/announcements";
+import { companyNameOf, companyTokenInputOf } from "@/lib/mailer/company";
 import { CampaignSocialPanel, type CampaignSocialHandle } from "@/features/mailer/components/campaign-social";
 import { NetworkLogo } from "@/features/mailer/components/social-previews";
 
@@ -94,7 +94,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   const [posting, setPosting] = useState(false);
   const [socialCheck, setSocialCheck] = useState<{ networks: ("linkedin" | "instagram")[]; problem: string | null } | null>(null);
   const shareable = campaignCanBeShared(form.kind);
-  const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
+  const companyName = companyNameOf(data);
   const isHtml = Boolean(form.html?.trim());
 
   const set = <K extends keyof MailerCampaignInput>(key: K, value: MailerCampaignInput[K]) => {
@@ -109,7 +109,7 @@ export function CampaignEditor({ id, kind: initialKind }: { id?: string; kind?: 
   const event = data.events.find((e) => e.id === form.eventId) ?? null;
   const unknown = unknownTokens([form.subject, form.preheader, form.body, form.ctaLabel].join(" "));
   // The email as the public sees it on LinkedIn / Instagram: no one's name, "Dear friends".
-  const publicValues = { ...tokenValuesFor(null, event, form.senderName || companyName), first_name: "friends", full_name: "friends" };
+  const publicValues = { ...tokenValuesFor(null, event, form.senderName || companyName, companyTokenInputOf(data)), first_name: "friends", full_name: "friends" };
   const renderPublicEmail = (html: string) =>
     renderEmail(form.kind, { ...form, html, body: html ? plainTextOf(html) : form.body }, publicValues, {
       brand: brandOf(data),

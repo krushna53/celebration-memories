@@ -1,4 +1,4 @@
-import type { AutomationKind, AutomationPreview, AutomationRunResult, AutomationSettings, MailerBrand, MailerCampaign, MailerContact, MailerData, MailerEvent, MailerList, MailerSender, MailerTemplate } from "@/types/mailer";
+import type { AutomationKind, AutomationPreview, AutomationRunResult, AutomationSettings, MailerBrand, MailerCampaign, MailerCompanyProfile, MailerContact, MailerData, MailerEvent, MailerList, MailerSender, MailerTemplate } from "@/types/mailer";
 import type { MailerPlanId, MailerPlanUsage } from "@/lib/mailer/plans";
 import type { EraseResult, PersonExport } from "@/lib/mailer/privacy";
 import { MailerError, type MailerRepository } from "@/features/mailer/repository/types";
@@ -51,6 +51,7 @@ export class ServerMailerRepository implements MailerRepository {
   sendAutomationTest = (kind: AutomationKind, settings: AutomationSettings) => this.invoke<{ sentTo: string | null }>("sendAutomationTest", kind, settings);
   resetAutomationDay = (date: string) => this.invoke<void>("resetAutomationDay", date);
   saveBrandSettings = (input: unknown) => this.invoke<MailerBrand>("saveBrandSettings", input);
+  saveCompanyProfile = (input: unknown) => this.invoke<MailerCompanyProfile>("saveCompanyProfile", input);
   planUsage = () => this.invoke<MailerPlanUsage>("planUsage");
   startPlanCheckout = (plan: MailerPlanId, phone: string) => this.invoke<{ sessionId: string; environment: string }>("startPlanCheckout", plan, phone);
   checkPlanPayment = (orderId: string) => this.invoke<"pending" | "paid" | "review" | "expired">("checkPlanPayment", orderId);

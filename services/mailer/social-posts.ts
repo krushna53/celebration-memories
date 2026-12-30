@@ -22,8 +22,9 @@ import {
   type SocialSettings,
   type SocialTarget,
 } from "@/lib/mailer/social";
-import { celebrantsOn, defaultAnnouncementSchedule, joinNames } from "@/lib/mailer/announcements";
-import { automationSettingsOf, isValidCalendarDate } from "@/lib/mailer/automations";
+import { celebrantsOn, joinNames } from "@/lib/mailer/announcements";
+import { isValidCalendarDate } from "@/lib/mailer/automations";
+import { companyNameOf } from "@/lib/mailer/company";
 import { brandOf } from "@/lib/mailer/brand";
 import { contactDisplayName } from "@/lib/mailer/email";
 import { agreedToPublicPosts } from "@/lib/mailer/privacy";
@@ -91,7 +92,7 @@ function celebrationsFor(data: MailerData, kind: SocialKind, date: string) {
 export async function ensureSocialDrafts(tenantId: string, data: MailerData, date: string): Promise<SocialPost[]> {
   if (!isValidCalendarDate(date)) throw new MailerError("Pick a valid day.");
   const settings = await loadSocialSettings(tenantId);
-  const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
+  const companyName = companyNameOf(data);
   const brand = brandOf(data);
   const now = new Date().toISOString();
 
@@ -229,7 +230,7 @@ export async function setSocialPostStatus(tenantId: string, id: string, status: 
 export async function redrawSocialCard(tenantId: string, data: MailerData, id: string): Promise<SocialPost> {
   const post = await getPost(tenantId, id);
   if (post.status === "posted") throw new MailerError("This post has already been published.");
-  const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
+  const companyName = companyNameOf(data);
   const card: CardInput = { kind: post.kind, names: post.celebrantNames, years: post.years, companyName, brand: brandOf(data) };
   const [imageUrl, images] = await Promise.all([createSocialCard(tenantId, id, card), drawNetworkCards(tenantId, id, card)]);
   await removeSocialCard(tenantId, post.imageUrl);
@@ -517,7 +518,7 @@ export async function saveCampaignSocialPost(
       images[network] = url as string;
     }
   } else {
-    const companyName = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
+    const companyName = companyNameOf(data);
     const brand = brandOf(data);
     const card: CampaignCardInput = { headline, subline, companyName, brand };
     key = JSON.stringify([headline, subline, brand?.primaryColor ?? "", brand?.secondaryColor ?? "", brand?.logoUrl ?? "", companyName]);

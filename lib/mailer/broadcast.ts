@@ -64,7 +64,6 @@ export function toBroadcastContent(text: string): string {
 }
 
 const CONTACT_TOKEN_RE = /\{\{\s*(first_name|last_name|full_name|email)\s*\}\}/i;
-const COMPANY_TOKEN_RE = /\{\{\s*company\s*\}\}/i;
 
 type BroadcastCampaign = Pick<MailerCampaignInput, "audience" | "subject" | "preheader" | "body" | "ctaLabel" | "ctaUrl"> &
   Partial<Pick<MailerCampaignInput, "html">>;
@@ -82,10 +81,6 @@ export function broadcastBlocker(campaign: BroadcastCampaign, lists: readonly Pi
   if (!lists.some((l) => l.id === listIds[0])) return "That List no longer exists.";
   if (CONTACT_TOKEN_RE.test(campaign.subject)) {
     return "A Broadcast subject is the same for everyone — remove {{first_name}} / {{last_name}} / {{email}} from the subject (they still work in the message).";
-  }
-  const content = [campaign.subject, campaign.preheader, campaign.body, campaign.ctaLabel, campaign.ctaUrl, campaign.html ?? ""].join("\n");
-  if (COMPANY_TOKEN_RE.test(content)) {
-    return "{{company}} can't be filled in per person in a Broadcast — remove it, or send one by one.";
   }
   return null;
 }

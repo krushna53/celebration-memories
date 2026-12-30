@@ -34,3 +34,10 @@ test('new passwords: length, a letter and a number, and both fields match', () =
   assert.match(validateNewPassword('goodpass1', 'goodpass2'), /don't match/);
   assert.equal(validateNewPassword('goodpass1', 'goodpass1'), null);
 });
+
+test('Business Owners need a company email — Gmail and other free mailboxes are refused', () => {
+  const { isCompanyEmail, COMPANY_EMAIL_REQUIRED } = m.exports;
+  for (const ok of ['info@krushna53.com', 'HR@Acme.co.in', 'a@mail.acme.example']) assert.equal(isCompanyEmail(ok), true, ok);
+  for (const bad of ['priya@gmail.com', 'x@Yahoo.co.in', 'y@outlook.com', 'z@hotmail.com', 'p@icloud.com', 'q@rediffmail.com', 'nodomain', 'a@localhost', '', null]) assert.equal(isCompanyEmail(bad), false, String(bad));
+  assert.match(COMPANY_EMAIL_REQUIRED, /company domain/);
+});

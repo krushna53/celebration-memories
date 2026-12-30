@@ -2,7 +2,7 @@ import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
-import { signupRoleOf, type SignupRole } from "@/lib/signup-role";
+import { isCompanyEmail, signupRoleOf, type SignupRole } from "@/lib/signup-role";
 
 /**
  * Applies the sign-up "Role" (lib/signup-role.ts) to an account.
@@ -53,6 +53,8 @@ export async function ensureBusinessOwnerAccess(user: AuthUserLike): Promise<boo
     const { data: existing, error: lookupError } = await supabaseAdmin().from("admins").select("id").eq("id", user.id).maybeSingle<{ id: string }>();
     if (lookupError) return false;
     if (existing) return true;
+    // New Business Owners need a company email (lib/signup-role.ts) — a Gmail account gets no dashboard.
+    if (!isCompanyEmail(user.email)) return false;
     const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string };
     const email = user.email ?? "";
     const { error } = await supabaseAdmin()

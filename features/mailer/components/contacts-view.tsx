@@ -71,7 +71,6 @@ export function ContactsView() {
           !q ||
           contactDisplayName(c).toLowerCase().includes(q) ||
           c.email.includes(q) ||
-          c.company.toLowerCase().includes(q) ||
           c.phone.includes(q),
       )
       .sort((a, b) => contactDisplayName(a).localeCompare(contactDisplayName(b)));
@@ -120,7 +119,7 @@ export function ContactsView() {
       </div>
 
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        <SearchInput value={query} onChange={(v) => { setQuery(v); setLimit(PAGE_SIZE); }} placeholder="Search name, email, company..." />
+        <SearchInput value={query} onChange={(v) => { setQuery(v); setLimit(PAGE_SIZE); }} placeholder="Search name, email, phone..." />
         <select aria-label="Filter by event" value={eventId} onChange={(e) => setEventId(e.target.value)} className={inputClasses}>
           <option value="all">All events</option>
           <option value="none">No event</option>
@@ -165,7 +164,7 @@ export function ContactsView() {
             <thead className="bg-navy-950/[0.025] text-xs text-navy-700/60">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 font-medium">Company</th>
+                <th className="px-4 py-2.5 font-medium">Phone</th>
                 <th className="px-4 py-2.5 font-medium">Roles</th>
                 <th className="px-4 py-2.5 font-medium">Events</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
@@ -192,8 +191,7 @@ export function ContactsView() {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-navy-700/80">
-                    {c.company || "—"}
-                    {c.phone ? <p className="text-xs text-navy-700/50">{c.phone}</p> : null}
+                    {c.phone || "—"}
                   </td>
                   <td className="px-4 py-3">
                     <RoleTags roles={c.roles} />
@@ -381,9 +379,6 @@ function ContactForm({ contact, onClose }: { contact: MailerContact | null; onCl
             aria-invalid={emailProblem ? true : undefined}
           />
           {emailProblem ? <p className="mt-1 text-xs text-red-600">{emailProblem}</p> : null}
-        </Field>
-        <Field label="Company" htmlFor="f-company">
-          <input id="f-company" className={inputClasses} value={form.company} onChange={(e) => set("company", e.target.value)} />
         </Field>
         <Field label="Phone" htmlFor="f-phone">
           <input id="f-phone" className={inputClasses} value={form.phone} onChange={(e) => set("phone", e.target.value)} />

@@ -6,7 +6,7 @@ import { Check, ExternalLink, ImageIcon, Loader2, Send, Sparkles } from "lucide-
 import type { MailerSender } from "@/types/mailer";
 import { NETWORK_TEXT_MAX, captionFor, imageFor, type SocialPost, type SocialProvider } from "@/lib/mailer/social";
 import { automationSettingsOf, todayIn } from "@/lib/mailer/automations";
-import { defaultAnnouncementSchedule } from "@/lib/mailer/announcements";
+import { companyNameOf } from "@/lib/mailer/company";
 import { resolveAudience } from "@/lib/mailer/audience";
 import { namesOf } from "@/lib/mailer/ai-names";
 import { COPY_TONES, type CopyTone } from "@/lib/mailer/ai-social-tones";
@@ -160,7 +160,7 @@ export function PublishView() {
   const { mode, data, run } = useMailer();
   const navigate = useMailerNav();
   const today = todayIn(Date.now());
-  const company = (automationSettingsOf(data).announcementSchedule ?? defaultAnnouncementSchedule()).companyName;
+  const company = companyNameOf(data);
 
   const [date, setDate] = useState(today);
   const [page, setPage] = useState<SocialPageData | null>(null);

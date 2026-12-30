@@ -193,7 +193,7 @@ export const IMPORT_OUTCOME_LABELS: Record<ImportRowOutcome, string> = {
 export function exportContactsCsv(
   contacts: readonly (Pick<
     MailerContactInput,
-    "firstName" | "lastName" | "email" | "company" | "phone" | "roles" | "dateOfBirth" | "joiningDate" | "department" | "subscribed"
+    "firstName" | "lastName" | "email" | "phone" | "roles" | "dateOfBirth" | "joiningDate" | "department" | "subscribed"
   > & Pick<MailerContact, "publicPostsAgreedAt"> & { photoUrl?: string | null })[],
 ): string {
   const label = new Map(CONTACT_ROLES.map((r) => [r.role, r.label]));
@@ -205,7 +205,6 @@ export function exportContactsCsv(
     safe(c.firstName),
     safe(c.lastName),
     safe(c.email),
-    safe(c.company),
     safe(c.phone),
     c.roles.map((r) => label.get(r) ?? r).join("; "),
     c.dateOfBirth ?? "",
@@ -217,14 +216,14 @@ export function exportContactsCsv(
     c.photoUrl && isContactPhotoSourceUrl(c.photoUrl) ? c.photoUrl : "",
   ]);
   return Papa.unparse({
-    fields: ["First Name", "Last Name", "Email", "Company", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed", "Public Posts", "Photo URL"],
+    fields: ["First Name", "Last Name", "Email", "Phone", "Roles", "Date of Birth", "Joining Date", "Department", "Subscribed", "Public Posts", "Photo URL"],
     data: rows,
   }) + "\n";
 }
 
 /** A small file people can download to see the expected columns. */
-export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Public Posts,Photo URL
-Ananya,Iyer,ananya.iyer@globex.example,Globex Corp,+91 98200 11111,Client; Partner,,,,
-Rahul,Mehta,rahul.mehta@initech.example,Initech,+91 98200 22222,Employee; Subscriber,1994-08-21,2022-04-01,Yes,https://example.com/photos/rahul.jpg
-Pooja,Nair,pooja.nair@initech.example,Initech,,HR; Employee,15/02/1990,01/06/2019,No,
+export const SAMPLE_CONTACTS_CSV = `First Name,Last Name,Email,Phone,Roles,Date of Birth,Joining Date,Public Posts,Photo URL
+Ananya,Iyer,ananya.iyer@initech.example,+91 98200 11111,Client; Partner,,,,
+Rahul,Mehta,rahul.mehta@initech.example,+91 98200 22222,Employee; Subscriber,1994-08-21,2022-04-01,Yes,https://example.com/photos/rahul.jpg
+Pooja,Nair,pooja.nair@initech.example,,HR; Employee,15/02/1990,01/06/2019,No,
 `;

@@ -87,9 +87,10 @@ test('exportContactsCsv: imports back unchanged and defuses formulas', () => {
     { firstName: 'Ravi "R"', lastName: '', email: 'ravi@x.example', company: '', phone: '', eventIds: [], roles: [], dateOfBirth: '', joiningDate: '', department: '', subscribed: true },
   ];
   const csv = exportContactsCsv(contacts);
-  assert.match(csv.split('\n')[0], /^First Name,Last Name,Email,Company,Phone,Roles,Date of Birth,Joining Date,Department,Subscribed/);
-  assert.deepEqual(analyzeContactCsv(csv, [], { eventIds: [] }).toImport, contacts.map(({ publicPostsAgreedAt, ...c }) => ({ ...c, publicPosts: Boolean(publicPostsAgreedAt) })));
-  const evil = exportContactsCsv([{ ...contacts[1], firstName: '=HYPERLINK("x")', company: '-cmd', phone: '-5' }]);
+  assert.match(csv.split('\n')[0], /^First Name,Last Name,Email,Phone,Roles,Date of Birth,Joining Date,Department,Subscribed/);
+  // No Company column any more — the company is the Company Profile, not a contact field.
+  assert.deepEqual(analyzeContactCsv(csv, [], { eventIds: [] }).toImport, contacts.map(({ publicPostsAgreedAt, ...c }) => ({ ...c, company: '', publicPosts: Boolean(publicPostsAgreedAt) })));
+  const evil = exportContactsCsv([{ ...contacts[1], firstName: '=HYPERLINK("x")', department: '-cmd', phone: '-5' }]);
   assert.match(evil, /'=HYPERLINK/);
   assert.match(evil, /'-cmd/);
   assert.match(evil, /,-5,/);
@@ -97,9 +98,13 @@ test('exportContactsCsv: imports back unchanged and defuses formulas', () => {
 
 test('tokens personalise text, fall back politely and flag unknown tokens', () => {
   const event = { id: 'e', name: 'Annual Day', date: '2026-12-12', venue: 'Mumbai' };
-  const values = tokenValuesFor({ firstName: 'Priya', lastName: 'Sharma', email: 'p@x.example', company: 'Acme' }, event, 'Team Acme');
+  // The company comes from Company Profile, not the contact ({{company}} is the old spelling of {{company_name}}).
+  const values = tokenValuesFor({ firstName: 'Priya', lastName: 'Sharma', email: 'p@x.example', company: 'Old Co' }, event, 'Team Acme', { name: 'Acme', address: 'BKC, Mumbai' });
   assert.equal(renderTokens('Hi {{first_name}} of {{ company }} — {{event_name}} on {{event_date}} {{oops}}', values),
     'Hi Priya of Acme — Annual Day on 12 December 2026 {{oops}}');
+  assert.equal(renderTokens('{{company_name}}, {{company_address}}', values), 'Acme, BKC, Mumbai');
+  assert.equal(renderTokens('{{company_name}}', tokenValuesFor(null, null, '')), '');
+  assert.deepEqual(unknownTokens('{{company}} {{company_name}} {{company_address}}'), []);
   assert.equal(tokenValuesFor({ firstName: '', lastName: '', email: 'x@y.example', company: '' }, null, '').first_name, 'friend');
   assert.deepEqual(unknownTokens('{{first_name}} {{firstname}} {{Oops}}'), ['firstname', 'oops']);
   assert.equal(formatMailerDate('2027-01-01'), '1 January 2027');
@@ -431,4 +436,21 @@ test('contact photos: saved, kept when left out, cleared with null, bad values r
   await assert.rejects(repo.saveContact({ ...base, photoUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, c.id), /photo/);
   assert.equal(cleanContactPhotoUrl('http://insecure.example/p.png').ok, false);
   assert.deepEqual(cleanContactPhotoUrl(''), { ok: true, value: null });
+});
+
+test('Company Profile: name required, address kept, saved once for every email', async () => {
+  const { cleanCompanyProfileInput, companyProfileOf, companyNameOf } = load('lib/mailer/company');
+  assert.match(cleanCompanyProfileInput({ name: '  ', address: '' }).error, /company name/);
+  assert.deepEqual(cleanCompanyProfileInput({ name: '  Krushna53   Pvt ', address: ' Office 12 \n\n  Mumbai  ' }).value, { name: 'Krushna53 Pvt', address: 'Office 12\nMumbai' });
+  assert.match(cleanCompanyProfileInput({ name: 'x'.repeat(121) }).error, /under 120/);
+  // Older data: the name typed on the Automations page still counts.
+  assert.equal(companyNameOf({ automations: { announcementSchedule: { companyName: 'ABC' } } }), 'ABC');
+  assert.equal(companyProfileOf({}), null);
+  const repo = new LocalStorageMailerRepository(memoryStore());
+  await assert.rejects(repo.saveCompanyProfile({ name: '', address: '' }), /company name/);
+  const saved = await repo.saveCompanyProfile({ name: 'Krushna53', address: 'Mumbai' });
+  assert.equal(saved.name, 'Krushna53');
+  const data = await repo.load();
+  assert.equal(companyNameOf(data), 'Krushna53');
+  assert.equal(companyProfileOf(data).address, 'Mumbai');
 });
