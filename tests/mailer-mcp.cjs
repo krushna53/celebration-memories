@@ -121,6 +121,8 @@ test('tools/list: read tools marked read-only; publish is the only open-world to
   assert.equal(byName.publish_social_post.annotations.readOnlyHint, false);
   assert.deepEqual(MCP_TOOLS.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['publish_social_post', 'send_occasion_emails', 'verify_email_sender']);
   assert.equal(byName.preview_occasion_emails.annotations.readOnlyHint, true);
+  assert.deepEqual(MCP_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name), ['update_social_caption', 'publish_social_post', 'send_occasion_emails', 'verify_email_sender']);
+  for (const tool of MCP_TOOLS) assert.equal(tool.annotations.title, tool.title, tool.name);
   assert.deepEqual(byName.send_occasion_emails.inputSchema.required, ['confirm']);
   assert.deepEqual(byName.publish_social_post.inputSchema.required, ['id', 'confirm']);
 });
