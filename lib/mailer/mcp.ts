@@ -112,6 +112,10 @@ export interface JsonRpcMessage {
 }
 export type JsonRpcReply = { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } };
 
+/**
+ * Claude's directory reads the title from `annotations`. `destructiveHint` is true for what can't be taken back
+ * (a public post, sent emails) or overwrites text, so Claude always asks before running it.
+ */
 export const MCP_TOOLS = [
   {
     name: "list_upcoming_occasions",
@@ -126,7 +130,7 @@ export const MCP_TOOLS = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { title: "Upcoming birthdays & work anniversaries", readOnlyHint: true, openWorldHint: false },
   },
   {
     name: "list_social_drafts",
@@ -138,7 +142,7 @@ export const MCP_TOOLS = [
       properties: { date: { type: "string", description: "Day, YYYY-MM-DD. Default: today (India time)." } },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { title: "Social post drafts for a day", readOnlyHint: true, openWorldHint: false },
   },
   {
     name: "prepare_social_posts",
@@ -150,7 +154,7 @@ export const MCP_TOOLS = [
       properties: { date: { type: "string", description: "Day, YYYY-MM-DD. Default: today (India time)." } },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Prepare a day's social posts", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "update_social_caption",
@@ -165,7 +169,7 @@ export const MCP_TOOLS = [
       required: ["id", "caption"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Edit a draft's caption", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "publish_social_post",
@@ -182,7 +186,7 @@ export const MCP_TOOLS = [
       required: ["id", "confirm"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { title: "Publish a draft to Instagram / LinkedIn", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "preview_occasion_emails",
@@ -194,7 +198,7 @@ export const MCP_TOOLS = [
       properties: { date: { type: "string", description: "Day, YYYY-MM-DD. Default: today (India time)." } },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { title: "Preview a day's birthday / anniversary emails", readOnlyHint: true, openWorldHint: false },
   },
   {
     name: "send_occasion_emails",
@@ -215,7 +219,7 @@ export const MCP_TOOLS = [
       required: ["confirm"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { title: "Send a day's birthday / anniversary emails", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "check_connections",
@@ -223,7 +227,7 @@ export const MCP_TOOLS = [
     description:
       "Shows whether LinkedIn and Instagram are connected (account name, when the login expires) and each email sender's state (verified or what's missing). Never returns tokens or passwords. Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { title: "Check LinkedIn, Instagram and email sender", readOnlyHint: true, openWorldHint: false },
   },
   {
     name: "get_connect_link",
@@ -236,7 +240,7 @@ export const MCP_TOOLS = [
       required: ["network"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { title: "Link to connect LinkedIn or Instagram", readOnlyHint: true, openWorldHint: false },
   },
   {
     name: "verify_email_sender",
@@ -253,7 +257,7 @@ export const MCP_TOOLS = [
       required: ["sender_id", "test_recipient", "confirm"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { title: "Verify an email sender", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
 ] as const;
 
