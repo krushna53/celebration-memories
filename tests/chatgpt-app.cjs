@@ -48,8 +48,8 @@ const deps = (demo) => ({
 });
 
 /** `authInfo` simulates what app/mcp/route.ts hands the server after verifying a Bearer token. */
-async function connect(demo = DEMO, authInfo) {
-  const server = serverModule.createWeddingMcpServer(deps(demo));
+async function connect(demo = DEMO, authInfo, overrides = {}) {
+  const server = serverModule.createWeddingMcpServer({ ...deps(demo), ...overrides });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   if (authInfo) {
     const send = clientSide.send.bind(clientSide);
@@ -103,6 +103,17 @@ test('initialize + tool discovery: public tools are noauth, the account tool nee
     assert.ok(tool.description.length > 20);
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} input is strict`);
   }
+});
+
+test('the Claude address (/mcp/weddings) offers only the public tools and never asks for an account', async () => {
+  const client = await connect(DEMO, undefined, { accountSummary: null });
+  const { tools } = JSON.parse(JSON.stringify(await client.listTools()));
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['get_wedding_creation_requirements', 'get_wedding_template', 'list_wedding_templates']);
+  for (const tool of tools) assert.deepEqual(tool._meta.securitySchemes, [{ type: 'noauth' }], tool.name);
+  assert.match(client.getInstructions(), /designs and explain what details a wedding page needs\. It needs no account\./);
+  assert.doesNotMatch(JSON.stringify(tools) + client.getInstructions(), /ChatGPT/);
+  const list = await client.callTool({ name: 'list_wedding_templates', arguments: {} });
+  assert.equal(list.structuredContent.templates.length, ALL);
 });
 
 test('list_wedding_templates: valid calls, style filter and pagination', async () => {
