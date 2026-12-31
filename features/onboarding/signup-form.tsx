@@ -44,7 +44,9 @@ export function SignupForm({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(initialError);
+  const [error, setError] = useState<string | null>(null);
+  // A reason from the Google round-trip (e.g. a Gmail address for a Business Owner), shown by the Google button.
+  const [googleError, setGoogleError] = useState<string | null>(initialError);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
@@ -116,6 +118,7 @@ export function SignupForm({
                 onChange={() => {
                   setRole(r.role);
                   setError(null);
+                  setGoogleError(null);
                 }}
                 className="mt-1 h-4 w-4 accent-[var(--color-gold-500)]"
               />
@@ -136,6 +139,7 @@ export function SignupForm({
         <GoogleAuthButton
           label="Sign up with Google"
           disabled={!role || !agreedToTerms}
+          companyAccountsOnly={role === "business_owner"}
           redirectTo={
             role
               ? `${typeof window !== "undefined" ? window.location.origin : ""}/auth/callback?next=${encodeURIComponent(homePathForRole(role))}&signup_role=${role}${GOOGLE_ACCEPTANCE_PARAM}`
@@ -143,7 +147,15 @@ export function SignupForm({
           }
         />
         {!role || !agreedToTerms ? <p className="mt-2 text-xs text-ivory-100/45">{role ? "Agree to the terms to continue." : "Choose your role to continue."}</p> : null}
-        {role === "business_owner" ? <p className="mt-2 text-xs text-ivory-100/55">Business Owners sign up with a company email (like info@yourcompany.com) — Gmail, Yahoo and other free mailboxes aren&rsquo;t accepted.</p> : null}
+        {googleError ? (
+          <p className="mt-3 rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-left text-sm text-red-300" role="alert">
+            {googleError}
+          </p>
+        ) : role === "business_owner" ? (
+          <p className="mt-3 rounded-lg border border-gold-500/40 bg-gold-500/10 px-3 py-2 text-left text-sm text-gold-200">
+            {COMPANY_EMAIL_REQUIRED} Gmail, Yahoo and other personal emails aren&rsquo;t accepted.
+          </p>
+        ) : null}
       </div>
 
       </div>

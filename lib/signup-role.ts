@@ -47,6 +47,19 @@ export function validateNewPassword(password: string, confirm: string): string |
  * a free mailbox — the Email Campaign dashboard is for companies. Checked
  * by the form, the sign-up action and the Google sign-in callback.
  */
+/**
+ * True when this sign-in created the account just now: the first sign-in
+ * ever, a few minutes old at most. Used to undo a Google sign-up that was
+ * refused (a Business Owner with a Gmail address) without ever touching an
+ * account someone already had — as a couple, vendor, form owner or host.
+ */
+export function isBrandNewSignIn(user: { created_at?: string | null; last_sign_in_at?: string | null }, now = Date.now()): boolean {
+  const created = Date.parse(user.created_at ?? "");
+  const signedIn = Date.parse(user.last_sign_in_at ?? "");
+  if (!Number.isFinite(created) || !Number.isFinite(signedIn)) return false;
+  return Math.abs(signedIn - created) < 60_000 && now - created >= 0 && now - created < 10 * 60_000;
+}
+
 export const COMPANY_EMAIL_REQUIRED = "You need to have a company domain in order to register. Use your work email, like info@yourcompany.com.";
 
 /** Free / personal mailbox providers (and their country variants). */
