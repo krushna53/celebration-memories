@@ -474,6 +474,19 @@ site, copied in as-is (plain JS/JSX, no Supabase, no accounts):
 - **Tests**: `npm run test:invite-studio`. After adding a couple picture to
   `public/art/couples`, run `npm run sync-couple-art`.
 
+### HR Management — employees (added 2026-12-30)
+
+Phase 1 of the onboarding module (plan + status: `docs/hr-onboarding-plan.md`).
+Inside the Event Mailer sidebar ("HR Management": HR Dashboard, Employees, HR
+Settings; `/admin/mailer?view=hr-employees`). Same company as the Mailer
+(`admins.id`), and the data is in the Mailer's **Firestore**, under the
+company's own document: `mailerTenants/{companyId}/hrEmployees/{id}`,
+`.../hr/settings`, `.../hrActivity/{id}` (`services/hr/employees.ts`). No
+Supabase tables or migration. Firestore has no unique keys, so one employee
+per work email / employee ID is checked in a transaction on each save. Active employees are copied one way into the
+Mailer contacts by work email (`services/hr/contact-sync.ts`, live mode only)
+so birthday/anniversary emails keep working. Tests: `tests/hr-employees.cjs`.
+
 ### Invitation card reading cost
 
 Every AI read in the wizard's "Your Card" step records real OpenAI token

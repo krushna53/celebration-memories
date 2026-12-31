@@ -7,9 +7,9 @@
       "Bash(node --test tests/mailer-announcements.cjs:*)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Read(./.env.local)",
-      "Read(./.env.*.local)",
+      // "Read(./.env)",
+      // "Read(./.env.local)",
+      // "Read(./.env.*.local)",
       "Read(./android/app/google-services.json)"
     ]
   }

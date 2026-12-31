@@ -37,7 +37,7 @@ import { createDemoData } from "@/lib/mailer/seed";
 import { tokenValuesFor } from "@/lib/mailer/tokens";
 import { renderEmail } from "@/lib/mailer/email-html";
 import { canSendWith } from "@/lib/mailer/email-config/status";
-import { LocalStorageMailerRepository, MAILER_STORAGE_KEY, memoryStore } from "@/features/mailer/repository/local-storage-repository";
+import { LocalStorageMailerRepository, MAILER_STORAGE_KEY, memoryStore, type EmployeeContactInput } from "@/features/mailer/repository/local-storage-repository";
 import { MailerError } from "@/features/mailer/repository/types";
 import { mailerFirestore, MailerFirestoreSetupError, mailerTenantDoc } from "@/services/mailer-firestore";
 import { EmailConfigError, listEmailConfigs, loadTransportForConfig, type ConfigTransport } from "@/services/mailer-email-config/store";
@@ -177,6 +177,11 @@ export async function runMailerMethod(tenantId: string, method: string, args: un
   return runRepositoryMethod(tenantId, method, args);
 }
 
+/** HR Management → contacts (services/hr/contact-sync.ts). Server-side only — not callable from the browser. */
+export async function upsertEmployeeContactsLive(tenantId: string, people: EmployeeContactInput[]): Promise<{ added: number; updated: number }> {
+  return (await runRepositoryMethod(tenantId, "upsertEmployeeContacts", [people])) as { added: number; updated: number };
+}
+
 /** CSV imports never carry photos (they're added one at a time from the form or the dashboard). */
 function stripPhotos(inputs: unknown): unknown {
   if (!Array.isArray(inputs)) return inputs;
@@ -283,7 +288,7 @@ async function runRepositoryMethod(
   /** Sees the data before the method runs (inside the transaction — no side effects). */
   before?: (data: MailerData) => void,
 ): Promise<unknown> {
-  const plan = planLimitsOn() && (method === "saveContact" || method === "importContacts") ? await guard(() => planOf(tenantId)) : null;
+  const plan = planLimitsOn() && (method === "saveContact" || method === "importContacts" || method === "upsertEmployeeContacts") ? await guard(() => planOf(tenantId)) : null;
   return guard(() =>
     withMailerData(tenantId, async (data) => {
       before?.(data);

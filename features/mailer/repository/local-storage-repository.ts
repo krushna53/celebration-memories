@@ -83,6 +83,19 @@ export function browserStore(): KeyValueStore {
   }
 }
 
+/** One employee as HR Management copies them into the contacts (services/hr/contact-sync.ts). */
+export interface EmployeeContactInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  department: string;
+  /** YYYY-MM-DD or "". */
+  joiningDate: string;
+  /** YYYY-MM-DD or "". */
+  dateOfBirth: string;
+}
+
 function newId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -295,6 +308,54 @@ export class LocalStorageMailerRepository implements MailerRepository {
       data.retentionMonths = months;
       data.retentionRanOn = "";
       this.expire(data);
+    });
+  }
+
+  /**
+   * HR Employees → contacts, one way, matched by email: new employees are
+   * added with the Employee role (permission: they work for us); existing
+   * contacts get the employee's dates, department and phone filled in and
+   * the Employee role added. Nothing is removed and opt-outs stay.
+   */
+  async upsertEmployeeContacts(people: EmployeeContactInput[]): Promise<{ added: number; updated: number }> {
+    return this.update((data) => {
+      const now = this.now();
+      let added = 0;
+      let updated = 0;
+      for (const p of Array.isArray(people) ? people : []) {
+        const email = normalizeEmail(String(p?.email ?? ""));
+        if (!isValidEmail(email)) continue;
+        const existing = data.contacts.find((c) => c.email === email);
+        const input: MailerContactInput = {
+          firstName: String(p.firstName ?? "") || existing?.firstName || "",
+          lastName: String(p.lastName ?? "") || existing?.lastName || "",
+          email,
+          company: existing?.company ?? "",
+          phone: String(p.phone ?? "") || existing?.phone || "",
+          eventIds: existing?.eventIds ?? [],
+          roles: normalizeRoles([...(existing?.roles ?? []), "employee"]),
+          subscribed: existing ? existing.subscribed : !isOptedOut(data, email),
+          dateOfBirth: String(p.dateOfBirth ?? "") || existing?.dateOfBirth || "",
+          joiningDate: String(p.joiningDate ?? "") || existing?.joiningDate || "",
+          department: String(p.department ?? "") || existing?.department || "",
+          photoUrl: existing?.photoUrl ?? null,
+          ...(existing?.permission ? {} : { permission: { basis: "employment" as const, source: "HR Employees", date: now.slice(0, 10) } }),
+        };
+        let clean: Omit<MailerContact, "id" | "createdAt" | "updatedAt">;
+        try {
+          clean = this.cleanContact({ ...input, resubscribe: false }, data, existing?.id);
+        } catch {
+          continue;
+        }
+        if (existing) {
+          Object.assign(existing, clean, { updatedAt: now });
+          updated += 1;
+        } else {
+          data.contacts.push({ ...clean, id: newId(), createdAt: now, updatedAt: now });
+          added += 1;
+        }
+      }
+      return { added, updated };
     });
   }
 

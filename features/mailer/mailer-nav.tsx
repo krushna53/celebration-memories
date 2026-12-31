@@ -21,6 +21,9 @@ export type MailerView =
   | { name: "linkedin" }
   | { name: "plan" }
   | { name: "privacy" }
+  | { name: "hr" }
+  | { name: "hr-employees" }
+  | { name: "hr-settings" }
   | { name: "campaign"; id: string }
   | { name: "editor"; id?: string; kind?: CampaignKind };
 
