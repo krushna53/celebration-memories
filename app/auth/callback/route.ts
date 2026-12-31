@@ -193,7 +193,7 @@ export async function GET(request: Request): Promise<Response> {
       if (requested === "business_owner" && !isCompanyEmail(data.user.email)) {
         const { data: admin } = await supabaseAdmin().from("admins").select("id").eq("id", data.user.id).maybeSingle<{ id: string }>();
         if (!admin) {
-          await supabase.auth.signOut().catch(() => undefined);
+          await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
           await discardRefusedSignup(data.user);
           return NextResponse.redirect(new URL("/signup?role=business_owner&error=company_email", publicOrigin(request, url)));
         }

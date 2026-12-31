@@ -580,6 +580,10 @@ which is live in a given environment.
   `formatEventTime` from `lib/timezone.ts` with `event.timezone` — not
   `date-fns`'s bare `format()`, which renders in the server's local
   zone (UTC on Netlify), and not a hardcoded IST assumption.
+- **Log out with `signOut({ scope: "local" })`.** Supabase's default is
+  `global`: it ends every session of the account, including the one Claude
+  holds for the Event Mailer connector, so a plain `signOut()` disconnects
+  it. Only deleting an account signs out everywhere (`tests/logout-scope.cjs`).
 - **MIME-type acceptance lists exist in two places for uploads**
   (`types/memory.ts` and the Storage bucket's own
   `allowed_mime_types`) — changing one without the other means uploads

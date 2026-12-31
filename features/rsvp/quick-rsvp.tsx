@@ -143,7 +143,7 @@ export function QuickRsvp({ eventSlug, eventId, honoreeName, rsvpConfig, segment
   }
 
   async function signOut() {
-    await supabaseBrowser().auth.signOut();
+    await supabaseBrowser().auth.signOut({ scope: "local" });
     setGuest(null);
     setAnswered(null);
     setChoice(null);
