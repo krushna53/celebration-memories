@@ -23,8 +23,8 @@ export interface WeddingMcpDeps {
   demoWeddings: () => Promise<DemoWedding[]>;
   /** RFC 9728 metadata URL, quoted in the "connect your account" challenge. */
   resourceMetadataUrl: string;
-  /** Counts of the signed-in account's events (services/chatgpt-app-auth.ts). */
-  accountSummary: (userId: string) => Promise<{ weddingCount: number; otherEventCount: number }>;
+  /** Counts of the signed-in account's events (services/chatgpt-app-auth.ts), or null to leave the account tool out (/mcp/weddings). */
+  accountSummary: ((userId: string) => Promise<{ weddingCount: number; otherEventCount: number }>) | null;
 }
 
 /** The caller, as set by the /mcp route after it verified the Bearer token. */
@@ -38,8 +38,8 @@ function callerFrom(extra: { authInfo?: { extra?: Record<string, unknown> } }): 
   return info && typeof info.userId === "string" ? { userId: info.userId, email: typeof info.email === "string" ? info.email : null } : null;
 }
 
-const INSTRUCTIONS = `EveryMoment Wedding helps couples plan a wedding webpage on EveryMoment (everymoment.in).
-Right now this app can show the public wedding designs, explain what details a wedding page needs, and (once the user connects their EveryMoment account) confirm which account is connected.
+const instructions = (account: boolean) => `EveryMoment Wedding helps couples plan a wedding webpage on EveryMoment (everymoment.in).
+Right now this app can show the public wedding designs${account ? "," : ""} ${account ? "explain what details a wedding page needs, and (once the user connects their EveryMoment account) confirm which account is connected" : "and explain what details a wedding page needs. It needs no account"}.
 Creating, editing, previewing and publishing a page are not available in this chat yet: send the user to the createUrl of the design they like, or the websiteUrl returned by get_wedding_creation_requirements.
 Never say a page was created or published unless a tool result confirms it.`;
 
@@ -69,7 +69,7 @@ const designLine = (t: PublicWeddingTemplate) =>
   `- ${t.name} (id: ${t.id}, ${t.style}): ${t.description}${t.previewUrl ? ` Sample: ${t.previewUrl}` : ""} Create: ${t.createUrl}`;
 
 export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
-  const server = new McpServer({ name: "everymoment-wedding", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "everymoment-wedding", version: "0.1.0" }, { instructions: instructions(Boolean(deps.accountSummary)) });
 
   server.registerTool(
     "list_wedding_templates",
@@ -137,11 +137,14 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
         "Required: groom's name, bride's name, and the wedding date and start time. Everything else is optional.",
         `Optional: ${requirements.optional.map((f) => f.label).join(", ")}, and a list of functions.`,
         requirements.publishing.rule,
-        `Only on the website: ${requirements.notAvailableInChatGpt.join(", ")}.`,
+        `Only on the website: ${requirements.notAvailableInChat.join(", ")}.`,
         `Create the page: ${requirements.websiteUrl}`,
       ].join("\n"));
     }),
   );
+
+  const { accountSummary } = deps;
+  if (!accountSummary) return server;
 
   server.registerTool(
     "get_my_everymoment_account",
@@ -157,7 +160,7 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
     withToolLogging("get_my_everymoment_account", deps.requestId, async (_args, extra) => {
       const caller = callerFrom(extra);
       if (!caller) return authRequired(deps.resourceMetadataUrl);
-      const summary = await deps.accountSummary(caller.userId);
+      const summary = await accountSummary(caller.userId);
       const data = { email: caller.email, ...summary, manageUrl: `${deps.siteUrl}/admin` };
       const weddings = summary.weddingCount === 1 ? "1 wedding page" : `${summary.weddingCount} wedding pages`;
       return toolResult(data, `Connected as ${caller.email ?? "your EveryMoment account"}, which manages ${weddings}.`);

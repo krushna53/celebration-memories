@@ -12,7 +12,8 @@ This is an MCP server for ChatGPT that lets couples explore EveryMoment wedding 
 
 ## How it's built
 
-- **Endpoint:** `POST /mcp` (`app/mcp/route.ts`).
+- **Endpoint:** `POST /mcp` for ChatGPT and `POST /mcp/weddings` for Claude (both `features/chatgpt-app/handler.ts`).
+  - `/mcp/weddings` has only the public tools and no sign-in: Claude's OAuth clients are trusted for the Event Mailer alone, so the account tool could never work there. Use this address for the Claude plugin and directory listing.
   - Uses Streamable HTTP in stateless mode with JSON responses: no SSE, no session id.
   - GET and DELETE return 405.
   - Requests carrying another site's `Origin` are refused (403). Allowed exceptions are the site itself and `MCP_ALLOWED_ORIGINS`.
