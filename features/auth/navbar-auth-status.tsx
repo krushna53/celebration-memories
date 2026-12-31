@@ -108,7 +108,7 @@ export function NavbarAuthStatus({ variant, onNavigate, adminLinkOnly = false }:
   }, []);
 
   async function handleSignOut() {
-    await supabaseBrowser().auth.signOut();
+    await supabaseBrowser().auth.signOut({ scope: "local" });
     onNavigate?.();
     router.push("/");
     router.refresh();

@@ -9,7 +9,7 @@ export function SignOutButton() {
   const router = useRouter();
 
   async function handleSignOut() {
-    await supabaseBrowser().auth.signOut();
+    await supabaseBrowser().auth.signOut({ scope: "local" });
     router.replace("/login");
     router.refresh();
   }

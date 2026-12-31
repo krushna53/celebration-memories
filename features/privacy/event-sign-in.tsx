@@ -7,7 +7,7 @@ export function EventSignIn({ next, signedIn }: { next: string; signedIn: boolea
   const [busy, setBusy] = useState(false);
   const callback = typeof window === "undefined" ? "" : `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
   return <div className="space-y-4">
-    {signedIn ? <><p>This account is not on the approved guest list. Ask the host to invite your confirmed email, or sign in with another account.</p><button className="underline" onClick={async () => { await supabaseBrowser().auth.signOut(); window.location.reload(); }}>Use another account</button></> : <>
+    {signedIn ? <><p>This account is not on the approved guest list. Ask the host to invite your confirmed email, or sign in with another account.</p><button className="underline" onClick={async () => { await supabaseBrowser().auth.signOut({ scope: "local" }); window.location.reload(); }}>Use another account</button></> : <>
       <GoogleAuthButton redirectTo={callback} label="Continue with Google" />
       <details><summary className="cursor-pointer">Use email and password</summary><form className="mt-4 space-y-3" onSubmit={async e => {
         e.preventDefault(); setBusy(true); setError(""); const form = new FormData(e.currentTarget);
