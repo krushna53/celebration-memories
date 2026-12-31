@@ -85,7 +85,7 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
         })
         .strict(),
       outputSchema: z.object({ templates: z.array(templateShape), nextCursor: z.string().nullable() }),
-      annotations: READ_ONLY_PUBLIC,
+      annotations: { title: "List wedding designs", ...READ_ONLY_PUBLIC },
       _meta: NO_AUTH,
     },
     withToolLogging("list_wedding_templates", deps.requestId, async ({ style, limit = PAGE_SIZE_MAX, cursor }) => {
@@ -107,7 +107,7 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
       description: "Shows one public wedding design: what it looks like, what it includes and a live sample page. No account needed.",
       inputSchema: z.object({ templateId: templateIdSchema.describe("A template id from list_wedding_templates.") }).strict(),
       outputSchema: z.object({ template: templateShape, nextStep: z.object({ text: z.string(), url: z.string() }) }),
-      annotations: READ_ONLY_PUBLIC,
+      annotations: { title: "Get a wedding design", ...READ_ONLY_PUBLIC },
       _meta: NO_AUTH,
     },
     withToolLogging("get_wedding_template", deps.requestId, async ({ templateId }) => {
@@ -128,7 +128,7 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
       description:
         "Explains which details are required and optional for an EveryMoment wedding page, the supported RSVP options, how publishing works, and what can't be done from this chat. No account needed.",
       inputSchema: z.object({}).strict(),
-      annotations: READ_ONLY_PUBLIC,
+      annotations: { title: "What a wedding page needs", ...READ_ONLY_PUBLIC },
       _meta: NO_AUTH,
     },
     withToolLogging("get_wedding_creation_requirements", deps.requestId, async () => {
@@ -154,7 +154,7 @@ export function createWeddingMcpServer(deps: WeddingMcpDeps): McpServer {
         "Shows which EveryMoment account is connected and how many wedding pages it manages. Requires connecting an EveryMoment account.",
       inputSchema: z.object({}).strict(),
       outputSchema: z.object({ email: z.string().nullable(), weddingCount: z.number(), otherEventCount: z.number(), manageUrl: z.string() }),
-      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true },
+      annotations: { title: "Check my EveryMoment account", ...READ_ONLY_PUBLIC },
       _meta: OAUTH,
     },
     withToolLogging("get_my_everymoment_account", deps.requestId, async (_args, extra) => {

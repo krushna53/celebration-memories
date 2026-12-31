@@ -100,6 +100,7 @@ test('initialize + tool discovery: public tools are noauth, the account tool nee
       tool.name,
     );
     assert.deepEqual(tool._meta.securitySchemes, scheme, tool.name);
+    assert.equal(tool.annotations.title, tool.title, `${tool.name}: Claude's directory reads the title from the annotations`);
     assert.ok(tool.description.length > 20);
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} input is strict`);
   }
