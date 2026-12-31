@@ -89,6 +89,9 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin/events", label: "All Events", icon: Building2, group: "Event" },
   { href: "/admin/consultations", label: "Consultations", icon: Video, group: "Platform" },
   { href: "/admin/members", label: "Members", icon: UserCog, group: "Platform" },
+  { href: "/admin/platform-admins", label: "Platform Admins", icon: ShieldCheck, group: "Platform" },
+  { href: "/admin/event-accounts", label: "Event Accounts", icon: UsersRound, group: "Platform" },
+  { href: "/admin/companies", label: "Business Accounts", icon: Building2, group: "Platform" },
   { href: "/admin/logins", label: "Login Activity", icon: LogIn, group: "Platform" },
   { href: "/admin/event-settings", label: "Event Settings", icon: Settings, group: "Event" },
   { href: "/admin/team", label: "Team", icon: UsersRound, group: "Event" },
@@ -157,7 +160,7 @@ export const GROUP_LABELS: Record<NavGroup, string> = {
   Create: "Create & Share",
   Payments: "Payments",
   Account: "Account & Help",
-  Platform: "Platform (Owner)",
+  Platform: "Platform",
 };
 
 /**

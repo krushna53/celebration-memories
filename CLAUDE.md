@@ -516,6 +516,19 @@ connector. Both approval gates live in the database
 (`20261228130000_marketing_manager.sql`); never bypass `marketing_claim_post`.
 No paid video provider is connected yet. Details: `docs/marketing-manager.md`.
 
+### Platform admins: event and business (added 2026-12-31)
+
+Between the all-powerful owner and per-event roles: the owner appoints any
+number of **event admins** and **business admins** at `/admin/platform-admins`
+(`platform_staff`: admin + area; one person can be both). An event admin sees
+`/admin/event-accounts`, a business admin `/admin/companies` ("Business Accounts": Business Owner
+sign-ups + Marketplace vendors, last sign-in) — read-only lists, nothing else.
+It is **not** an `AdminRole`: `admins.role` stays `client`, so no event, mailer or
+media access comes with it. Rules in `lib/platform-staff.ts`; pages use
+`requireStaffPage(area)` (`services/platform-staff.ts`); the list RPC
+`list_platform_accounts` checks the caller again in the database. Tests:
+`tests/platform-staff.cjs`, `tests/platform-staff-db.mjs`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a

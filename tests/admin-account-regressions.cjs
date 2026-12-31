@@ -48,7 +48,7 @@ test('platform has no implicit default event and deleted selection stays denied'
  * `membership`, head counts return `memberCount`, and every write is
  * recorded in `calls` (with its table) for assertions.
  */
-function team({ purchase = null, existingAdmin = null, duplicate = true, insertError = null, authCode = 'email_exists', membership = null, memberCount = 1, remaining = [] } = {}) {
+function team({ staff = [], purchase = null, existingAdmin = null, duplicate = true, insertError = null, authCode = 'email_exists', membership = null, memberCount = 1, remaining = [] } = {}) {
   const calls = { inserts: [], deletes: [], resets: [], pages: [], updates: [], rowDeletes: [], links: [], invites: [] };
   const authResult = async () => duplicate
     ? { data: { user: null }, error: { code: authCode, message: authCode } }
@@ -61,6 +61,7 @@ function team({ purchase = null, existingAdmin = null, duplicate = true, insertE
       if (state.op === 'delete') { calls.rowDeletes.push({ table, filters: state.filters }); return { error: null }; }
       if (state.head) return { count: memberCount, error: null };
       if (table === 'admin_event_memberships') return { data: remaining, error: null };
+      if (table === 'platform_staff') return { data: staff, error: null };
       return { data: [], error: null };
     };
     const b = {
@@ -205,6 +206,11 @@ test('removing someone from their last event removes their dashboard account', a
   const { service, calls } = team({ membership: { admin_id: 'existing' }, memberCount: 2, remaining: [] });
   await service.removeTeamMember('veda', 'existing');
   assert.deepEqual(calls.rowDeletes.map((d) => d.table), ['admin_event_memberships', 'admins']);
+});
+test('an event or business admin keeps their login when removed from their last event', async () => {
+  const { service, calls } = team({ membership: { admin_id: 'existing' }, memberCount: 2, remaining: [], staff: [{ area: 'business' }] });
+  await service.removeTeamMember('veda', 'existing');
+  assert.deepEqual(calls.rowDeletes.map((d) => d.table), ['admin_event_memberships']);
 });
 test('unrelated auth errors do not trigger account reuse', async () => {
   const { service, calls } = team({ authCode: 'rate_limit' });

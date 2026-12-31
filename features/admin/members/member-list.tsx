@@ -19,6 +19,9 @@ const addFormInputClasses =
   "w-full rounded-lg border border-navy-950/15 bg-white px-3 py-2.5 text-sm text-navy-950 placeholder:text-navy-700/40 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/30";
 const labelClasses = "text-xs font-medium uppercase tracking-[0.15em] text-navy-700/70";
 
+/** An account plus what it is, e.g. ["Business account", "Event host"] (accountTypes, lib/platform-staff.ts). */
+type Member = AdminUserSummary & { types: string[] };
+
 export interface EventOption {
   id: string;
   label: string;
@@ -49,7 +52,7 @@ export function MemberList({
   initialEventId,
   initiallyAdding = false,
 }: {
-  initialMembers: AdminUserSummary[];
+  initialMembers: Member[];
   events: EventOption[];
   /** Preselected in the add form (e.g. "Add user" on a wedding in Editing Windows). */
   initialEventId?: string;
@@ -58,7 +61,7 @@ export function MemberList({
   const [members, setMembers] = useState(initialMembers);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AdminUserSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Member | null>(null);
   const [showAddForm, setShowAddForm] = useState(initiallyAdding && events.length > 0);
   const [, startTransition] = useTransition();
 
@@ -114,8 +117,12 @@ export function MemberList({
                       <Crown size={11} /> Owner
                     </span>
                   ) : (
-                    <span className="inline-flex items-center rounded-full bg-navy-950/5 px-2.5 py-1 text-xs font-medium text-navy-700">
-                      Client
+                    <span className="inline-flex flex-wrap gap-1">
+                      {(member.types.length > 0 ? member.types : ["No event or business yet"]).map((type) => (
+                        <span key={type} className="rounded-full bg-navy-950/5 px-2.5 py-1 text-xs font-medium text-navy-700">
+                          {type}
+                        </span>
+                      ))}
                     </span>
                   )}
                 </td>
@@ -200,7 +207,7 @@ function DeleteAccountDialog({
   onClose,
   onDeleted,
 }: {
-  member: AdminUserSummary;
+  member: Member;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -246,8 +253,8 @@ function DeleteAccountDialog({
           {member.eventLabel ? (
             <>
               {" "}
-              and their entire event, <strong>{member.eventLabel}</strong> — every photo, video,
-              audio message, guestbook note, invitee, and RSVP in it.
+              and everything in what they host, <strong>{member.eventLabel}</strong> — every photo, video,
+              audio message, guestbook note, invitee, and RSVP.
             </>
           ) : (
             "."
@@ -300,7 +307,7 @@ function AddMemberForm({
   events: EventOption[];
   initialEventId?: string;
   onClose: () => void;
-  onAdded: (member: AdminUserSummary) => void;
+  onAdded: (member: Member) => void;
 }) {
   const [method, setMethod] = useState<"invite" | "password">("invite");
   const [eventId, setEventId] = useState(initialEventId ?? events[0]?.id ?? "");
@@ -341,6 +348,7 @@ function AddMemberForm({
       name: name.trim(),
       email: email.trim(),
       role: "client",
+      types: ["Event host"],
       eventLabel: events.find((e) => e.id === eventId)?.label ?? null,
       resolvedEventId: eventId,
       createdAt: new Date().toISOString(),
@@ -392,7 +400,7 @@ function AddMemberForm({
         {method === "invite"
           ? "They'll get an email with a link to set their own password."
           : "You choose the password now and share it with them yourself — their account is ready immediately."}
-        {" "}Every new login here gets the &ldquo;Client&rdquo; role, scoped to whichever event you pick below —
+        {" "}Every new login here is an &ldquo;Event host&rdquo; for the event you pick below only —
         the same as inviting a teammate from that event&rsquo;s own Team page. Each event allows up to 4 logins.
       </p>
 

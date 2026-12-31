@@ -10,13 +10,14 @@ import { ADMIN_NAV, GROUP_ORDER, navLabelsForSegment, type NavItem } from "@/lib
 import type { EventSegment } from "@/lib/event-segment";
 
 /** The phone bottom bar's fixed tabs, in priority order — the first four this admin is allowed to see are shown. */
-const PRIMARY_TAB_PREFERENCE = ["/admin", "/admin/invitees", "/admin/memories", "/admin/checkin", "/admin/event-settings", "/admin/session-attendees", "/admin/my-sessions", "/admin/rsvps", "/admin/mailer", "/admin/rsvp-form", "/admin/branding"];
+const PRIMARY_TAB_PREFERENCE = ["/admin", "/admin/invitees", "/admin/memories", "/admin/checkin", "/admin/event-settings", "/admin/session-attendees", "/admin/my-sessions", "/admin/rsvps", "/admin/mailer", "/admin/rsvp-form", "/admin/branding", "/admin/companies", "/admin/event-accounts"];
 
 const SHORT_LABELS: Record<string, string> = {
   "/admin/event-settings": "Settings",
   "/admin/session-attendees": "Attendees",
   "/admin/my-sessions": "Sessions",
   "/admin/mailer": "Mailer",
+  "/admin/event-accounts": "Events",
 };
 
 function isActive(pathname: string, href: string): boolean {

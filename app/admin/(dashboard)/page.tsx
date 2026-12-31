@@ -4,6 +4,7 @@ import { CalendarCheck, FileText, Globe, LayoutGrid, MonitorPlay, PenLine } from
 
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { currentSignupRole } from "@/services/signup-role";
+import { staffHomeFor } from "@/services/platform-staff";
 import { BUSINESS_HOME_PATH } from "@/lib/signup-role";
 import { resolveAdminEvent } from "@/lib/admin-event";
 import { getDashboardStats, getVisitorFunnel } from "@/services/admin-stats";
@@ -22,6 +23,10 @@ interface AdminOverviewPageProps {
 
 export default async function AdminOverviewPage({ searchParams }: AdminOverviewPageProps) {
   const admin = await getCurrentAdmin();
+
+  // An event/business admin (lib/platform-staff.ts) without an event of their own has no Overview.
+  const staffHome = admin ? await staffHomeFor(admin) : null;
+  if (staffHome) redirect(staffHome);
 
   // Right after signing in (see features/auth/actions.ts's
   // resolveLoginDestinationAction, which sends admins to /admin?from=login),
@@ -45,7 +50,7 @@ export default async function AdminOverviewPage({ searchParams }: AdminOverviewP
 
   const event = admin ? await resolveAdminEvent(admin) : null;
   // the platform account sees its own platform dashboard, unless it opened an event it owns (Manage on All Events)
-  if (admin?.role === "owner" && !event) return <div className="space-y-5"><h1 className="font-display text-2xl">Platform dashboard</h1><p>Manage event accounts, public link exceptions, payments and support requests here. Customer media requires their owner&rsquo;s temporary approval.</p><div className="flex flex-wrap gap-5">{[["All Events","/admin/events"],["Public Event Links","/admin/public-event-links"],["Support Access","/admin/support-access"],["Billing","/admin/billing"]].map(([label,href]) => <Link key={href} href={href!} className="rounded-xl border bg-white px-5 py-4 underline">{label}</Link>)}</div></div>;
+  if (admin?.role === "owner" && !event) return <div className="space-y-5"><h1 className="font-display text-2xl">Platform dashboard</h1><p>Manage event accounts, public link exceptions, payments and support requests here. Customer media requires their owner&rsquo;s temporary approval.</p><div className="flex flex-wrap gap-5">{[["All Events","/admin/events"],["Public Event Links","/admin/public-event-links"],["Support Access","/admin/support-access"],["Billing","/admin/billing"],["Business Accounts","/admin/companies"],["Event Accounts","/admin/event-accounts"],["Platform Admins","/admin/platform-admins"]].map(([label,href]) => <Link key={href} href={href!} className="rounded-xl border bg-white px-5 py-4 underline">{label}</Link>)}</div></div>;
   if (!event) {
     // Same reasoning as app/admin/simple/page.tsx's identical check —
     // a client-role admin with no linked event now has somewhere to go

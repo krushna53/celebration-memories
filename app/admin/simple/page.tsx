@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { getCurrentAdmin } from "@/services/admin-auth";
+import { staffHomeFor } from "@/services/platform-staff";
 import { resolveAdminEvent } from "@/lib/admin-event";
 import { getDashboardStats } from "@/services/admin-stats";
 import { getSetupProgressCounts } from "@/services/admin-setup-progress";
@@ -105,7 +106,7 @@ export default async function AdminSimplePage() {
     // owner) — kept as a dead-end message rather than sent into the
     // self-serve wizard, which is the wrong tool for that edge case.
     if (admin.role === "client") {
-      redirect("/start");
+      redirect((await staffHomeFor(admin)) ?? "/start");
     }
     return (
       <div className="min-h-screen bg-ivory-100">

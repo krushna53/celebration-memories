@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { listAdmins } from "@/services/admin-users";
 import { listAllActiveEvents } from "@/services/events";
+import { loadAccountDirectory } from "@/services/platform-staff";
 import { MemberList } from "@/features/admin/members/member-list";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,12 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
   const admin = await getCurrentAdmin();
   if (admin?.role !== "owner") redirect("/admin");
 
-  const [members, events, query] = await Promise.all([listAdmins(), listAllActiveEvents(), searchParams]);
+  const [admins, events, query, directory] = await Promise.all([listAdmins(), listAllActiveEvents(), searchParams, loadAccountDirectory()]);
+  const members = admins.map((member) => ({
+    ...member,
+    eventLabel: directory.eventsFor(member.id).join(", ") || member.eventLabel,
+    types: directory.typesFor(member.id, member.role),
+  }));
   const eventOptions = events.map((event) => ({ id: event.id, label: event.honoreeName }));
   // "Add user" on Editing Windows opens the add form with that wedding already chosen.
   const initialEventId = eventOptions.some((event) => event.id === query.event) ? query.event : undefined;
@@ -25,7 +31,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
     <div>
       <h1 className="font-display text-2xl text-navy-950">Members</h1>
       <p className="mt-1 text-sm text-navy-700/60">
-        Everyone with a dashboard login — you (owner) and every client host.
+        Everyone with a dashboard login — you (the owner), event hosts, business accounts and any admins you appointed.
         This is separate from Invitees, which is your event guest list and
         has no login at all.
       </p>

@@ -366,7 +366,7 @@ const setPasswordUrl = `${SITE_URL}/admin/set-password`;
  * Supabase's own invite email; someone who already has a login (but no dashboard account yet) gets its
  * password-reset email instead, which signs them in without changing anything until they choose a password.
  */
-async function inviteWithSupabaseEmail(email: string, name: string) {
+export async function inviteWithSupabaseEmail(email: string, name: string) {
   const client = supabaseAdmin();
   const { data, error } = await client.auth.admin.inviteUserByEmail(email, { data: { name }, redirectTo: setPasswordUrl });
   const user = error ? await findExistingAuthUser(email, error) : data.user;
@@ -506,6 +506,12 @@ export async function removeTeamMember(eventId: string, adminId: string): Promis
   const next = (remaining as { event_id: string }[] | null)?.[0];
 
   if (!next) {
+    // A platform event/business admin (services/platform-staff.ts) keeps their login: deleting it would take that role too.
+    const { data: staff, error: staffError } = await client.from("platform_staff").select("area").eq("admin_id", adminId).limit(1);
+    if (staffError || staff.length > 0) {
+      await client.from("admins").update({ event_id: null }).eq("id", adminId);
+      return;
+    }
     const { error } = await client.from("admins").delete().eq("id", adminId).neq("role", "owner");
     if (error) throw new Error(`Failed to remove dashboard access: ${error.message}`);
     return;

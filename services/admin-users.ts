@@ -10,7 +10,7 @@ export interface AdminUserSummary {
   email: string;
   name: string | null;
   role: AdminRole;
-  /** Which event this account's dashboard resolves to — see lib/admin-event.ts's resolveAdminEvent. Null only if the event itself couldn't be found (e.g. deleted). */
+  /** The name of this account's own primary event. Null if it has none. */
   eventLabel: string | null;
   /**
    * The same event, as an id rather than a display label — null for
@@ -31,9 +31,9 @@ export interface AdminUserSummary {
  * A client-role admin's `event_id` is null for accounts created before
  * the self-serve wizard existed (see services/admin-auth.ts's
  * CurrentAdmin.eventId doc comment) — those resolve to the flagship
- * EVENT_SLUG event today, same as resolveAdminEvent() does, so the
- * label shown here matches what that account actually sees when they
- * log in.
+ * EVENT_SLUG event in `resolvedEventId`. `eventLabel` never does: most
+ * accounts without an event are business or form accounts, not hosts of
+ * the flagship event.
  */
 export async function listAdmins(): Promise<AdminUserSummary[]> {
   const { data, error } = await supabaseAdmin()
@@ -75,7 +75,7 @@ export async function listAdmins(): Promise<AdminUserSummary[]> {
       name: row.name,
       role: row.role,
       eventLabel:
-        row.role === "owner" ? null : row.event_id ? (eventLabels.get(row.event_id) ?? null) : (flagship?.honoreeName ?? null),
+        row.role !== "owner" && row.event_id ? (eventLabels.get(row.event_id) ?? null) : null,
       resolvedEventId,
       createdAt: row.created_at,
     };
