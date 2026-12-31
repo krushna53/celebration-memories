@@ -62,7 +62,7 @@ export function weddingCreationRequirements(siteUrl: string) {
       rule: "A draft is private until it is published. Each verified account can publish one event free; further events need a paid plan bought on the EveryMoment website.",
       manageUrl: `${siteUrl}/admin`,
     },
-    notAvailableInChatGpt: ["Uploading photos, videos or music", "Fonts and colours", "Guest lists and invitations", "Viewing RSVP responses", "Payments"],
+    notAvailableInChat: ["Uploading photos, videos or music", "Fonts and colours", "Guest lists and invitations", "Viewing RSVP responses", "Payments"],
     websiteUrl: `${siteUrl}/wedding-websites/create`,
   };
 }

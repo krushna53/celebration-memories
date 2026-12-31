@@ -12,7 +12,8 @@ This is an MCP server for ChatGPT that lets couples explore EveryMoment wedding 
 
 ## How it's built
 
-- **Endpoint:** `POST /mcp` (`app/mcp/route.ts`).
+- **Endpoint:** `POST /mcp` for ChatGPT and `POST /mcp/weddings` for Claude (both `features/chatgpt-app/handler.ts`).
+  - `/mcp/weddings` has only the public tools and no sign-in: Claude's OAuth clients are trusted for the Event Mailer alone, so the account tool could never work there. Use this address for the Claude plugin and directory listing.
   - Uses Streamable HTTP in stateless mode with JSON responses: no SSE, no session id.
   - GET and DELETE return 405.
   - Requests carrying another site's `Origin` are refused (403). Allowed exceptions are the site itself and `MCP_ALLOWED_ORIGINS`.
@@ -29,11 +30,11 @@ All tools are public and need no account. Every tool is annotated `readOnlyHint:
 
 | Tool | What it returns |
 |---|---|
-| `list_wedding_templates` | The public wedding designs (Sacred Garden, Ivory Blush, Emerald Vow). Each comes with customer-facing copy, highlights, a thumbnail and a live sample link. Can be filtered by `style`, with `limit` ≤ 20 and `cursor` for paging |
-| `get_wedding_template` | One design, plus a next-step link to `/wedding-websites/create`. Unknown, private or non-wedding ids return `NOT_FOUND` |
+| `list_wedding_templates` | Every public wedding design: the website gallery (`features/weddings/preview-catalog.ts`), Ivory Blush and Emerald Vow. Each comes with customer-facing copy, highlights, a thumbnail, a live sample link and a link that opens the maker, in the text as well. Can be filtered by `style`, with `limit` ≤ 40 and `cursor` for paging |
+| `get_wedding_template` | One design, plus a next-step link that opens the maker in it. Unknown, private or non-wedding ids return `NOT_FOUND` |
 | `get_wedding_creation_requirements` | The required and optional fields, the RSVP options and the publishing rules, all taken from the app's own validation. Also lists what ChatGPT can't do |
 
-**Which templates are listed.** A template is listed only if it is tagged `wedding` in `lib/template-catalog.ts`, has no `access` restriction, is not card-only, *and* has copy in `features/chatgpt-app/templates.ts`. To add a design, add its copy there.
+**Which templates are listed.** A template is listed only if it is tagged `wedding` in `lib/template-catalog.ts`, has no `access` restriction, is not card-only, *and* has copy in `features/chatgpt-app/templates.ts`. To add a design, add its copy there. A design added to the website gallery is listed by itself; give it a `description` there, or a line in `GALLERY_COPY`.
 
 **Sample links.** Each design links to a published demo wedding (`events.is_demo`).
 - Section-stack designs can be shown by re-rendering a demo through `/events/<demo>/preview/<template>`.

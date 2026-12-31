@@ -1,0 +1,37 @@
+/* Above the regional invites, which fill the screen at z-index 2147483000. */
+.button {
+  position: fixed;
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 2147483600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px 0 15px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+  background: linear-gradient(#8a2d35, #5f1c22);
+  box-shadow: 0 10px 26px -8px rgb(0 0 0 / 0.55);
+  color: #fff;
+  font: 600 15px/1 var(--font-sans, system-ui), system-ui, sans-serif;
+  letter-spacing: 0;
+  text-decoration: none;
+  text-transform: none;
+}
+.button:hover {
+  background: linear-gradient(#9a3741, #6d2229);
+  color: #fff;
+}
+.button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.raised {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+@media print {
+  .button {
+    display: none;
+  }
+}

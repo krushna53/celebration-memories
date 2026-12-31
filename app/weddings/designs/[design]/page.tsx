@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PUNJABI_DEMO_SLUG, PUNJABI_TEMPLATE } from "@/features/client-access/wedding-fields";
-import { weddingPreviewCatalog, weddingWebsiteCatalog } from "@/features/weddings/preview-catalog";
+import { EditOwnButton } from "@/features/weddings/edit-own-button";
+import { weddingDesignEditHref, weddingPreviewCatalog, weddingWebsiteCatalog } from "@/features/weddings/preview-catalog";
 import { applyWeddingPreviewSample, weddingPreviewSample } from "@/features/weddings/preview-samples";
 import { weddingShareTags } from "@/features/weddings/share-image";
 import { readWeddingPreview } from "@/features/wedding-preview/model";
@@ -26,5 +27,8 @@ export default async function WeddingDesign({ params }: { params: Promise<{ desi
   if (!event || event.pageStatus !== "published" || event.templateSlug !== PUNJABI_TEMPLATE) notFound();
   const { preview: base } = readWeddingPreview(event, { ...weddingPreviewSample(variant.slug), weddingTheme: variant.theme, openingStyle: variant.opening, coupleCaricature: "theme-default" });
   const preview = applyWeddingPreviewSample(variant.slug, base);
-  return <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview />;
+  return <>
+    <PunjabiWedding event={preview} displayData={toEventDisplayData(preview)} galleryPhotos={[]} milestones={[]} preview />
+    <EditOwnButton href={weddingDesignEditHref(variant)} />
+  </>;
 }

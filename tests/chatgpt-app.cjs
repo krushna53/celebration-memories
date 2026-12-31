@@ -11,7 +11,7 @@ const { InMemoryTransport } = require('@modelcontextprotocol/sdk/inMemory.js');
 function load(file, mocks = {}) {
   const exports = {};
   const src = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(src, { exports, console, URL, Date, Error, Buffer, require: (n) => (n === 'server-only' ? {} : n in mocks ? mocks[n] : n.startsWith('@modelcontextprotocol/') || n === 'zod' ? require(n) : (() => { throw Error(n); })()) });
+  vm.runInNewContext(src, { exports, console, URL, URLSearchParams, Date, Error, Buffer, require: (n) => (n === 'server-only' ? {} : n in mocks ? mocks[n] : n.startsWith('@modelcontextprotocol/') || n === 'zod' ? require(n) : (() => { throw Error(n); })()) });
   return exports;
 }
 
@@ -19,7 +19,10 @@ const SITE = 'https://everymoment.in';
 const catalog = load('lib/template-catalog.ts');
 const rsvpTypes = load('types/rsvp.ts');
 const rsvpConfig = load('lib/rsvp-config.ts', { '@/types/rsvp': rsvpTypes });
-const templates = load('features/chatgpt-app/templates.ts', { '@/lib/template-catalog': catalog });
+const regional = load('lib/wedding-regional-themes.ts', { '@/lib/regional-invite/themes.json': { default: JSON.parse(fs.readFileSync('lib/regional-invite/themes.json', 'utf8')), __esModule: true } });
+const gallery = load('features/weddings/preview-catalog.ts', { '@/features/invite-studio/lib/routes.mjs': { WI: '/weddings' }, '@/lib/wedding-regional-themes': regional });
+const templates = load('features/chatgpt-app/templates.ts', { '@/lib/template-catalog': catalog, '@/features/weddings/preview-catalog': gallery });
+const ALL = 2 + gallery.weddingWebsiteCatalog.length + gallery.weddingPreviewCatalog.length; // + Ivory Blush and Emerald Vow
 const config = load('features/chatgpt-app/config.ts', { '@/lib/constants': { SITE_URL: SITE } });
 const auth = load('features/chatgpt-app/auth.ts', { '@/features/chatgpt-app/config': config });
 const errors = load('features/chatgpt-app/errors.ts', { '@/features/chatgpt-app/auth': auth });
@@ -45,8 +48,8 @@ const deps = (demo) => ({
 });
 
 /** `authInfo` simulates what app/mcp/route.ts hands the server after verifying a Bearer token. */
-async function connect(demo = DEMO, authInfo) {
-  const server = serverModule.createWeddingMcpServer(deps(demo));
+async function connect(demo = DEMO, authInfo, overrides = {}) {
+  const server = serverModule.createWeddingMcpServer({ ...deps(demo), ...overrides });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   if (authInfo) {
     const send = clientSide.send.bind(clientSide);
@@ -86,7 +89,7 @@ test('preview links: a demo built in the design, else a section-stack demo re-re
 test('initialize + tool discovery: public tools are noauth, the account tool needs OAuth; all read-only', async () => {
   const client = await connect();
   assert.equal(client.getServerVersion().name, 'everymoment-wedding');
-  assert.match(client.getInstructions(), /not available in ChatGPT yet/);
+  assert.match(client.getInstructions(), /not available in this chat yet/);
   const { tools } = JSON.parse(JSON.stringify(await client.listTools()));
   assert.deepEqual(tools.map((t) => t.name).sort(), ['get_my_everymoment_account', 'get_wedding_creation_requirements', 'get_wedding_template', 'list_wedding_templates']);
   for (const tool of tools) {
@@ -102,26 +105,53 @@ test('initialize + tool discovery: public tools are noauth, the account tool nee
   }
 });
 
+test('the Claude address (/mcp/weddings) offers only the public tools and never asks for an account', async () => {
+  const client = await connect(DEMO, undefined, { accountSummary: null });
+  const { tools } = JSON.parse(JSON.stringify(await client.listTools()));
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['get_wedding_creation_requirements', 'get_wedding_template', 'list_wedding_templates']);
+  for (const tool of tools) assert.deepEqual(tool._meta.securitySchemes, [{ type: 'noauth' }], tool.name);
+  assert.match(client.getInstructions(), /designs and explain what details a wedding page needs\. It needs no account\./);
+  assert.doesNotMatch(JSON.stringify(tools) + client.getInstructions(), /ChatGPT/);
+  const list = await client.callTool({ name: 'list_wedding_templates', arguments: {} });
+  assert.equal(list.structuredContent.templates.length, ALL);
+});
+
 test('list_wedding_templates: valid calls, style filter and pagination', async () => {
   const client = await connect();
   const all = await client.callTool({ name: 'list_wedding_templates', arguments: {} });
   assert.ok(!all.isError);
-  assert.equal(all.structuredContent.templates.length, 3);
+  assert.equal(all.structuredContent.templates.length, ALL);
   assert.equal(all.structuredContent.nextCursor, null);
   const page1 = await client.callTool({ name: 'list_wedding_templates', arguments: { limit: 2 } });
   assert.equal(page1.structuredContent.templates.length, 2);
   assert.equal(page1.structuredContent.nextCursor, '2');
-  const page2 = await client.callTool({ name: 'list_wedding_templates', arguments: { limit: 2, cursor: '2' } });
+  const page2 = await client.callTool({ name: 'list_wedding_templates', arguments: { limit: 2, cursor: String(ALL - 1) } });
   assert.equal(page2.structuredContent.templates.length, 1);
+  assert.equal(page2.structuredContent.nextCursor, null);
   const formal = await client.callTool({ name: 'list_wedding_templates', arguments: { style: 'formal' } });
-  assert.deepEqual(formal.structuredContent.templates.map((t) => t.id), ['emerald-vow']);
+  assert.deepEqual(formal.structuredContent.templates.map((t) => t.id).sort(), ['christian-elegance', 'emerald-vow']);
   // public output carries only the documented fields
-  assert.deepEqual(Object.keys(all.structuredContent.templates[0]).sort(), ['available', 'description', 'highlights', 'id', 'name', 'previewImageUrl', 'previewUrl', 'style']);
+  assert.deepEqual(Object.keys(all.structuredContent.templates[0]).sort(), ['available', 'createUrl', 'description', 'highlights', 'id', 'name', 'previewImageUrl', 'previewUrl', 'style']);
+});
+
+test('every design of the website gallery is listed once, with its links in the text too', async () => {
+  const client = await connect();
+  const r = await client.callTool({ name: 'list_wedding_templates', arguments: {} });
+  const ids = r.structuredContent.templates.map((t) => t.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const { slug } of [...gallery.weddingWebsiteCatalog, ...gallery.weddingPreviewCatalog]) assert.ok(ids.includes(slug), slug);
+  for (const t of r.structuredContent.templates) {
+    assert.ok(r.content[0].text.includes(t.createUrl) && r.content[0].text.includes(t.name), t.id);
+    assert.ok(t.description.length > 20, t.id);
+    assert.ok(fs.existsSync(`public${new URL(t.previewImageUrl).pathname}`), t.previewImageUrl);
+  }
+  const phulkari = r.structuredContent.templates.find((t) => t.id === 'punjabi-phulkari');
+  assert.equal(phulkari.createUrl, `${SITE}/events/wedding/edit?weddingTheme=phulkari&openingStyle=curtain-phulkari&coupleCaricature=theme-default`);
 });
 
 test('list_wedding_templates: invalid input is rejected', async () => {
   const client = await connect();
-  for (const args of [{ limit: 0 }, { limit: 21 }, { cursor: 'abc' }, { style: 'neon' }, { ownerId: 'x' }]) {
+  for (const args of [{ limit: 0 }, { limit: 41 }, { cursor: 'abc' }, { style: 'neon' }, { ownerId: 'x' }]) {
     const r = await client.callTool({ name: 'list_wedding_templates', arguments: args });
     assert.equal(r.isError, true, JSON.stringify(args));
   }
@@ -132,7 +162,7 @@ test('get_wedding_template: valid, unknown, private and malformed ids', async ()
   const ok = await client.callTool({ name: 'get_wedding_template', arguments: { templateId: 'sacred-garden' } });
   assert.ok(!ok.isError);
   assert.equal(ok.structuredContent.template.name, 'Sacred Garden');
-  assert.equal(ok.structuredContent.nextStep.url, `${SITE}/wedding-websites/create`);
+  assert.equal(ok.structuredContent.nextStep.url, `${SITE}/weddings/websites/create?design=sacred-garden`);
   for (const templateId of ['nope', 'humanos', 'royal-gold']) {
     const r = await client.callTool({ name: 'get_wedding_template', arguments: { templateId } });
     assert.equal(r.isError, true, templateId);
