@@ -137,7 +137,7 @@ export function CsvImportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Import contacts from CSV" onClose={onClose} wide>
       <p className="text-sm text-navy-700/75">
-        Needs an <strong>Email</strong> column. First Name, Last Name (or a single Name), Company and Phone are picked up too. A Public Posts
+        Needs an <strong>Email</strong> column. First Name, Last Name (or a single Name) and Phone are picked up too. A Public Posts
         column with &ldquo;Yes&rdquo; records who agreed to be named in public posts. A <strong>Photo URL</strong> column (an https:// link to a JPG, PNG or
         WebP) adds each person&rsquo;s picture. Invalid and duplicate emails are skipped.
       </p>

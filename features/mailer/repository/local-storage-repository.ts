@@ -2,6 +2,8 @@ import type {
   MailerBrand,
   MailerBrandInput,
   MailerCampaign,
+  MailerCompanyProfile,
+  MailerCompanyProfileInput,
   MailerCampaignInput,
   MailerContact,
   MailerContactInput,
@@ -35,6 +37,7 @@ import {
   todayIn,
 } from "@/lib/mailer/automations";
 import { cleanBrandInput, INLINE_LOGO_MAX_CHARS } from "@/lib/mailer/brand";
+import { cleanCompanyProfileInput } from "@/lib/mailer/company";
 import { cleanContactPhotoUrl, INLINE_CONTACT_PHOTO_MAX_CHARS, isContactPhotoSourceUrl } from "@/lib/mailer/contact-photo";
 import { contactDisplayName, isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { resolveAudience } from "@/lib/mailer/audience";
@@ -592,6 +595,15 @@ export class LocalStorageMailerRepository implements MailerRepository {
     return this.update((data) => {
       data.brand = { ...clean.value, updatedAt: this.now() };
       return structuredClone(data.brand);
+    });
+  }
+
+  async saveCompanyProfile(input: MailerCompanyProfileInput): Promise<MailerCompanyProfile> {
+    const clean = cleanCompanyProfileInput(input);
+    if (!clean.ok) throw new MailerError(clean.error);
+    return this.update((data) => {
+      data.companyProfile = { ...clean.value, updatedAt: this.now() };
+      return structuredClone(data.companyProfile);
     });
   }
 

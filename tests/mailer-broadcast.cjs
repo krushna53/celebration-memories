@@ -50,14 +50,14 @@ const campaign = (over = {}) => ({
   ...over,
 });
 
-test('broadcastBlocker: one List only, no per-person subject, no {{company}}', () => {
+test('broadcastBlocker: one List only, no per-person subject ({{company_name}} is the same for everyone)', () => {
   assert.equal(broadcastBlocker(campaign(), lists), null);
   assert.match(broadcastBlocker(campaign({ audience: { contactIds: [], listIds: ['l1', 'l2'] } }), lists), /exactly one List/);
   assert.match(broadcastBlocker(campaign({ audience: { contactIds: ['c1'], listIds: ['l1'] } }), lists), /exactly one List/);
   assert.match(broadcastBlocker(campaign({ audience: { contactIds: [], listIds: [] } }), lists), /exactly one List/);
   assert.match(broadcastBlocker(campaign({ audience: { contactIds: [], listIds: ['gone'] } }), lists), /no longer exists/);
   assert.match(broadcastBlocker(campaign({ subject: 'Hi {{ first_name }}' }), lists), /subject/);
-  assert.match(broadcastBlocker(campaign({ body: 'From all of us at {{company}}' }), lists), /company/);
+  assert.equal(broadcastBlocker(campaign({ body: 'From all of us at {{company_name}} ({{company}})' }), lists), null);
 });
 
 test('planAudienceSync: creates, updates, removes, and honours Resend unsubscribes', () => {

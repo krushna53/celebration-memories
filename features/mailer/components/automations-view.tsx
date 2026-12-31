@@ -36,6 +36,7 @@ import {
   sampleAnnouncementGroup,
   SEND_AT_OPTIONS,
 } from "@/lib/mailer/announcements";
+import { companyNameOf } from "@/lib/mailer/company";
 import { MAILER_TOKENS, formatMailerDate } from "@/lib/mailer/tokens";
 import { contactDisplayName } from "@/lib/mailer/email";
 import { useMailer } from "@/features/mailer/mailer-provider";
@@ -293,7 +294,7 @@ export function AutomationsView() {
             ? hrTeam
             : data.contacts.filter((c) => (kind === "birthday" ? c.dateOfBirth : c.joiningDate) && c.subscribed);
         const previewContent = announcement
-          ? announcementEmailFor(settings, sampleAnnouncementGroup(kind), null, settings.senderName)
+          ? announcementEmailFor(settings, sampleAnnouncementGroup(kind), null, settings.senderName, companyNameOf(data))
           : applyAutomationTokens(rule.content, sampleAutomationTokens());
         const linkProblem = options ? meetingLinkProblem(options.meetingLink) : null;
         return (
@@ -467,15 +468,13 @@ export function AutomationsView() {
               <option value="skip">Skip</option>
             </select>
           </Field>
-          <Field label="Company name" hint="(shown as {{company_name}})" htmlFor="au-company">
-            <input
-              id="au-company"
-              className={inputClasses}
-              maxLength={120}
-              placeholder="ABC Technologies"
-              value={schedule.companyName}
-              onChange={(e) => setSchedule({ companyName: e.target.value })}
-            />
+          <Field label="Company name" hint="(shown as {{company_name}})">
+            <p className="py-2 text-sm text-navy-700/75">
+              {companyNameOf(data) || "Not set yet"} ·{" "}
+              <button type="button" onClick={() => navigate({ name: "brand" })} className="underline underline-offset-2">
+                Change in Company Profile
+              </button>
+            </p>
           </Field>
         </div>
         <p className="mt-2 text-xs text-navy-700/60">

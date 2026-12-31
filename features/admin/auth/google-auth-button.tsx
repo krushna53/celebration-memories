@@ -16,6 +16,12 @@ interface GoogleAuthButtonProps {
   redirectTo: string;
   /** Set true to block the OAuth flow from starting — used to require the Terms and Conditions checkbox before Google sign-up too, not just the email/password path. */
   disabled?: boolean;
+  /**
+   * Only offer company (Google Workspace) accounts in Google's account list
+   * (`hd=*`). Used for Business Owner sign-up, so a personal Gmail can't be
+   * picked. Google treats it as a hint, so the callback checks the email again.
+   */
+  companyAccountsOnly?: boolean;
 }
 
 /**
@@ -32,7 +38,7 @@ interface GoogleAuthButtonProps {
  * the Supabase Dashboard, the same way creating the Stripe/Razorpay
  * accounts did.
  */
-export function GoogleAuthButton({ label = "Continue with Google", redirectTo, disabled = false }: GoogleAuthButtonProps) {
+export function GoogleAuthButton({ label = "Continue with Google", redirectTo, disabled = false, companyAccountsOnly = false }: GoogleAuthButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +47,7 @@ export function GoogleAuthButton({ label = "Continue with Google", redirectTo, d
     setError(null);
     const { error: oauthError } = await supabaseBrowser().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options: companyAccountsOnly ? { redirectTo, queryParams: { hd: "*", prompt: "select_account" } } : { redirectTo },
     });
     if (oauthError) {
       setError(oauthError.message);

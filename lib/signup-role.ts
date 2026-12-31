@@ -41,3 +41,43 @@ export function validateNewPassword(password: string, confirm: string): string |
   if (password !== confirm) return "The two passwords don't match.";
   return null;
 }
+
+/**
+ * A Business Owner signs up with a company email (info@krushna53.com), not
+ * a free mailbox — the Email Campaign dashboard is for companies. Checked
+ * by the form, the sign-up action and the Google sign-in callback.
+ */
+/**
+ * True when this sign-in created the account just now: the first sign-in
+ * ever, a few minutes old at most. Used to undo a Google sign-up that was
+ * refused (a Business Owner with a Gmail address) without ever touching an
+ * account someone already had — as a couple, vendor, form owner or host.
+ */
+export function isBrandNewSignIn(user: { created_at?: string | null; last_sign_in_at?: string | null }, now = Date.now()): boolean {
+  const created = Date.parse(user.created_at ?? "");
+  const signedIn = Date.parse(user.last_sign_in_at ?? "");
+  if (!Number.isFinite(created) || !Number.isFinite(signedIn)) return false;
+  return Math.abs(signedIn - created) < 60_000 && now - created >= 0 && now - created < 10 * 60_000;
+}
+
+export const COMPANY_EMAIL_REQUIRED = "You need to have a company domain in order to register. Use your work email, like info@yourcompany.com.";
+
+/** Free / personal mailbox providers (and their country variants). */
+const FREE_EMAIL_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.in", "yahoo.co.uk", "ymail.com", "rocketmail.com",
+  "outlook.com", "outlook.in", "hotmail.com", "hotmail.co.in", "hotmail.co.uk", "live.com", "live.in", "msn.com",
+  "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "pm.me", "zoho.com", "zohomail.com",
+  "zohomail.in", "gmx.com", "gmx.net", "gmx.de", "mail.com", "yandex.com", "yandex.ru", "rediffmail.com", "rediff.com",
+  "tutanota.com", "tuta.io", "fastmail.com", "hey.com", "qq.com", "163.com", "126.com", "inbox.com", "web.de",
+  "mail.ru", "duck.com", "hushmail.com", "lycos.com", "aim.com", "sify.com", "indiatimes.com",
+]);
+
+/** True for an address on a company's own domain (not a free mailbox like Gmail). */
+export function isCompanyEmail(email: unknown): boolean {
+  if (typeof email !== "string") return false;
+  const at = email.trim().toLowerCase().lastIndexOf("@");
+  if (at < 1) return false;
+  const domain = email.trim().toLowerCase().slice(at + 1);
+  if (!domain.includes(".")) return false;
+  return !FREE_EMAIL_DOMAINS.has(domain);
+}

@@ -22,6 +22,7 @@ import {
 } from "@/lib/mailer/broadcast";
 import { EmailConfigError, loadResendApiKey } from "@/services/mailer-email-config/store";
 import { releaseEmails, reserveEmailsIn } from "@/services/mailer/plan-usage";
+import { companyTokenInputOf } from "@/lib/mailer/company";
 import { guard, liveBrand, readMailerData, resolveSender, withMailerData } from "@/services/mailer/live-mailer";
 
 /**
@@ -278,13 +279,13 @@ export async function sendCampaignBroadcastLive(tenantId: string, campaignId: un
         events: [],
       }));
       const event: MailerEvent | null = data.events.find((e) => e.id === campaign.eventId) ?? null;
-      return { campaign: structuredClone(campaign), audienceId: link.audienceId, event, brand: liveBrand(data), reservation };
+      return { campaign: structuredClone(campaign), audienceId: link.audienceId, event, brand: liveBrand(data), company: companyTokenInputOf(data), reservation };
     }),
   );
 
-  const { campaign, audienceId, event, brand, reservation } = claim;
+  const { campaign, audienceId, event, brand, company, reservation } = claim;
   const delivery = campaign.delivery!;
-  const values = broadcastTokenValues(tokenValuesFor(null, event, delivery.fromName));
+  const values = broadcastTokenValues(tokenValuesFor(null, event, delivery.fromName, company));
   const rendered = renderEmail(campaign.kind, campaign, values, {
     unsubscribeUrl: BROADCAST_UNSUBSCRIBE_SENTINEL,
     brand,

@@ -411,6 +411,16 @@ export interface MailerBrand {
 
 export type MailerBrandInput = Pick<MailerBrand, "logoUrl" | "primaryColor" | "secondaryColor">;
 
+/** Company Profile (lib/mailer/company.ts): one name and address for the whole company. */
+export interface MailerCompanyProfile {
+  name: string;
+  /** Free text, line breaks kept. "" when not given. */
+  address: string;
+  updatedAt: string;
+}
+
+export type MailerCompanyProfileInput = Pick<MailerCompanyProfile, "name" | "address">;
+
 /** Everything the Mailer stores, as one snapshot (the LocalStorage repository's on-disk shape). */
 export interface MailerData {
   version: 1;
@@ -433,4 +443,6 @@ export interface MailerData {
   retentionRanOn?: string;
   /** Absent until Brand Settings is first saved — emails then keep their per-kind theme. */
   brand?: MailerBrand;
+  /** Absent until Company Profile is first saved. */
+  companyProfile?: MailerCompanyProfile;
 }

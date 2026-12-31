@@ -10,7 +10,8 @@ export const MAILER_TOKENS = [
   { token: "last_name", label: "Last name", example: "Sharma" },
   { token: "full_name", label: "Full name", example: "Priya Sharma" },
   { token: "email", label: "Email", example: "priya@acme.example" },
-  { token: "company", label: "Company", example: "Acme Industries" },
+  { token: "company_name", label: "Company name", example: "Acme Industries" },
+  { token: "company_address", label: "Company address", example: "Bandra Kurla Complex, Mumbai" },
   { token: "event_name", label: "Event name", example: "Annual Day 2026" },
   { token: "event_date", label: "Event date", example: "12 December 2026" },
   { token: "event_venue", label: "Event venue", example: "Taj Lands End, Mumbai" },
@@ -21,6 +22,9 @@ export type MailerToken = (typeof MAILER_TOKENS)[number]["token"];
 export type TokenValues = Record<MailerToken, string>;
 
 const TOKEN_PATTERN = /\{\{\s*([a-z_]+)\s*\}\}/gi;
+
+/** Older templates wrote {{company}} — it now means the Company Profile name too. */
+const TOKEN_ALIASES: Record<string, MailerToken> = { company: "company_name" };
 
 /**
  * {{logo}} puts the Brand Settings logo wherever it's typed in the message
@@ -38,10 +42,15 @@ export function formatMailerDate(date: string): string {
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
+/**
+ * `company` is the Company Profile (lib/mailer/company.ts companyTokenInputOf) —
+ * the same for every recipient, never read from the contact.
+ */
 export function tokenValuesFor(
-  contact: Pick<MailerContact, "firstName" | "lastName" | "email" | "company"> | null,
+  contact: Pick<MailerContact, "firstName" | "lastName" | "email"> | null,
   event: MailerEvent | null,
   senderName: string,
+  company: { name: string; address: string } | null = null,
 ): TokenValues {
   const firstName = contact?.firstName.trim() ?? "";
   const lastName = contact?.lastName.trim() ?? "";
@@ -51,7 +60,8 @@ export function tokenValuesFor(
     last_name: lastName,
     full_name: `${firstName} ${lastName}`.trim() || "friend",
     email: contact?.email ?? "",
-    company: contact?.company.trim() ?? "",
+    company_name: company?.name.trim() ?? "",
+    company_address: company?.address.trim() ?? "",
     event_name: event?.name ?? "",
     event_date: event ? formatMailerDate(event.date) : "",
     event_venue: event?.venue ?? "",
@@ -75,14 +85,15 @@ export function escapeHtml(value: string): string {
 /** Replaces {{tokens}} in plain text. */
 export function renderTokens(text: string, values: TokenValues): string {
   return text.replace(TOKEN_PATTERN, (whole, name: string) => {
-    const key = name.toLowerCase() as MailerToken;
+    const lower = name.toLowerCase();
+    const key = (TOKEN_ALIASES[lower] ?? lower) as MailerToken;
     return key in values ? values[key] : whole;
   });
 }
 
 /** Tokens used in `text` that aren't known — shown as a warning in the editor. */
 export function unknownTokens(text: string): string[] {
-  const known = new Set<string>([...MAILER_TOKENS.map((t) => t.token), LOGO_TOKEN]);
+  const known = new Set<string>([...MAILER_TOKENS.map((t) => t.token), ...Object.keys(TOKEN_ALIASES), LOGO_TOKEN]);
   const found = new Set<string>();
   for (const match of text.matchAll(TOKEN_PATTERN)) {
     const name = match[1]!.toLowerCase();

@@ -5,9 +5,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createFormOwnerAccount, getFormByDraftToken } from "@/services/custom-forms";
 import { SITE_URL } from "@/lib/constants";
 import { hasAcceptedLatest, LEGAL_VERSION } from "@/lib/legal";
-import { isSignupRole } from "@/lib/signup-role";
+import { isCompanyEmail, isSignupRole } from "@/lib/signup-role";
 import { saveLegalAcceptance } from "@/services/legal-acceptance";
-import { ensureBusinessOwnerAccess, rememberSignupRole } from "@/services/signup-role";
+import { discardRefusedSignup, ensureBusinessOwnerAccess, rememberSignupRole } from "@/services/signup-role";
 
 export const dynamic = "force-dynamic";
 
@@ -188,6 +188,16 @@ export async function GET(request: Request): Promise<Response> {
     // passes it as ?signup_role=. A Business Owner gets the Event Mailer dashboard right away.
     if (!error && data.user) {
       const requested = url.searchParams.get("signup_role");
+      // A Business Owner needs a company email: Google sign-up with Gmail goes back to the form with the reason,
+      // and the login Supabase just made for it is deleted again (only if it is brand new — never an older account).
+      if (requested === "business_owner" && !isCompanyEmail(data.user.email)) {
+        const { data: admin } = await supabaseAdmin().from("admins").select("id").eq("id", data.user.id).maybeSingle<{ id: string }>();
+        if (!admin) {
+          await supabase.auth.signOut().catch(() => undefined);
+          await discardRefusedSignup(data.user);
+          return NextResponse.redirect(new URL("/signup?role=business_owner&error=company_email", publicOrigin(request, url)));
+        }
+      }
       const role = await rememberSignupRole(data.user, isSignupRole(requested) ? requested : null);
       if (role === "business_owner") await ensureBusinessOwnerAccess(data.user);
       // The sign-up form's ticked box: email sign-up saved it on the account, Google sign-up passes ?terms=.

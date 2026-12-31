@@ -23,6 +23,7 @@ import type { EmailConfigView } from "@/types/mailer-email-config";
 import { EmailDeliveryError, type EmailTransport, type OutgoingEmail } from "@/services/mailer-email-config/transport";
 import { releaseEmails, reserveEmails } from "@/services/mailer/plan-usage";
 import { createUnsubscribeToken } from "@/services/mailer/unsubscribe-token";
+import { companyTokenInputOf } from "@/lib/mailer/company";
 
 /**
  * Team announcements in live mode (lib/mailer/announcements.ts has the
@@ -232,6 +233,7 @@ export async function runAnnouncementsLive(deps: AnnouncementDeps, tenantId: str
   if (config && transport) {
     const fromName = settings.senderName.trim() || config.senderName;
     const brand = deps.brandFor(data);
+    const company = companyTokenInputOf(data);
     const baseChunk = transport.sendBatch ? Math.max(1, Math.min(transport.batchLimit ?? 100, 100)) : SINGLE_CHUNK;
     try {
       let first = true;
@@ -251,7 +253,7 @@ export async function runAnnouncementsLive(deps: AnnouncementDeps, tenantId: str
             add(group.kind, 0, over.length, reservation.message);
           }
           if (claimed.length === 0) continue;
-          const emails = claimed.map((r) => buildEmail(settings, group, r, { tenantId, origin, fromName, config: config!, brand }));
+          const emails = claimed.map((r) => buildEmail(settings, group, r, { tenantId, origin, fromName, config: config!, brand, company }));
           // New for every send attempt (the retries inside deliver() reuse it): Resend refuses a key
           // it saw in the last 24 hours with different content — e.g. after "Reset this day" and a new design.
           const idempotencyKey = `ann-${randomUUID()}`;
@@ -292,12 +294,12 @@ function buildEmail(
   settings: AutomationSettings,
   group: AnnouncementGroup,
   recipient: MailerContact,
-  ctx: { tenantId: string; origin: string; fromName: string; config: EmailConfigView; brand: EmailBrand },
+  ctx: { tenantId: string; origin: string; fromName: string; config: EmailConfigView; brand: EmailBrand; company: { name: string; address: string } },
 ): OutgoingEmail {
   const token = createUnsubscribeToken(ctx.tenantId, recipient.id);
   const unsubscribeUrl = token ? `${ctx.origin}/mailer/unsubscribe?t=${encodeURIComponent(token)}` : null;
-  const content = announcementEmailFor(settings, group, recipient, ctx.fromName);
-  const rendered = renderEmail(group.kind, content, tokenValuesFor(recipient, null, ctx.fromName), { unsubscribeUrl, brand: ctx.brand });
+  const content = announcementEmailFor(settings, group, recipient, ctx.fromName, ctx.company.name);
+  const rendered = renderEmail(group.kind, content, tokenValuesFor(recipient, null, ctx.fromName, ctx.company), { unsubscribeUrl, brand: ctx.brand });
   return {
     from: { name: ctx.fromName, address: ctx.config.fromEmail },
     replyTo: ctx.config.replyToEmail ? { name: ctx.config.replyToName, address: ctx.config.replyToEmail } : null,

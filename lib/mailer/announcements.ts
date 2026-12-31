@@ -441,12 +441,15 @@ export function announcementEmailFor(
   group: Pick<AnnouncementGroup, "kind" | "celebrants">,
   recipient: Pick<MailerContact, "firstName"> | null,
   senderName: string,
+  /** The Company Profile name (lib/mailer/company.ts); falls back to the one typed on the Automations page. */
+  companyName?: string,
 ): MailerEmailContent {
+  const schedule = settings.announcementSchedule ?? defaultAnnouncementSchedule();
   const tokens = announcementTokens(
     group,
     recipient,
     announcementOptionsOf(settings, group.kind),
-    settings.announcementSchedule ?? defaultAnnouncementSchedule(),
+    companyName?.trim() ? { ...schedule, companyName } : schedule,
     senderName,
   );
   return fillAnnouncement(settings.rules[group.kind].content, tokens);

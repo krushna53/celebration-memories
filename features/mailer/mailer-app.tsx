@@ -19,7 +19,7 @@ import { ContactsView } from "@/features/mailer/components/contacts-view";
 import { ListsView } from "@/features/mailer/components/lists-view";
 import { TemplatesView } from "@/features/mailer/components/templates-view";
 import { AutomationsView } from "@/features/mailer/components/automations-view";
-import { BrandSettingsView } from "@/features/mailer/components/brand-settings-view";
+import { CompanyProfileView } from "@/features/mailer/components/company-profile-view";
 import { HolidayCalendarView } from "@/features/mailer/components/holiday-calendar-view";
 import { SocialView } from "@/features/mailer/components/social-view";
 import { InstagramSettingsView } from "@/features/mailer/components/instagram-settings-view";
@@ -44,10 +44,10 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon; title: string; s
 /** Shown in the settings group at the bottom of the sidebar, just above Email Settings. */
 const BRAND_SECTION = {
   id: "brand" as const,
-  label: "Brand Settings",
+  label: "Company Profile",
   icon: Palette,
-  title: "Brand Settings",
-  subtitle: "Your logo and colors, used in every email you send.",
+  title: "Company Profile",
+  subtitle: "Your company details, logo and colors — used in every email you send.",
 };
 
 /** Company Holiday Calendar — saved in Supabase for the signed-in company (both mock and live mode). */
@@ -403,7 +403,7 @@ function MailerShell({ emailSettingsHref }: { emailSettingsHref: string }) {
             {view.name === "lists" ? <ListsView /> : null}
             {view.name === "templates" ? <TemplatesView /> : null}
             {view.name === "automations" ? <AutomationsView /> : null}
-            {view.name === "brand" ? <BrandSettingsView /> : null}
+            {view.name === "brand" ? <CompanyProfileView /> : null}
             {view.name === "holidays" ? <HolidayCalendarView /> : null}
             {view.name === "social" ? <SocialView /> : null}
             {view.name === "publish" ? <PublishView /> : null}

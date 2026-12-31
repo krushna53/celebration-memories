@@ -7,7 +7,7 @@ import { SIGNUP_ACCEPTANCE } from "@/lib/legal";
 import { isValidEmail, normalizeEmail } from "@/lib/mailer/email";
 import { supabaseServer } from "@/lib/supabase/server";
 import { verifyCaptcha } from "@/lib/turnstile";
-import { homePathForRole, isSignupRole, validateNewPassword, type SignupRole } from "@/lib/signup-role";
+import { COMPANY_EMAIL_REQUIRED, homePathForRole, isCompanyEmail, isSignupRole, validateNewPassword, type SignupRole } from "@/lib/signup-role";
 import { ensureBusinessOwnerAccess } from "@/services/signup-role";
 
 /**
@@ -39,6 +39,7 @@ export async function signUpWithEmailAction(input: {
   if (input.agreedToTerms !== true) return { success: false, error: "Please agree to the Terms and Conditions to continue." };
   const email = normalizeEmail(typeof input.email === "string" ? input.email : "");
   if (!isValidEmail(email)) return { success: false, error: "Enter a valid email address." };
+  if (input.role === "business_owner" && !isCompanyEmail(email)) return { success: false, error: COMPANY_EMAIL_REQUIRED };
   const password = typeof input.password === "string" ? input.password : "";
   const passwordError = validateNewPassword(password, typeof input.confirmPassword === "string" ? input.confirmPassword : "");
   if (passwordError) return { success: false, error: passwordError };
