@@ -88,6 +88,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, group: "Event" },
   { href: "/admin/events", label: "All Events", icon: Building2, group: "Event" },
   { href: "/admin/consultations", label: "Consultations", icon: Video, group: "Platform" },
+  { href: "/admin/people", label: "People", icon: UsersRound, group: "Platform" },
   { href: "/admin/members", label: "Members", icon: UserCog, group: "Platform" },
   { href: "/admin/platform-admins", label: "Platform Admins", icon: ShieldCheck, group: "Platform" },
   { href: "/admin/event-accounts", label: "Event Accounts", icon: UsersRound, group: "Platform" },

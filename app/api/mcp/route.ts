@@ -28,6 +28,7 @@ import { bearerChallenge, verifyAccessToken } from "@/features/chatgpt-app/auth"
 import { MAILER_RESOURCE_METADATA_URL } from "@/features/mailer/mcp-oauth";
 import { mailerVerifyDeps } from "@/services/chatgpt-app-auth";
 import { mailerAdmin, type MailerAdmin } from "@/services/mailer/mcp-consent";
+import { mailerAllowed } from "@/services/mailer/access";
 import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 
 export const dynamic = "force-dynamic";
@@ -125,8 +126,8 @@ async function adminByEmail(email: string): Promise<MailerAdmin | null> {
     .select("id, role")
     .ilike("email", email)
     .maybeSingle<{ id: string; role: string }>();
-  if (error || !data || (data.role !== "owner" && data.role !== "client")) return null;
-  return { id: data.id, role: data.role };
+  if (error || !data || !(await mailerAllowed(data).catch(() => false))) return null;
+  return { id: data.id, role: data.role as MailerAdmin["role"] };
 }
 
 function nameOf(c: { firstName: string; lastName: string }): string {

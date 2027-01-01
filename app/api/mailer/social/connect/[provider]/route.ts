@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { MailerError } from "@/features/mailer/repository/types";
 import { appOrigin } from "@/services/mailer/live-call";
+import { mailerAllowed } from "@/services/mailer/access";
 import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 import { authorizeUrl, isSocialProvider, socialConfigured } from "@/services/mailer/social-accounts";
 
@@ -27,7 +28,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   const back = (error: string) => NextResponse.redirect(`${origin}/admin/mailer?view=social&social_error=${encodeURIComponent(error)}`);
 
   const admin = await getCurrentAdmin();
-  if (!admin || (admin.role !== "owner" && admin.role !== "client")) return NextResponse.redirect(`${origin}/login`);
+  if (!admin) return NextResponse.redirect(`${origin}/login`);
+  if (!(await mailerAllowed(admin))) return NextResponse.redirect(`${origin}/admin`);
   const forCompany = new URL(req.url).searchParams.get("for");
   if (forCompany && forCompany !== admin.id) {
     return back("You're signed in to a different EveryMoment account than the one Claude uses. Sign out, sign in with that account, then open the link again.");

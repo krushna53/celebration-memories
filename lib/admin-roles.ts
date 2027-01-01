@@ -43,7 +43,6 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
   "/admin/session-organizers",
   "/admin/organizers",
   "/admin/branding",
-  "/admin/mailer",
   "/admin/backups",
   "/admin/recycle-bin",
   "/admin/delete-account",
@@ -52,8 +51,9 @@ export const CLIENT_ALLOWED_PATHS: readonly string[] = [
 
 /**
  * The only menu items a Business Owner sees (a client admin whose sign-up
- * role is business_owner, lib/signup-role.ts) — they are here for the Event
- * Mailer, so every event-site page is left out. This only hides links; the
+ * role is business_owner, lib/signup-role.ts) — here for the Event
+ * Mailer (which only they and the owner have, lib/mailer/access.ts), so every
+ * event-site page is left out. This only hides links; the
  * pages stay reachable by URL. To show another page, add its path here.
  */
 export const BUSINESS_OWNER_NAV_PATHS: readonly string[] = [

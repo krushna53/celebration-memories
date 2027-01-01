@@ -202,12 +202,13 @@ export function MemberList({
   );
 }
 
-function DeleteAccountDialog({
+/** Also used by the People page. */
+export function DeleteAccountDialog({
   member,
   onClose,
   onDeleted,
 }: {
-  member: Member;
+  member: Pick<Member, "id" | "email" | "eventLabel">;
   onClose: () => void;
   onDeleted: () => void;
 }) {

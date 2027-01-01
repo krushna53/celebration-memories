@@ -1,5 +1,6 @@
 "use server";
 
+import { mailerAllowed } from "@/services/mailer/access";
 import type { MailerPlanId } from "@/lib/mailer/plans";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { planOf } from "@/services/mailer/plan-usage";
@@ -12,7 +13,7 @@ import { planOf } from "@/services/mailer/plan-usage";
 export async function myMailerPlanAction(): Promise<MailerPlanId | null> {
   try {
     const admin = await getCurrentAdmin();
-    if (!admin || (admin.role !== "client" && admin.role !== "owner")) return null;
+    if (!admin || !(await mailerAllowed(admin))) return null;
     return (await planOf(admin.id)).id;
   } catch {
     return null;

@@ -21,10 +21,10 @@ export interface AccountDisplayRow {
 
 interface AccountsTableProps {
   rows: AccountDisplayRow[];
-  /** kind → its label; also the filter buttons, in this order. */
+  /** kind → its label; also the filter buttons, in this order. Empty = one kind only, so no Type column. */
   kindLabels: Record<string, string>;
-  /** Heading of the listing / event names column. */
-  labelsHeading: string;
+  /** Heading of the event names column; null = no such column. */
+  labelsHeading: string | null;
   /** Adds the Company name column. */
   showCompany: boolean;
 }
@@ -38,13 +38,14 @@ export function AccountsTable({ rows, kindLabels, labelsHeading, showCompany }: 
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
       if (filter === "never" ? row.lastSignIn : filter !== "all" && !row.kinds.includes(filter)) return false;
-      return !q || [row.email, row.name ?? "", row.companyName ?? "", ...row.labels].some((text) => text.toLowerCase().includes(q));
+      return !q || [row.email, row.name ?? "", row.companyName ?? "", ...(labelsHeading ? row.labels : [])].some((text) => text.toLowerCase().includes(q));
     });
-  }, [rows, query, filter]);
+  }, [rows, query, filter, labelsHeading]);
 
   const filters = [["all", "All"], ...Object.entries(kindLabels), ["never", "Never signed in"]] as [string, string][];
 
-  const headings = ["Account", ...(showCompany ? ["Company name"] : []), "Type", labelsHeading, "Last login", "Joined"];
+  const showType = Object.keys(kindLabels).length > 0;
+  const headings = ["Account", ...(showCompany ? ["Company name"] : []), ...(showType ? ["Type"] : []), ...(labelsHeading ? [labelsHeading] : []), "Last login", "Joined"];
 
   return (
     <div>
@@ -97,8 +98,8 @@ export function AccountsTable({ rows, kindLabels, labelsHeading, showCompany }: 
                   <p className="text-xs text-navy-700/60">{row.email}</p>
                 </td>
                 {showCompany ? <td className="px-4 py-3 text-navy-950">{row.companyName ?? "—"}</td> : null}
-                <td className="px-4 py-3 text-xs text-navy-700">{row.kinds.map((kind) => kindLabels[kind] ?? kind).join(", ")}</td>
-                <td className="px-4 py-3 text-xs text-navy-700">{row.labels.join(", ") || "—"}</td>
+                {showType ? <td className="px-4 py-3 text-xs text-navy-700">{row.kinds.map((kind) => kindLabels[kind] ?? kind).join(", ")}</td> : null}
+                {labelsHeading ? <td className="px-4 py-3 text-xs text-navy-700">{row.labels.join(", ") || "—"}</td> : null}
                 <td className="px-4 py-3">
                   {row.lastSignIn ? (
                     <>

@@ -47,9 +47,10 @@ export default async function AdminDashboardLayout({
     (item) =>
       staffNav.includes(item.href) ||
       (staffOnly && item.href === "/admin/help") ||
-      (!staffOnly && (isPathAllowedForRole(item.href, admin.role) ||
-        (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment))) &&
-      (!isBusinessOwner || BUSINESS_OWNER_NAV_PATHS.includes(item.href))),
+      (isBusinessOwner
+        ? BUSINESS_OWNER_NAV_PATHS.includes(item.href)
+        : !staffOnly && (isPathAllowedForRole(item.href, admin.role) ||
+          (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment)))),
   );
 
   const tourSteps: TourStep[] = visibleNav

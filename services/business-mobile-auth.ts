@@ -21,6 +21,8 @@ interface BusinessAccountRow {
   email: string;
   name: string | null;
   phone: string | null;
+  /** Set when the owner took the vendor role away. */
+  removed_at?: string | null;
 }
 
 function toCurrentBusinessAccount(row: BusinessAccountRow): CurrentBusinessAccount {
@@ -92,14 +94,14 @@ export async function loginWithBusinessMobileAccessCode(code: string): Promise<B
   const client = supabaseAdmin();
   const { data, error } = await client
     .from("business_accounts")
-    .select("id, email, name, phone")
+    .select("*")
     .eq("mobile_access_code", trimmed)
     .maybeSingle<BusinessAccountRow>();
 
   if (error) {
     return { success: false, error: "Something went wrong. Please try again." };
   }
-  if (!data) {
+  if (!data || data.removed_at) {
     await recordFailure("mobile-access-code", ipHash);
     return { success: false, error: "That access code wasn't recognized. Check your listing dashboard on the website." };
   }
@@ -123,11 +125,11 @@ export async function getBusinessAccountByMobileSessionToken(token: string): Pro
 
   const { data, error } = await client
     .from("business_mobile_sessions")
-    .select("business_account_id, business_accounts(id, email, name, phone)")
+    .select("business_account_id, business_accounts(*)")
     .eq("token", token)
     .maybeSingle<{ business_account_id: string; business_accounts: BusinessAccountRow | null }>();
 
-  if (error || !data?.business_accounts) return null;
+  if (error || !data?.business_accounts || data.business_accounts.removed_at) return null;
 
   void client
     .from("business_mobile_sessions")

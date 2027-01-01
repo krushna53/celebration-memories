@@ -12,7 +12,7 @@ export type StaffArea = "event" | "business";
 
 export const STAFF_AREAS: readonly { area: StaffArea; label: string; description: string; path: string }[] = [
   { area: "event", label: "Event admin", description: "Sees the event host accounts and when they last signed in.", path: "/admin/event-accounts" },
-  { area: "business", label: "Business admin", description: "Sees the business accounts (companies and vendors) and when they last signed in.", path: "/admin/companies" },
+  { area: "business", label: "Business admin", description: "Sees the company accounts (Event Mailer) and when they last signed in.", path: "/admin/companies" },
 ];
 
 export function isStaffArea(value: unknown): value is StaffArea {

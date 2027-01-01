@@ -7,6 +7,7 @@ import { AcceptTerms } from "@/features/legal/accept-terms";
 import { mustAgreeFirst } from "@/services/mailer/terms-gate";
 import { EmailConfigManager } from "@/features/mailer/email-config/email-config-manager";
 import { sharedSendingReady } from "@/services/mailer-email-config/shared-sending";
+import { mailerAllowed } from "@/services/mailer/access";
 import { localSmtpAllowed } from "@/lib/mailer/email-config/local-smtp";
 
 export const dynamic = "force-dynamic";
@@ -14,13 +15,13 @@ export const metadata = { title: "Email Configuration — EveryMoment Admin" };
 
 /**
  * Company Email Configuration (Event Mailer → Settings). The company is
- * the signed-in host account; only that account (client role) or the
- * platform owner can open it — the same rule as /admin/branding.
+ * the signed-in account, which must be allowed to use the Mailer
+ * (lib/mailer/access.ts).
  */
 export default async function EmailSettingsPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/login");
-  if (admin.role !== "client" && admin.role !== "owner") redirect("/admin");
+  if (!(await mailerAllowed(admin))) redirect("/admin");
   if (await mustAgreeFirst(admin.role)) return <AcceptTerms />;
 
   let configs: EmailConfigView[] = [];

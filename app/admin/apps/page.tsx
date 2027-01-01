@@ -154,7 +154,7 @@ export default async function AdminAppsPage() {
   const stats = await getDashboardStats(event.id);
   const isBusinessOwner = admin.role === "client" && (await currentSignupRole()) === "business_owner";
   const tiles = APP_TILES.filter(
-    (tile) => isPathAllowedForRole(tile.href, admin.role) && (!isBusinessOwner || BUSINESS_OWNER_NAV_PATHS.includes(tile.href)),
+    (tile) => (isBusinessOwner ? BUSINESS_OWNER_NAV_PATHS.includes(tile.href) : isPathAllowedForRole(tile.href, admin.role)),
   );
 
   const shortcuts = [

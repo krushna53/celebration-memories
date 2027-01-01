@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/services/admin-auth";
 import { MailerError } from "@/features/mailer/repository/types";
 import { appOrigin } from "@/services/mailer/live-call";
+import { mailerAllowed } from "@/services/mailer/access";
 import { mailerTermsProblem } from "@/services/mailer/terms-gate";
 import { completeConnection, isSocialProvider } from "@/services/mailer/social-accounts";
 
@@ -39,7 +40,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   const fail = (message: string) => done(`social_error=${encodeURIComponent(message)}`);
 
   const admin = await getCurrentAdmin();
-  if (!admin || (admin.role !== "owner" && admin.role !== "client")) return NextResponse.redirect(`${origin}/login`);
+  if (!admin) return NextResponse.redirect(`${origin}/login`);
+  if (!(await mailerAllowed(admin))) return NextResponse.redirect(`${origin}/admin`);
   const terms = await mailerTermsProblem(admin);
   if (terms) return fail(terms);
   if (!isSocialProvider(provider)) return fail("Unknown network.");

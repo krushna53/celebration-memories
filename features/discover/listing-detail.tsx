@@ -17,20 +17,25 @@ export async function ListingDetail({ listing }: { listing: BusinessListingWithR
 
   return (
     <div className="bg-ivory-50 pb-24 pt-28 sm:pt-32">
-      <div className="relative h-56 w-full overflow-hidden bg-navy-950 sm:h-72">
+      <div className={`relative w-full overflow-hidden bg-navy-950 ${coverUrl ? "h-56 sm:h-72" : "h-32 sm:h-40"}`}>
         {coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={coverUrl} alt="" className="h-full w-full object-cover opacity-70" />
         ) : null}
       </div>
 
-      <div className="mx-auto -mt-16 max-w-6xl px-4 sm:px-6">
+      {/* `relative` keeps this card above the (positioned) cover it overlaps. */}
+      <div className="relative mx-auto -mt-16 max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col gap-4 rounded-2xl border border-navy-950/10 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:gap-6">
           <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-navy-950/5 sm:h-28 sm:w-28">
             {profileUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={profileUrl} alt={listing.displayName} className="h-full w-full object-cover" />
-            ) : null}
+            ) : (
+              <span aria-hidden className="flex h-full w-full items-center justify-center font-display text-4xl text-navy-700/50">
+                {listing.displayName.trim().charAt(0).toUpperCase()}
+              </span>
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

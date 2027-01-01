@@ -5,13 +5,13 @@ import type { StaffArea } from "@/lib/platform-staff";
 import { companyNamesFor } from "@/services/company-names";
 import { listPlatformAccounts, type PlatformAccount } from "@/services/platform-staff";
 
-const COPY: Record<StaffArea, { title: string; intro: string; total: string; labelsHeading: string; kindLabels: Record<string, string> }> = {
+const COPY: Record<StaffArea, { title: string; intro: string; total: string; labelsHeading: string | null; kindLabels: Record<string, string> }> = {
   business: {
     title: "Business Accounts",
-    intro: "Everyone with a business account: companies that signed up as Business Owner and Marketplace vendors.",
+    intro: "Every company that signed up as Business Owner to use the Event Mailer. Marketplace vendors aren't listed here.",
     total: "Business accounts",
-    labelsHeading: "Listings",
-    kindLabels: { company: "Company", vendor: "Vendor" },
+    labelsHeading: null,
+    kindLabels: {},
   },
   event: {
     title: "Event Accounts",
@@ -28,6 +28,8 @@ export async function AccountsPage({ area }: { area: StaffArea }) {
   let accounts: PlatformAccount[] | null = null;
   try {
     accounts = await listPlatformAccounts(area);
+    // The database also returns Marketplace vendors; this page is for companies. Someone who is both stays.
+    if (area === "business") accounts = accounts.filter((a) => a.kinds.includes("company"));
   } catch (error) {
     console.error("Platform accounts could not be loaded", error);
   }

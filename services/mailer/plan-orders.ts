@@ -255,10 +255,11 @@ async function tellAboutPayment(order: PlanOrder): Promise<void> {
 }
 
 /** Emails companies whose paid plan ends within 3 days, once per end date. Called by the daily job. */
-export async function remindEndingPlans(nowMs = Date.now()): Promise<number> {
+export async function remindEndingPlans(nowMs = Date.now(), mayRemind?: (tenantId: string) => Promise<boolean>): Promise<number> {
   let reminded = 0;
   for (const tenant of await mailerFirestore().collection("mailerTenants").listDocuments()) {
     try {
+      if (mayRemind && !(await mayRemind(tenant.id))) continue;
       const ref = planRef(tenant.id);
       const due = await mailerFirestore().runTransaction(async (tx) => {
         const record = (await tx.get(ref)).data() as PlanRecord | undefined;

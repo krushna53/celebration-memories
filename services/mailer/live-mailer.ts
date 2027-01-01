@@ -759,7 +759,7 @@ async function deleteOldData(tenantId: string, data: MailerData, nowMs: number):
  * Safe to call as often as you like — already-sent emails are skipped.
  * Also deletes old data, once a day, for companies that chose a time limit.
  */
-export async function runAutomationsForAllTenants(origin: string, nowMs = Date.now()) {
+export async function runAutomationsForAllTenants(origin: string, nowMs = Date.now(), maySend?: (tenantId: string) => Promise<boolean>) {
   const personalDue = hourIn(nowMs) >= AUTOMATION_SEND_HOUR;
   const nowMinutes = minutesIn(nowMs);
   // Nothing goes out before 06:00 India time (the earliest "Send at").
@@ -774,13 +774,15 @@ export async function runAutomationsForAllTenants(origin: string, nowMs = Date.n
       if (!snap.exists) continue;
       const data = parseData(snap.get("json"));
       await deleteOldData(ref.id, data, nowMs);
-      const settings = automationSettingsOf(data);
+            const settings = automationSettingsOf(data);
       const [sh, sm] = (settings.announcementSchedule ?? defaultAnnouncementSchedule()).sendAt.split(":").map(Number) as [number, number];
       const parts = {
         personal: personalDue && (Object.entries(settings.rules) as [AutomationKind, { enabled: boolean }][]).some(([k, r]) => r.enabled && !isAnnouncementKind(k)),
         announcements: nowMinutes >= sh * 60 + sm && ANNOUNCEMENT_KINDS.some((k) => settings.rules[k].enabled),
       };
       if (!parts.personal && !parts.announcements) continue;
+      // Accounts that can't open the Mailer (lib/mailer/access.ts) send nothing: they couldn't switch it off.
+      if (maySend && !(await maySend(ref.id))) continue;
       tenants += 1;
       const result = await runAutomationsLive(ref.id, { origin, parts });
       // Announcement summaries count everyone they went to.

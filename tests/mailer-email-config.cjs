@@ -420,16 +420,16 @@ test('only one default per company, and deleting the default hands it on', async
   assert.ok(!db.tables.mailer_email_config_secrets.some((s) => s.config_id === second.id)); // secret removed with it
 });
 
-test('only the company admin account (client) or the owner can use the actions', async () => {
+test('only a business account or the owner can use the actions, and only for their own company', async () => {
   currentAdmin = null;
   assert.equal((await actions.listEmailConfigsAction()).success, false);
   for (const role of ['organizer', 'session_organizer', 'reviewer']) {
     currentAdmin = { id: A, email: 'x@abc.example', role };
     const r = await actions.saveEmailConfigAction(input());
     assert.equal(r.success, false, role);
-    assert.match(r.error, /Only the company's admin account/);
+    assert.match(r.error, /only available to business accounts/);
   }
-  currentAdmin = { id: B, email: 'b@b.example', role: 'client' };
+  currentAdmin = { id: B, email: 'b@b.example', role: 'owner' };
   const own = await actions.listEmailConfigsAction();
   assert.equal(own.success, true);
   assert.ok(own.data.every((c) => c.fromEmail.endsWith('@b.example')));

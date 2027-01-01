@@ -86,12 +86,13 @@ stubs.set('lib/supabase/admin', { supabaseAdmin: () => ({
 }) });
 // A fresh copy each time, because a yes is remembered.
 const fresh = (rel) => { const src = path.join(__dirname, '..', `${rel}.ts`); cache.delete(src); return load(rel); };
-const agreedUser = (id) => person({ id, app_metadata: { legal_acceptances: [{ version: V, at: '2026-12-28T00:00:00Z', via: 'mailer' }] } });
+const company = (o) => person({ user_metadata: { signup_role: 'business_owner' }, ...o });
+const agreedUser = (id) => company({ id, app_metadata: { legal_acceptances: [{ version: V, at: '2026-12-28T00:00:00Z', via: 'mailer' }] } });
 
 test('the gate: a company must agree, the platform owner needn\'t, and a failed check never lets anyone in', async () => {
   const gate = fresh('services/mailer/terms-gate');
   admin = { id: 'client1', role: 'client' };
-  users = { client1: person({ id: 'client1' }) };
+  users = { client1: company({ id: 'client1' }) };
   assert.deepEqual(await gate.mailerAccount(), { ok: false, error: gate.AGREE_FIRST });
   down = true;
   assert.match((await gate.mailerAccount()).error, /Couldn't check/);
@@ -126,7 +127,7 @@ test('Claude connector: tools can be listed, but using one needs agreement', asy
   stubs.set('services/mailer/live-call', { appOrigin: async () => 'https://everymoment.example' });
   for (const s of ['services/mailer/live-mailer', 'services/mailer/social-accounts', 'services/chatgpt-app-auth', 'services/mailer-email-config/store', 'services/mailer-email-config/transport']) stubs.set(s, { EmailConfigError: class extends Error {}, EmailDeliveryError: class extends Error {} });
   stubs.set('services/mailer/social-posts', { listSocialPosts: async () => [] });
-  users = { client1: person({ id: 'client1' }) };
+  users = { client1: company({ id: 'client1' }) };
   fresh('services/mailer/terms-gate');
   const { POST } = fresh('app/api/mcp/route');
   const call = async (body) => (await POST(new Request('https://everymoment.example/api/mcp', { method: 'POST', headers: { authorization: `Bearer ${process.env.MAILER_MCP_TOKEN}` }, body: JSON.stringify(body) }))).json();
