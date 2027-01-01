@@ -8,6 +8,7 @@ import { hasGuidedWedding } from "@/features/weddings/guided-store";
 import { WEDDING_ACCOUNT_PATH } from "@/lib/auth-redirect";
 import { supabaseServer } from "@/lib/supabase/server";
 import { BUSINESS_HOME_PATH, EVENT_OWNER_HOME_PATH, signupRoleOf } from "@/lib/signup-role";
+import { staffHomeFor } from "@/services/platform-staff";
 import { currentSignupRole, ensureBusinessOwnerAccess } from "@/services/signup-role";
 
 /**
@@ -33,13 +34,19 @@ export type LoginDestination =
 export async function resolveLoginDestinationAction(): Promise<LoginDestination> {
   const admin = await getCurrentAdmin();
   if (admin) {
+    // An event/business admin with no event of their own goes straight to their account list.
+    const staffHome = await staffHomeFor(admin);
+    if (staffHome) return { kind: "admin", path: staffHome, menuItems: [] };
     // A Business Owner (sign-up Role, lib/signup-role.ts) lands on the Event Mailer dashboard.
-    const path = admin.role === "client" && (await currentSignupRole()) === "business_owner" ? BUSINESS_HOME_PATH : "/admin?from=login";
+    const isCompany = admin.role === "client" && (await currentSignupRole()) === "business_owner";
+    // A vendor whose dashboard login has nothing in it (e.g. an admin role since taken away) goes to the vendor dashboard.
+    if (admin.role === "client" && !isCompany && admin.memberships.length === 0 && (await getCurrentBusinessAccount())) return { kind: "business", path: "/business/dashboard" };
+    const path = isCompany ? BUSINESS_HOME_PATH : "/admin?from=login";
     return { kind: "admin", path, menuItems: dashboardLinksForRole(admin.role) };
   }
 
-  // A Business Owner whose Mailer access wasn't set up at sign-up (e.g. the confirmation
-  // link was opened in another browser) gets it now, then goes straight to the Mailer.
+  // A Business Owner whose dashboard wasn't set up at sign-up (e.g. the confirmation
+  // link was opened in another browser) gets it now, then goes straight to it.
   const supabase = await supabaseServer();
   const {
     data: { user: authUser },

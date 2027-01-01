@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 
 import { getCurrentAdmin } from "@/services/admin-auth";
+import { staffHomeFor } from "@/services/platform-staff";
 import { resolveAdminEvent } from "@/lib/admin-event";
 import { getDashboardStats } from "@/services/admin-stats";
 import { BUSINESS_OWNER_NAV_PATHS, isPathAllowedForRole } from "@/lib/admin-roles";
@@ -139,7 +140,7 @@ export default async function AdminAppsPage() {
 
   const event = await resolveAdminEvent(admin);
   if (!event) {
-    if (admin.role === "client") redirect("/start");
+    if (admin.role === "client") redirect((await staffHomeFor(admin)) ?? "/start");
     return (
       <div className="min-h-screen bg-ivory-100">
         <AppsHeader />
@@ -153,7 +154,7 @@ export default async function AdminAppsPage() {
   const stats = await getDashboardStats(event.id);
   const isBusinessOwner = admin.role === "client" && (await currentSignupRole()) === "business_owner";
   const tiles = APP_TILES.filter(
-    (tile) => isPathAllowedForRole(tile.href, admin.role) && (!isBusinessOwner || BUSINESS_OWNER_NAV_PATHS.includes(tile.href)),
+    (tile) => (isBusinessOwner ? BUSINESS_OWNER_NAV_PATHS.includes(tile.href) : isPathAllowedForRole(tile.href, admin.role)),
   );
 
   const shortcuts = [

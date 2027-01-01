@@ -242,18 +242,20 @@ export function UnifiedLoginForm({ next }: { next?: string }) {
           Create an account
         </Link>
       </p>
+      <p className="mt-3 text-sm text-ivory-100/60">
+        Photographer, caterer or other event vendor?{" "}
+        <Link href="/business/signup" className="font-medium text-gold-300 underline underline-offset-4 hover:text-gold-200">
+          Create a vendor account
+        </Link>
+      </p>
       <div className="mt-3 text-sm text-ivory-100/60">
         Or start without one:{" "}
         <StartBuildingButton plain formClassName="inline" className="text-gold-300 underline underline-offset-4 hover:text-gold-200">
           Build your event site
         </StartBuildingButton>
-        {", "}
+        {" or "}
         <Link href="/forms/new" className="text-gold-300 underline underline-offset-4 hover:text-gold-200">
           build a form
-        </Link>
-        {", or "}
-        <Link href="/business/signup" className="text-gold-300 underline underline-offset-4 hover:text-gold-200">
-          become a partner
         </Link>
         .
       </div>

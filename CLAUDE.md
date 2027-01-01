@@ -516,6 +516,27 @@ connector. Both approval gates live in the database
 (`20261228130000_marketing_manager.sql`); never bypass `marketing_claim_post`.
 No paid video provider is connected yet. Details: `docs/marketing-manager.md`.
 
+### Platform admins: event and business (added 2026-12-31)
+
+Between the all-powerful owner and per-event roles: the owner appoints any
+number of **event admins** and **business admins** at `/admin/platform-admins`
+(`platform_staff`: admin + area; one person can be both). An event admin sees
+`/admin/event-accounts`, a business admin `/admin/companies` ("Business Accounts": Business Owner
+sign-ups, last sign-in; Marketplace vendors are filtered out) — read-only lists, nothing else.
+It is **not** an `AdminRole`: `admins.role` stays `client`, so no event, mailer or
+media access comes with it. Rules in `lib/platform-staff.ts`; pages use
+`requireStaffPage(area)` (`services/platform-staff.ts`); the list RPC
+`list_platform_accounts` checks the caller again in the database. Tests:
+`tests/platform-staff.cjs`, `tests/platform-staff-db.mjs`.
+
+### People, roles and who has the Mailer (added 2027-01-01)
+
+Owner-only `/admin/people` (`lib/people.ts`, `services/people.ts`) lists every login, newest first, and gives or
+removes company, vendor, event admin and business admin; it can also delete an account. Removing a vendor deletes nothing: `set_vendor_removed`
+sets `business_accounts.removed_at` and pauses the listing. The Event Mailer is for companies
+(business accounts) and the owner, each with their own; not event hosts, vendors or event/business admins. Any new
+way in must check `mailerAllowed` (`services/mailer/access.ts`); automatic emails go out only for accounts it allows. Tests: `tests/people.cjs`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a

@@ -238,6 +238,12 @@ export function SignupForm({
           Sign in
         </Link>
       </p>
+      <p className="mt-3 text-sm text-ivory-100/60">
+        Photographer, caterer or other event vendor?{" "}
+        <Link href="/business/signup" className="font-medium text-gold-300 underline underline-offset-4 hover:text-gold-200">
+          Create a vendor account
+        </Link>
+      </p>
     </div>
   );
 }

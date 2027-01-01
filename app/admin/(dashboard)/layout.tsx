@@ -6,6 +6,8 @@ import { getCurrentAdmin } from "@/services/admin-auth";
 import { signOutAction } from "@/features/admin/auth-actions";
 import { BUSINESS_OWNER_NAV_PATHS, clientMayCheckIn, isPathAllowedForRole } from "@/lib/admin-roles";
 import { currentSignupRole } from "@/services/signup-role";
+import { getStaffAreas } from "@/services/platform-staff";
+import { accountLabel, staffPaths } from "@/lib/platform-staff";
 import { TOUR_STEP_COPY } from "@/lib/admin-tour-steps";
 import { AdminTourController, type TourStep } from "@/features/admin/tour/admin-tour-controller";
 import { FaqChatbot } from "@/features/admin/support/faq-chatbot";
@@ -35,11 +37,20 @@ export default async function AdminDashboardLayout({
   // Organiser branding (services/host-brands.ts): the managed event's owner brand, shown to everyone on that event's team.
   const brand = managedEvent ? await getBrandForEvent(managedEvent.id) : null;
   const isBusinessOwner = admin.role === "client" && (await currentSignupRole()) === "business_owner";
+  // Event / business admins appointed by the owner: their account list, plus their own dashboard if they have one.
+  const staffAreas = admin.role === "owner" ? [] : await getStaffAreas(admin.id);
+  const staffNav = staffPaths(staffAreas);
+  // "Admin" is only for the owner and appointed admins; a company or host sees their own word.
+  const productLabel = admin.role === "owner" || staffAreas.length > 0 ? "Admin" : isBusinessOwner ? "Business" : "Dashboard";
+  const staffOnly = staffAreas.length > 0 && admin.memberships.length === 0 && !isBusinessOwner;
   const visibleNav = ADMIN_NAV.filter(
     (item) =>
-      (isPathAllowedForRole(item.href, admin.role) ||
-        (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment))) &&
-      (!isBusinessOwner || BUSINESS_OWNER_NAV_PATHS.includes(item.href)),
+      staffNav.includes(item.href) ||
+      (staffOnly && item.href === "/admin/help") ||
+      (isBusinessOwner
+        ? BUSINESS_OWNER_NAV_PATHS.includes(item.href)
+        : !staffOnly && (isPathAllowedForRole(item.href, admin.role) ||
+          (item.href === "/admin/checkin" && clientMayCheckIn(admin.role, segment)))),
   );
 
   const tourSteps: TourStep[] = visibleNav
@@ -68,34 +79,17 @@ export default async function AdminDashboardLayout({
             <Link href="/admin" className="flex min-w-0 items-center gap-2 font-display text-lg text-gold-300">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/everymoment-logo-icon.svg" alt="" aria-hidden="true" className="h-6 w-6 shrink-0" />
-              {/* "· Admin" drops on phones so the header stays on one line. */}
+              {/* "· Admin" (or Business / Dashboard) drops on phones so the header stays on one line. */}
               <span className="truncate">
-                EveryMoment<span className="hidden sm:inline"> · Admin</span>
+                EveryMoment<span className="hidden sm:inline"> · {productLabel}</span>
               </span>
             </Link>
           )}
           <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-            {admin.role === "client" ? (
-              <span className="hidden rounded-full border border-gold-500/30 px-2.5 py-1 text-xs text-gold-300 sm:inline">
-                Host access
-              </span>
-            ) : null}
-            {admin.role === "session_organizer" ? (
-              <span className="hidden rounded-full border border-gold-500/30 px-2.5 py-1 text-xs text-gold-300 sm:inline">
-                Session Organizer
-              </span>
-            ) : null}
-            {admin.role === "organizer" ? (
-              <span className="hidden rounded-full border border-gold-500/30 px-2.5 py-1 text-xs text-gold-300 sm:inline">
-                Organizer
-              </span>
-            ) : null}
-            {admin.role === "reviewer" ? (
-              <span className="hidden rounded-full border border-gold-500/30 px-2.5 py-1 text-xs text-gold-300 sm:inline">
-                Reviewer
-              </span>
-            ) : null}
-            {admin.role === "reviewer" || isBusinessOwner ? null : (
+            <span title={admin.email} className="hidden rounded-full border border-gold-500/30 px-2.5 py-1 text-xs text-gold-300 sm:inline">
+              {accountLabel({ role: admin.role, areas: staffAreas, isBusinessOwner })}
+            </span>
+            {admin.role === "reviewer" || isBusinessOwner || staffOnly ? null : (
             <Link
               href="/admin/simple"
               title="A simpler, single-page view with just the essentials"
@@ -118,7 +112,7 @@ export default async function AdminDashboardLayout({
             </form>
           </div>
         </div>
-        <AdminNav allowedHrefs={visibleNav.map((item) => item.href)} segment={segment} showSimpleView={!isBusinessOwner} />
+        <AdminNav allowedHrefs={visibleNav.map((item) => item.href)} segment={segment} showSimpleView={!isBusinessOwner && !staffOnly} />
       </header>
 
       <ActiveEventBanner admin={admin} />

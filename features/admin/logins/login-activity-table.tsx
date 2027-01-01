@@ -9,7 +9,7 @@ export interface LoginActivityDisplayRow {
   id: string;
   email: string;
   name: string | null;
-  /** e.g. ["Admin · owner", "Business"] — empty means signed up but never finished onboarding. */
+  /** e.g. ["Business account", "Event host"] (accountTypes, lib/platform-staff.ts) — empty means no event, business account or form yet. */
   badges: string[];
   /** Pre-formatted on the server in IST, e.g. "Wed, Oct 7, 2026 · 9:42 AM IST" — null = never signed in. */
   lastSignIn: string | null;
@@ -22,9 +22,10 @@ export interface LoginActivityDisplayRow {
 
 const FILTERS = [
   { value: "all", label: "All" },
-  { value: "admin", label: "Admins" },
+  { value: "event", label: "Event" },
   { value: "business", label: "Business" },
   { value: "forms", label: "Forms" },
+  { value: "admin", label: "Admins" },
   { value: "never", label: "Never signed in" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
@@ -38,8 +39,9 @@ export function LoginActivityTable({ rows }: { rows: LoginActivityDisplayRow[] }
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
       if (filter === "never" && row.lastSignIn) return false;
-      if (filter === "admin" && !row.badges.some((b) => b.startsWith("Admin"))) return false;
-      if (filter === "business" && !row.badges.includes("Business")) return false;
+      if (filter === "admin" && !row.badges.some((b) => b === "Owner" || b.endsWith("admin"))) return false;
+      if (filter === "event" && !row.badges.includes("Event host")) return false;
+      if (filter === "business" && !row.badges.includes("Business account")) return false;
       if (filter === "forms" && !row.badges.includes("Forms")) return false;
       if (!q) return true;
       return row.email.toLowerCase().includes(q) || (row.name ?? "").toLowerCase().includes(q);
@@ -110,7 +112,7 @@ export function LoginActivityTable({ rows }: { rows: LoginActivityDisplayRow[] }
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs text-navy-700/40">No profile</span>
+                      <span className="text-xs text-navy-700/40">No event or business yet</span>
                     )}
                   </div>
                 </td>

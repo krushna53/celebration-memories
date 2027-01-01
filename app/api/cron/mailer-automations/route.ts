@@ -4,12 +4,13 @@ import { configuredBackendName } from "@/services/mailer-email-config/backend";
 import { appOrigin } from "@/services/mailer/live-call";
 import { remindEndingPlans } from "@/services/mailer/plan-orders";
 import { runAutomationsForAllTenants } from "@/services/mailer/live-mailer";
+import { mailerTenantAllowed } from "@/services/mailer/access";
 import { retryPaymentAlerts } from "@/services/payment-alerts";
 
 /**
  * Event Mailer automations — birthday greetings, HR birthday reminders and
- * work-anniversary emails (lib/mailer/automations.ts), for every company
- * that has one switched on.
+ * work-anniversary emails (lib/mailer/automations.ts), for every account
+ * that may use the Mailer (lib/mailer/access.ts) and has one switched on.
  *
  * Call it on a schedule (hourly is fine — e.g. a Netlify Scheduled
  * Function, pg_cron + pg_net, or any external cron service):
@@ -36,9 +37,9 @@ async function handle(req: Request) {
   }
 
   try {
-    const result = await runAutomationsForAllTenants(await appOrigin());
+    const result = await runAutomationsForAllTenants(await appOrigin(), Date.now(), mailerTenantAllowed);
     // Quiet hours are the same as for the automatic emails.
-    const reminded = result.ran ? await remindEndingPlans() : 0;
+    const reminded = result.ran ? await remindEndingPlans(Date.now(), mailerTenantAllowed) : 0;
     return NextResponse.json({ success: true, ...result, reminded });
   } catch (err) {
     console.error("mailer-automations cron failed:", { name: (err as Error)?.name });

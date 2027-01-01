@@ -272,6 +272,21 @@ test('the daily job deletes only what is past the limit, for companies with no a
   assert.deepEqual(removedCards, ['unposted.jpg']);
 });
 
+test('accounts that can\'t open the Mailer send nothing, but their old data is still deleted', async () => {
+  const { defaultAutomationSettings } = load('lib/mailer/automations');
+  const withBirthdays = () => {
+    seedOld(12);
+    const automations = defaultAutomationSettings();
+    automations.rules.birthday.enabled = true;
+    docs.set('mailerTenants/a/mailer/data', { json: JSON.stringify({ ...dataOf('a'), automations }) });
+  };
+  withBirthdays();
+  assert.equal((await live.runAutomationsForAllTenants('https://x.example', NOW, async () => false)).tenants, 0);
+  assert.equal(dataOf('a').automationLog.length, 1);
+  withBirthdays();
+  assert.equal((await live.runAutomationsForAllTenants('https://x.example', NOW, async (id) => id === 'a')).tenants, 1);
+});
+
 test('no limit chosen: nothing is deleted; short or odd limits are refused; switching off sticks', async () => {
   seedOld(undefined);
   const before = everything();

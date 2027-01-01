@@ -1,6 +1,8 @@
 import "server-only";
 
 import { hasAcceptedLatest } from "@/lib/legal";
+import { canUseMailer, MAILER_NOT_ALLOWED } from "@/lib/mailer/access";
+import { signupRoleOf } from "@/lib/signup-role";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getCurrentAdmin, type CurrentAdmin } from "@/services/admin-auth";
 import { currentLegalUser, saveLegalAcceptance } from "@/services/legal-acceptance";
@@ -20,9 +22,13 @@ const agreed = new Set<string>();
 
 /** Why this account can't use the Mailer yet, or null when it can. */
 export async function mailerTermsProblem(account: Account): Promise<string | null> {
-  if (account.role === "owner" || agreed.has(account.id)) return null;
+  if (account.role === "owner") return null;
+  if (account.role !== "client") return MAILER_NOT_ALLOWED;
   const { data, error } = await supabaseAdmin().auth.admin.getUserById(account.id);
   if (error || !data.user) return "Couldn't check your account right now. Please try again.";
+  // Checked every time: the owner can take the company role away (/admin/people).
+  if (!canUseMailer(account.role, signupRoleOf(data.user.user_metadata))) return MAILER_NOT_ALLOWED;
+  if (agreed.has(account.id)) return null;
   if (!hasAcceptedLatest(data.user)) return AGREE_FIRST;
   agreed.add(account.id);
   return null;
@@ -32,7 +38,6 @@ export async function mailerTermsProblem(account: Account): Promise<string | nul
 export async function mailerAccount(): Promise<{ ok: true; admin: CurrentAdmin } | { ok: false; error: string }> {
   const admin = await getCurrentAdmin();
   if (!admin) return { ok: false, error: "Please sign in again." };
-  if (admin.role !== "client" && admin.role !== "owner") return { ok: false, error: "Only the company's admin account can use the Mailer." };
   const error = await mailerTermsProblem(admin);
   return error ? { ok: false, error } : { ok: true, admin };
 }

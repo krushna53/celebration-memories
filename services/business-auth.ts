@@ -34,15 +34,18 @@ export async function getCurrentBusinessAccount(): Promise<CurrentBusinessAccoun
 
   const { data, error } = await supabaseAdmin()
     .from("business_accounts")
-    .select("id, email, name, phone")
+    // "*" rather than naming removed_at, so vendors aren't locked out before its migration has run.
+    .select("*")
     .eq("id", user.id)
-    .maybeSingle<CurrentBusinessAccount>();
+    .maybeSingle<CurrentBusinessAccount & { removed_at?: string | null }>();
 
   if (error) {
     console.error("Failed to check business_accounts:", error.message);
     return null;
   }
-  return data;
+  // The owner took the vendor role away (/admin/people).
+  if (!data || data.removed_at) return null;
+  return { id: data.id, email: data.email, name: data.name, phone: data.phone };
 }
 
 export async function requireBusinessAccount(): Promise<CurrentBusinessAccount> {
