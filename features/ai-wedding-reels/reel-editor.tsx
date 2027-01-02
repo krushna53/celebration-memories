@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 // The margin keeps a focused field clear of the reel above it on phones.
 const field = "scroll-mt-[calc(30vh+7rem)] scroll-mb-24 w-full rounded-lg bg-white px-3 py-2.5 text-base text-navy-950 ring-1 ring-navy-950/35 focus:outline-none focus:ring-2 focus:ring-gold-600";
 const draftKey = (slug: string) => `em_ai_reel_${slug}`;
+const madeKey = (token: string) => `em_ai_reel_made_${token}`;
 
 /** What a paid order adds: saving, and the finished video. */
 export interface PaidOrder { token: string; editable: boolean }
@@ -69,11 +70,12 @@ function Editor({ reel, initial, paid }: { reel: Reel; initial: ReelDetails; pai
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-14">
       {/* On a phone the reel stays in view, smaller, above the fields. */}
-      <div className="sticky top-16 z-10 -mx-4 bg-ivory-50 px-4 py-3 sm:mx-0 sm:px-0 lg:top-24 lg:self-start lg:py-0">
+      <div className={`${paid ? "lg:sticky" : "sticky top-16"} z-10 -mx-4 bg-ivory-50 px-4 py-3 sm:mx-0 sm:px-0 lg:top-24 lg:self-start lg:py-0`}>
         <ReelPlayer reel={reel} details={details} show={show} watermark={!paid} className="mx-auto h-[30vh] w-auto lg:h-auto lg:w-full" />
       </div>
 
       <div className="min-w-0 space-y-10">
+        {paid ? <Finish reel={reel} details={details} order={paid} /> : null}
         <fieldset disabled={locked} className="space-y-10">
           <legend className="sr-only">Your details</legend>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -148,7 +150,7 @@ function Editor({ reel, initial, paid }: { reel: Reel; initial: ReelDetails; pai
           </section>
         </fieldset>
 
-        {paid ? <Finish reel={reel} details={details} order={paid} /> : <Checkout reel={reel} details={details} />}
+        {paid ? null : <Checkout reel={reel} details={details} />}
       </div>
     </div>
   );
@@ -170,11 +172,11 @@ function Checkout({ reel, details }: { reel: Reel; details: ReelDetails }) {
     <form onSubmit={submit} className="rounded-2xl bg-white p-6 ring-1 ring-navy-950/10 sm:p-8">
       <Script src={CASHFREE_SDK} onReady={() => setReady(true)} onError={() => setError("The payment page couldn't load. Please refresh and try again.")} />
       <h2 className="font-display text-2xl text-navy-950">Get this reel for {reelPriceLabel}</h2>
-      <p className="mt-2 text-sm text-navy-700">You get a full HD vertical MP4 without the preview mark, and 30 days to change the details.</p>
+      <p className="mt-2 text-sm text-navy-700">Download it straight after paying: a full HD vertical MP4 with no watermark. You can change the details and download it again for 30 days.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm text-navy-950">Your name<input name="name" required minLength={2} maxLength={100} autoComplete="name" className={field} /></label>
         <label className="grid gap-1.5 text-sm text-navy-950">Mobile number<input name="phone" type="tel" required maxLength={25} autoComplete="tel" className={field} /></label>
-        <label className="grid gap-1.5 text-sm text-navy-950 sm:col-span-2">Email, for the link to your reel<input name="email" type="email" required maxLength={200} autoComplete="email" className={field} /></label>
+        <label className="grid gap-1.5 text-sm text-navy-950 sm:col-span-2">Email, for your receipt and a link back to your reel<input name="email" type="email" required maxLength={200} autoComplete="email" className={field} /></label>
       </div>
       {error ? <p role="alert" className="mt-4 text-sm text-red-700">{error}</p> : null}
       <Button type="submit" size="lg" disabled={busy || !ready} className="mt-6">
@@ -199,6 +201,15 @@ function Finish({ reel, details, order }: { reel: Reel; details: ReelDetails; or
   const changed = saved !== now;
 
   useEffect(() => () => job.current?.abort(), []);
+  // The first visit after paying goes straight to the download. Later visits may be to change something.
+  const start = useRef(make);
+  useEffect(() => {
+    let made = true;
+    try { made = localStorage.getItem(madeKey(order.token)) !== null; } catch { /* storage is blocked: wait for the button */ }
+    if (made) return;
+    const timer = setTimeout(() => void start.current(), 300);
+    return () => clearTimeout(timer);
+  }, [order.token]);
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
 
   async function save(): Promise<boolean> {
@@ -226,6 +237,7 @@ function Finish({ reel, details, order }: { reel: Reel; details: ReelDetails; or
       const blob = await makeReelMp4(reel, details, setProgress, controller.signal);
       const file = new File([blob], `${reel.slug}-wedding-reel.mp4`, { type: "video/mp4" });
       setVideo({ url: URL.createObjectURL(file), file, of: now });
+      try { localStorage.setItem(madeKey(order.token), "1"); } catch { /* storage is blocked */ }
     } catch (err) {
       if (!controller.signal.aborted) {
         console.error("[ai-reels] couldn't make the video", err);
@@ -240,9 +252,9 @@ function Finish({ reel, details, order }: { reel: Reel; details: ReelDetails; or
   const canShare = ready && typeof navigator.canShare === "function" && navigator.canShare({ files: [ready.file] });
   return (
     <div className="rounded-2xl bg-white p-6 ring-1 ring-navy-950/10 sm:p-8">
-      <h2 className="font-display text-2xl text-navy-950">{ready ? "Your reel is ready" : "Make your video"}</h2>
+      <h2 className="font-display text-2xl text-navy-950">{ready ? "Your reel is ready" : progress !== null ? "Making your reel" : video ? "Update your video" : "Get your video"}</h2>
       <p className="mt-2 text-sm text-navy-700">
-        {ready ? "Watch it once before you send it." : "It's made on this device and takes a few minutes. Keep this page open until it finishes."}
+        {ready ? "No watermark, full HD. Watch it once before you send it." : progress !== null || !video ? "It's made on this device, without the watermark, and can take a few minutes. Keep this page open until it finishes." : "You've changed the details, so make the video again to include them."}
       </p>
       {ready ? <video src={ready.url} controls playsInline className="mt-5 aspect-[9/16] w-full max-w-64 rounded-xl bg-navy-950" /> : null}
       <div className="mt-5 flex flex-wrap gap-3">

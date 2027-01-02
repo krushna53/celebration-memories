@@ -25,7 +25,7 @@ export default async function ReelOrderPage({ params }: { params: Promise<{ toke
   const editable = Date.now() < until;
   const untilLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(until);
   const heading = {
-    paid: { title: "Your reel is yours", text: editable ? `Check the details, then make your video. You can change them until ${untilLabel}.` : "You can download your reel whenever you like. The time for changing its details has ended." },
+    paid: { title: "Your reel, ready to download", text: editable ? `Payment received, thank you. Download your reel below. You can change the details and download it again until ${untilLabel}.` : "You can download your reel whenever you like. The time for changing its details has ended." },
     pending: { title: "Finish your order", text: "Your details are saved. If you’ve just paid, refresh this page in a moment." },
     expired: { title: "This order wasn’t paid for", text: "If money has left your account, message us and we’ll sort it out. Otherwise you can order again." },
   }[order.status];
