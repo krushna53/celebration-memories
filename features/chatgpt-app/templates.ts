@@ -101,6 +101,7 @@ export function toPublicWeddingTemplate(t: TemplateSummary, siteUrl: string, dem
 
 /** The gallery's one-line text for designs that have none of their own there. */
 const GALLERY_COPY: Record<string, { description: string; style?: string }> = {
+  "royal-palace-3d": { description: "A flight through a candlelit palace to a 3D card with the couple's names." },
   "royal-punjabi-palace": { description: "A Punjabi palace wedding with a couple caricature, behind gold curtains." },
   "royal-punjabi-palace-v2": { description: "The Punjabi palace design with new artwork, behind gold curtains." },
   "modern-luxury": { description: "A clean, modern look with an ivory rose envelope.", style: "modern" },

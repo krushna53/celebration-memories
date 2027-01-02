@@ -1,5 +1,5 @@
 import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
-import { editUnlockPriceLabel, weddingPublicationPriceLabel } from "@/lib/wedding-publication";
+import { editUnlockPriceLabel, weddingPublicationPricesText } from "@/lib/wedding-publication";
 
 /**
  * The public pages written for one search each ("wedding invitation website",
@@ -79,7 +79,7 @@ const WEDDING_PAGE: LandingPageContent = {
   faqs: [
     {
       q: "How much does a wedding invitation website cost?",
-      a: `You can build and preview it before paying. Publishing a design from the wedding gallery costs ${weddingPublicationPriceLabel}. The pricing page lists the plans for larger guest lists and more storage.`,
+      a: `You can build and preview it before paying. Publishing a design from the wedding gallery costs ${weddingPublicationPricesText}. The pricing page lists the plans for larger guest lists and more storage.`,
     },
     {
       q: "Do my guests need an app or an account?",

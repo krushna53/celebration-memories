@@ -4,7 +4,7 @@ import { ABOUT_SECTIONS, ALL_FAQS } from "@/features/seo/site-pages";
 import { CONSULTATION_PLANS, consultationPrice, type ConsultationPlanId } from "@/lib/consultations";
 import { FAQ_ENTRIES } from "@/lib/faq-content";
 import { MAILER_PLANS } from "@/lib/mailer/plans";
-import { editUnlockPriceLabel, weddingPublicationPriceLabel } from "@/lib/wedding-publication";
+import { editUnlockPriceLabel, weddingPublicationPricesText } from "@/lib/wedding-publication";
 
 /**
  * Everything the assistant may say about EveryMoment, cut into short passages.
@@ -55,7 +55,7 @@ export function buildKnowledge(): Passage[] {
     ...plans,
     ...organisers,
     { title: "Add-ons", text: `${ADD_ONS.map((a) => `${a.name}: ${a.price}`).join(". ")}. Ask us to add them.` },
-    { title: "Wedding invitation design price", text: `Publishing a wedding design costs ${weddingPublicationPriceLabel}. You can customise and preview it before paying. Reopening editing after the included time costs ${editUnlockPriceLabel}.` },
+    { title: "Wedding invitation design price", text: `Publishing a wedding design costs ${weddingPublicationPricesText}. You can customise and preview it before paying. Reopening editing after the included time costs ${editUnlockPriceLabel}.` },
     ...MAILER_PASSAGES(),
     ...calls,
     { title: "How paying works", text: "Payments are made on Cashfree's secure payment page by UPI, card or net banking, in Indian rupees. EveryMoment never sees card or UPI details, and nobody from EveryMoment will ask for a card number, PIN or OTP in a chat. Krushna Web Works is the name on the bank statement." },
