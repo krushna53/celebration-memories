@@ -1,5 +1,6 @@
 import { SITE_URL } from "@/lib/constants";
-import { weddingPreviewCatalog, weddingWebsiteCatalog } from "@/features/weddings/preview-catalog";
+import { PALACE_3D_OPENING } from "@/features/client-access/wedding-fields";
+import { PALACE_3D_SLUG, weddingPreviewCatalog, weddingWebsiteCatalog } from "@/features/weddings/preview-catalog";
 
 /**
  * The picture a shared wedding link shows in WhatsApp, Facebook, iMessage…: one per design, without anyone's names, in
@@ -23,7 +24,8 @@ export function weddingEventShareImage(event: { templateSlug: string; designConf
   const design = event.designConfig ?? {};
   if (event.templateSlug === "sacred-garden") return shareImageUrl(weddingWebsiteCatalog.find(({ slug }) => slug === design.showcase)?.slug ?? "sacred-garden");
   if (event.templateSlug !== "punjabi-wedding") return null;
-  return shareImageUrl(NO_COUPLE[design.weddingTheme ?? ""] ?? weddingPreviewCatalog.find(({ theme }) => theme === design.weddingTheme)?.slug ?? "royal-wax-seal");
+  if (design.openingStyle === PALACE_3D_OPENING) return shareImageUrl(PALACE_3D_SLUG);
+  return shareImageUrl(NO_COUPLE[design.weddingTheme ?? ""] ?? weddingPreviewCatalog.find(({ slug, theme }) => slug !== PALACE_3D_SLUG && theme === design.weddingTheme)?.slug ?? "royal-wax-seal");
 }
 
 /** Open Graph and Twitter tags for a page that shows one design. */

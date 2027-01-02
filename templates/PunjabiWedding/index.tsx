@@ -7,7 +7,7 @@ import { PageViewBeacon } from "@/features/analytics/page-view-beacon";
 import { GallerySectionServer } from "@/features/gallery/gallery-section-server";
 import { MemoryWallSection } from "@/features/memory-wall/memory-wall-section";
 import { PublicRsvpForm } from "@/features/rsvp/public-rsvp-form";
-import { PUNJABI_DEMO_SLUG, type WeddingMediaSlot, isWeddingTheme, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { PALACE_3D_OPENING, PUNJABI_DEMO_SLUG, type WeddingMediaSlot, isWeddingTheme, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
 import { buildMapsEmbedUrl, buildMapsSearchUrl, resolveVenueMapLinks } from "@/lib/maps";
 import { supabaseServer } from "@/lib/supabase/server";
 import { safeWeddingUrl, weddingSchedule } from "@/lib/wedding-content";
@@ -99,6 +99,8 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
   const countdownArtwork = event && showCountdown
     ? <WeddingCountdown labels={countdownWords} date={event.startAt} title={design.countdownTitle || "Counting down to the wedding"} /> : null;
   const opening = resolveWeddingOpeningStyle(design.openingStyle, catalogueLook);
+  // after the photo-real palace film the page shows the same palace, unless the couple chose a drawn couple or their own photo
+  const palace3d = opening === PALACE_3D_OPENING && !customArtwork && artworkChoice === "theme-default";
   const seal = design.sealMonogram?.trim() || [design.bride, design.groom]
     .map((name) => name?.trim().match(/\p{L}|\p{N}/u)?.[0]?.toUpperCase())
     .filter(Boolean)
@@ -233,7 +235,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
       <SiteShell honoreeName={title} navLinks={navLinks} homeHref={path ?? "/"} footerVariant="minimal" hideFooter={demo} hideChatWidget={demo} hideNavbar={hideHeader}>
         <div className={`${styles.site} ${ownDesign ? "" : layout} ${layouts.custom} ${palace ? palaceStyles.page : ""}`}
           data-composition={composition ?? undefined} data-palette={ownDesign ? undefined : design.weddingPalette} data-typography={ownDesign ? undefined : design.weddingTypography} data-decoration={ownDesign ? undefined : design.weddingDecoration} style={ownArt}>
-          {opening !== "none" && !ownDesign && <OpeningIntro words={{ line: say("wOpenLine"), button: say("wOpenButton", ""), hint: say("wOpenHint", ""), skip: say("wSkip") }} ownVideo={openingVideo || openingVideoWide ? { phone: openingVideo ?? openingVideoWide!, wide: openingVideoWide ?? openingVideo! } : undefined} mode={opening} title={title} seal={seal} autoPreview={autoPreviewOpening} autoOpen={design.openingStart === "auto"} scrollAfter={design.afterOpening !== "off"} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : added("ownMusic") || design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
+          {opening !== "none" && !ownDesign && <OpeningIntro words={{ line: say("wOpenLine"), button: say("wOpenButton", ""), hint: say("wOpenHint", ""), skip: say("wSkip") }} ownVideo={openingVideo || openingVideoWide ? { phone: openingVideo ?? openingVideoWide!, wide: openingVideoWide ?? openingVideo! } : undefined} mode={opening} title={title} seal={seal} card={{ first: design.bride?.trim() || title, second: design.bride?.trim() && design.groom?.trim() ? design.groom.trim() : "", line: heroIntro, date: date ?? undefined }} autoPreview={autoPreviewOpening} autoOpen={design.openingStart === "auto"} scrollAfter={design.afterOpening !== "off"} musicUrl={autoPreviewOpening || design.invitationAudio === "off" ? null : added("ownMusic") || design.invitationAudio || "/punjabi-wedding/wedding-music.mp3"} />}
           {!preview && event && event.pageStatus === "published" && <PageViewBeacon eventId={event.id} page="landing" />}
           {maharashtrianV6 ? (
             <MaharashtrianV6 title={title} blessing={blessing} coverDate={coverDate} bride={design.bride} groom={design.groom} intro={heroIntro} startAt={event?.datePollOpen ? undefined : event?.startAt} timezone={event?.timezone}
@@ -303,7 +305,7 @@ export default async function PunjabiWedding({ event, displayData, galleryPhotos
             </PhulkariV2>
           ) : palace ? (
             <PalaceV2 say={say} labels={countdownWords} blessing={blessing} hashtag={design.hashtag?.trim() || undefined} title={title} bride={design.bride} groom={design.groom} intro={heroIntro} date={date} startAt={event?.startAt}
-              venue={event?.venueName} artwork={showCaricature ? caricature : "/punjabi-wedding/royal-decor.webp"} customArtwork={customArtwork}
+              venue={event?.venueName} artwork={palace3d ? "/punjabi-wedding/palace-3d/scene.webp" : showCaricature ? caricature : "/punjabi-wedding/royal-decor.webp"} customArtwork={customArtwork}
               countdown={event && showCountdown ? { date: event.startAt, title: design.countdownTitle || "Counting down to the wedding" } : null}
               schedule={schedule} scheduleTitle={design.scheduleTitle || "Wedding Ceremonies"}
               welcome={showWelcome ? {

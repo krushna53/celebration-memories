@@ -75,6 +75,7 @@
     "server-only": "^0.0.1",
     "stripe": "^22.3.2",
     "tailwind-merge": "^2.5.4",
+    "three": "^0.188.0",
     "tz-lookup": "^6.1.25",
     "zod": "^3.23.8"
   },
@@ -88,6 +89,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.2",
+    "@types/three": "^0.188.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.21",
     "tailwindcss": "^4",

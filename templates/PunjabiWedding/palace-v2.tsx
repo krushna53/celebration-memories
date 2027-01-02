@@ -142,7 +142,7 @@ export function PalaceV2({
               className={styles.artImage} fallback={<span className={styles.artFallback} aria-hidden="true" />} />
           ) : (
             <Image data-edit="@artwork" data-edit-at="corner" src={artwork} width={1440} height={960} priority sizes="(min-width: 760px) 600px, 100vw"
-              alt="Illustrated Punjabi wedding couple" className={styles.artImage} />
+              alt={artwork.endsWith("/palace-3d/scene.webp") ? "Wedding mandap of roses and marigolds in a palace courtyard" : "Illustrated Punjabi wedding couple"} className={styles.artImage} />
           )}
           <span data-edit="floraArt" data-edit-at="corner" className={`${styles.flora} ${styles.floraTopLeft}`} aria-hidden="true" />
           <span className={`${styles.flora} ${styles.floraLeft}`} aria-hidden="true" />

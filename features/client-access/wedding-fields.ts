@@ -92,12 +92,16 @@ export const weddingEnvelopeFilms = [
   ["burgundy", "Candlelit burgundy envelope"],
 ] as const;
 
+/** The palace fly-through that ends on a live 3D card with the couple's names (templates/PunjabiWedding/palace-3d-card.tsx). Priced on its own. */
+export const PALACE_3D_OPENING = "curtain-palace-3d";
+
 export const weddingCurtainFilms = [
   ["curtain-gold", "Palace gold curtains"],
   ["curtain-ivory", "Ivory floral curtains"],
   ["curtain-phulkari", "Phulkari & marigold curtains"],
   ["curtain-phulkari-v2", "Phulkari v2 curtains"],
   ["curtain-velvet", "Burgundy velvet curtains"],
+  [PALACE_3D_OPENING, "3D palace and card"],
 ] as const;
 
 type WeddingCurtainFilm = (typeof weddingCurtainFilms)[number][0];

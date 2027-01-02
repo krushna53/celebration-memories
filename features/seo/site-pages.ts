@@ -1,6 +1,6 @@
 import { otherDesignsHref, weddingDesignsHref } from "@/features/weddings/preview-catalog";
 import { BUILDER, SITE_NAME } from "@/lib/constants";
-import { editUnlockPriceLabel, weddingPublicationPriceLabel } from "@/lib/wedding-publication";
+import { editUnlockPriceLabel, weddingPublicationPricesText } from "@/lib/wedding-publication";
 
 /**
  * Words for /about and /faq. These two pages are where people, Google and AI
@@ -82,7 +82,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
       },
       {
         q: "How much does a wedding invitation design cost?",
-        a: `Publishing a design from the wedding gallery costs ${weddingPublicationPriceLabel}. Plans for longer guest lists and more storage are on the pricing page.`,
+        a: `Publishing a design from the wedding gallery costs ${weddingPublicationPricesText}. Plans for longer guest lists and more storage are on the pricing page.`,
       },
       {
         q: "Will I be charged again automatically?",

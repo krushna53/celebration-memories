@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useAutoScroll } from "@/features/sacred-garden/components/garden/useAutoScroll";
 import MusicToggle from "@/features/sacred-garden/components/MusicToggle";
-import { isWeddingCurtainFilm, isWeddingEnvelopeFilm, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { PALACE_3D_OPENING, isWeddingCurtainFilm, isWeddingEnvelopeFilm, resolveWeddingOpeningStyle } from "@/features/client-access/wedding-fields";
+import { Palace3dCard } from "./palace-3d-card";
 import styles from "./opening-intro.module.css";
 
-export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, autoPreview = false, autoOpen = false, scrollAfter = true, onDone }: { /** Played over an editor, which stays where it is: told when the opening has gone. */ onDone?: () => void; /** The couple's own words; an empty button or hint is written to suit the opening. */ words: { line: string; button: string; hint: string; skip: string }; ownVideo?: { phone: string; wide: string }; mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; musicUrl: string | null; autoPreview?: boolean;
+export function OpeningIntro({ words, ownVideo, mode, title, seal, card, musicUrl, autoPreview = false, autoOpen = false, scrollAfter = true, onDone }: { /** Played over an editor, which stays where it is: told when the opening has gone. */ onDone?: () => void; /** The couple's own words; an empty button or hint is written to suit the opening. */ words: { line: string; button: string; hint: string; skip: string }; ownVideo?: { phone: string; wide: string }; mode: Exclude<ReturnType<typeof resolveWeddingOpeningStyle>, "none">; title: string; seal: string; /** What the 3D card says; only that opening shows it. */ card?: { first: string; second: string; line?: string; date?: string }; musicUrl: string | null; autoPreview?: boolean;
   /** Opens by itself after two seconds. */ autoOpen?: boolean; /** Glides through the page once open. */ scrollAfter?: boolean }) {
   // The couple's own video plays instead of any built-in opening, full screen like the curtain films.
   const own = Boolean(ownVideo);
@@ -14,6 +15,7 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
   const envelopeFilm = !own && isWeddingEnvelopeFilm(mode);
   const curtainFilm = own || isWeddingCurtainFilm(mode);
   const film = envelopeFilm || curtainFilm;
+  const palace3d = !own && mode === PALACE_3D_OPENING;
   const filmPath = film ? `/punjabi-wedding/openings/${mode}` : "/punjabi-wedding/opening";
   const [ownSource, setOwnSource] = useState<string>();
   useEffect(() => {
@@ -32,6 +34,8 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
   const timeoutRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [cardShown, setCardShown] = useState(false);
+  const [hands, setHands] = useState(true); // false: the invitation opens by itself
   const [revealing, setRevealing] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
@@ -69,6 +73,13 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
     }, 400);
   }, [autoPreview, dismiss, scrollAfter]);
 
+  // The palace film ends on the 3D card, which the guest opens; every other film ends the opening itself.
+  const filmDone = useCallback(() => {
+    if (!palace3d) { finishOpening(); return; }
+    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+    setCardShown(true);
+  }, [finishOpening, palace3d]);
+
   const playMusic = useCallback(() => {
     const music = musicRef.current;
     if (!music) return;
@@ -85,6 +96,7 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
     if (openingRef.current) return;
     openingRef.current = true;
     setStarting(true);
+    setHands(!automatic);
     if (!automatic) playMusic();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       dismiss();
@@ -98,11 +110,11 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
     }
     const video = videoRef.current;
     if (!video) {
-      finishOpening();
+      filmDone();
       return;
     }
     // the built-in films last a few seconds; the couple's own may run longer (it ends the opening itself)
-    timeoutRef.current = window.setTimeout(finishOpening, own ? (Number.isFinite(video.duration) ? video.duration + 5 : 60) * 1000 : 9000);
+    timeoutRef.current = window.setTimeout(filmDone, own ? (Number.isFinite(video.duration) ? video.duration + 5 : 60) * 1000 : palace3d ? 15000 : 9000);
     void video.play().catch((error: unknown) => {
       if (automatic && error instanceof DOMException && error.name === "NotAllowedError") {
         if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
@@ -110,9 +122,9 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
         setStarting(false);
         return;
       }
-      finishOpening();
+      filmDone();
     });
-  }, [dismiss, envelope, finishOpening, own, playMusic]);
+  }, [dismiss, envelope, filmDone, finishOpening, own, palace3d, playMusic]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -154,7 +166,7 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
       {musicUrl && <audio ref={musicRef} loop preload="none" src={musicUrl}
         onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />}
       {musicUrl && !introOpen && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.pageMusic} />}
-      <dialog ref={dialogRef} className={styles.dialog} data-revealing={revealing} data-film={mode === "curtain"} data-envelope-film={envelopeFilm} data-curtain-film={curtainFilm} style={coverStyle} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
+      <dialog ref={dialogRef} className={styles.dialog} data-revealing={revealing} data-film={mode === "curtain"} data-envelope-film={envelopeFilm} data-curtain-film={curtainFilm} data-palace-3d={palace3d} style={coverStyle} aria-labelledby="punjabi-intro-title" onCancel={(event) => {
         event.preventDefault();
         dismiss();
       }}>
@@ -177,15 +189,16 @@ export function OpeningIntro({ words, ownVideo, mode, title, seal, musicUrl, aut
           <>
             <video ref={videoRef} className={styles.film} data-playing={own || playing} muted playsInline preload="auto"
               poster={poster} src={own ? ownSource : `${filmPath}.mp4`}
-              aria-hidden="true" onPlaying={() => setPlaying(true)} onEnded={finishOpening}
-              onError={() => { if (openingRef.current) finishOpening(); }} />
-            <div className={styles.intro} data-envelope-film={envelopeFilm} data-curtain-film={curtainFilm} hidden={playing}>
+              aria-hidden="true" onPlaying={() => setPlaying(true)} onEnded={filmDone}
+              onError={() => { if (openingRef.current) filmDone(); }} />
+            <div className={styles.intro} data-envelope-film={envelopeFilm} data-curtain-film={curtainFilm} hidden={playing || cardShown}>
               {!film && words.line && <p data-edit="wOpenLine" className={styles.kicker}>{words.line}</p>}
               <h2 id="punjabi-intro-title" data-edit={film ? undefined : "@names"} className={film ? "sr-only" : undefined}>{title}</h2>
               <button data-edit="wOpenButton" className={styles.open} type="button" onClick={() => openInvitation()} disabled={starting}>
-                {starting ? "Opening…" : words.button ? words.button : own ? "Open invitation" : envelopeFilm ? "Open the envelope" : curtainFilm ? "Open the curtains" : "Open invitation"}
+                {starting ? "Opening…" : words.button ? words.button : own ? "Open invitation" : envelopeFilm ? "Open the envelope" : palace3d ? "Enter the palace" : curtainFilm ? "Open the curtains" : "Open invitation"}
               </button>
             </div>
+            {palace3d && introOpen && (starting || playing) && <Palace3dCard words={{ first: title, second: "", ...card, seal: seal || "❋" }} show={cardShown} automatic={!hands} onDone={finishOpening} />}
           </>
         )}
         {musicUrl && playing && <MusicToggle playing={musicPlaying} onToggle={toggleMusic} className={styles.introMusic} />}

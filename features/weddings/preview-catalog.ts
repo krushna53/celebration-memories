@@ -1,3 +1,4 @@
+import { PALACE_3D_OPENING } from "@/features/client-access/wedding-fields";
 import type { WeddingThemeId } from "@/lib/wedding-themes";
 import { WI } from "@/features/invite-studio/lib/routes.mjs";
 import { regionalInviteCatalog } from "@/lib/wedding-regional-themes";
@@ -22,7 +23,12 @@ interface WeddingPreviewDesign {
   description?: string;
 }
 
+/** Sold at its own price (lib/wedding-publication.ts). */
+export const PALACE_3D_SLUG = "royal-palace-3d";
+
 export const weddingPreviewCatalog: readonly WeddingPreviewDesign[] = [
+  { slug: PALACE_3D_SLUG, label: "Royal Palace 3D", theme: "royalV2", opening: PALACE_3D_OPENING, image: "palace-3d/scene.webp",
+    description: "Fly through a candlelit palace to a 3D card with your names." },
   { slug: "royal-punjabi-palace", label: "Royal Punjabi Palace", theme: "royal", opening: "curtain-gold", image: "couple-caricature.webp", cardImage: "couple-caricature-card.webp" },
   { slug: "royal-punjabi-palace-v2", label: "Royal Punjabi Palace v2", theme: "royalV2", opening: "curtain-gold", image: "royal-palace-v2.webp" },
   { slug: "modern-luxury", label: "Modern Luxury", theme: "editorial", opening: "ivory-rose", image: "editorial-decor.webp" },
@@ -79,7 +85,11 @@ export function guidedDesignSlug(event: { templateSlug: string; designConfig?: R
     : weddingDesignSlugFor(event.designConfig?.weddingTheme, event.designConfig?.openingStyle);
 }
 
-/** The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor. */
+/**
+ * The catalogue design a theme + opening pair matches (its price applies), or "custom" for a combination made in the editor.
+ * The 3D opening is what Royal Palace 3D is priced for, so it counts as that design with any theme.
+ */
 export function weddingDesignSlugFor(theme: string | undefined, opening: string | undefined): string {
+  if (opening === PALACE_3D_OPENING) return PALACE_3D_SLUG;
   return weddingPreviewCatalog.find((design) => design.theme === theme && design.opening === opening)?.slug ?? "custom";
 }

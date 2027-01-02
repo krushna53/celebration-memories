@@ -258,3 +258,17 @@ button.introMusic { bottom: max(1.2rem, env(safe-area-inset-bottom)); left: max(
 .initialCover[data-curtain-film="true"] {
   background: var(--opening-poster) center / cover no-repeat, #251616;
 }
+
+/* The palace film is tall: on a wide screen it stands whole over a blurred copy of itself. */
+@media (min-aspect-ratio: 1/1) {
+  .dialog[data-palace-3d="true"]::before {
+    content: "";
+    position: absolute;
+    inset: -3rem;
+    background: var(--opening-poster) center / cover no-repeat;
+    filter: blur(28px) brightness(.5);
+  }
+  .dialog[data-palace-3d="true"] { background: #251616; }
+  .dialog[data-palace-3d="true"] .film { object-fit: contain; }
+  .dialog[data-palace-3d="true"] .film[data-playing="false"] { opacity: 1; }
+}

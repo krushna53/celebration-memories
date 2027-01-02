@@ -41,6 +41,8 @@ test('a couple’s own link shows their design, never the sample couple', () => 
   assert.equal(picture('punjabi-wedding', { weddingTheme: 'teluguPelli' }), 'telugu-tradition.jpg');
   assert.equal(picture('punjabi-wedding', { weddingTheme: 'royal' }), 'royal-wax-seal.jpg');
   assert.equal(picture('punjabi-wedding', { weddingTheme: 'phulkari' }), 'punjabi-phulkari-v2.jpg');
+  assert.equal(picture('punjabi-wedding', { weddingTheme: 'royalV2' }), 'royal-punjabi-palace-v2.jpg');
+  assert.equal(picture('punjabi-wedding', { weddingTheme: 'royalV2', openingStyle: 'curtain-palace-3d' }), 'royal-palace-3d.jpg');
   assert.equal(picture('punjabi-wedding', null), 'royal-wax-seal.jpg');
   assert.equal(picture('sacred-garden', {}), 'sacred-garden.jpg');
   assert.equal(picture('sacred-garden', { showcase: 'royal-elephant' }), 'royal-elephant.jpg');
@@ -62,4 +64,16 @@ test('no opening shows another couple’s initials: the K&A film became the enve
   assert.equal(resolveWeddingOpeningStyle('ivory-wax', true), 'envelope');
   assert.equal(weddingPreviewCatalog.find(({ slug }) => slug === 'south-indian-heritage').opening, 'envelope');
   for (const { opening } of weddingPreviewCatalog) assert.ok(isWeddingOpeningStyle(opening, true), opening);
+});
+
+test('the 3D palace costs ₹999 with any theme, other designs stay ₹499, and the website maker does not offer it', () => {
+  const { weddingDesignSlugFor } = at('features/weddings/preview-catalog.ts'), { weddingPublicationPriceFor } = at('lib/wedding-publication.ts');
+  const price = (theme, opening) => weddingPublicationPriceFor(weddingDesignSlugFor(theme, opening)).amountPaise;
+  for (const theme of ['royalV2', 'cinematic', undefined]) assert.equal(price(theme, 'curtain-palace-3d'), 99_900);
+  assert.equal(price('royalV2', 'curtain-gold'), 49_900);
+  assert.equal(price('royalV2', 'ribbon'), 49_900); // a mix made in the editor
+  const { OPENING_CHOICES } = at('features/sacred-garden/lib/openings.js');
+  assert.ok(OPENING_CHOICES.every(([value]) => value !== 'curtain-palace-3d'));
+  for (const file of ['openings/curtain-palace-3d.mp4', 'openings/curtain-palace-3d.webp', 'palace-3d/cover.webp', 'palace-3d/inside.webp', 'palace-3d/scene.webp'])
+    assert.ok(fs.existsSync(path.join(root, 'public/punjabi-wedding', file)), file);
 });
