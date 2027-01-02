@@ -20,14 +20,14 @@ export const metadata: Metadata = {
 const STEPS = [
   { title: "Pick a place", body: "Play the films below and choose the one that feels like your wedding." },
   { title: "Add your details", body: "Change the names, dates, venues and lines. You see each change on the film straight away, before you pay." },
-  { title: "Pay and download", body: `Pay ${reelPriceLabel} once, then make your MP4 and send it on WhatsApp or post it as a reel.` },
+  { title: "Pay and download", body: `Pay ${reelPriceLabel} once and download your MP4 straight away, with no watermark. Then send it on WhatsApp or post it as a reel.` },
 ];
 
 const FAQS = [
   { q: "What can I change?", a: "All the words: names, invitation line, functions, dates, times, venues, dress code and the closing card. You can use English, Hindi or type in another language, and turn the music off. In the Udaipur film you can also leave out functions you aren't having." },
   { q: "Will the couple in the film look like us?", a: "No. The bride and groom are animated characters made with AI, and they look the same for everyone who picks that film. Your names and details make it yours." },
-  { q: "What do I get?", a: "A full HD vertical MP4 (1080 × 1920), about 20 seconds long, or up to 53 seconds for the Udaipur film. It suits WhatsApp, Instagram Reels and Status." },
-  { q: "Can I fix a mistake after paying?", a: `Yes. You can change the details and make the video again for ${REEL_EDIT_DAYS} days after paying. We email you the link.` },
+  { q: "What do I get?", a: "A full HD vertical MP4 (1080 × 1920) with no watermark, downloaded straight after paying. It is about 20 seconds long, or up to 53 seconds for the Udaipur film. It suits WhatsApp, Instagram Reels and Status." },
+  { q: "Can I fix a mistake after paying?", a: `Yes. You can change the details and make the video again for ${REEL_EDIT_DAYS} days after paying. We also email you a link back to your reel.` },
   { q: "Do I need an app or an account?", a: "No. Everything works in an up-to-date Chrome, Edge or Safari. The video is made on your own phone or computer, which takes a few minutes." },
 ];
 
