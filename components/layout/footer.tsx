@@ -49,6 +49,7 @@ const FOOTER_COLUMNS: Array<{ heading: string; links: Array<{ href: string; labe
       { href: weddingDesignsHref, label: "Wedding Designs" },
       { href: otherDesignsHref, label: "Sample Events" },
       { href: weddingInvitationsHref, label: "Wedding Invitations & Reels" },
+      { href: "/ai-wedding-reels", label: "AI 3D Wedding Reels" },
       { href: "/email-campaigns", label: "Email Campaigns" },
       { href: "/", label: "Build Your Own Celebration Site" },
       { href: "/templates/submit", label: "Submit a Template" },

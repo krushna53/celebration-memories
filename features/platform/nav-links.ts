@@ -22,6 +22,7 @@ export const PLATFORM_NAV_LINKS = [
       { label: "Designs", href: weddingDesignsHref },
       { label: "Card templates", href: `${WI}/cards` },
       { label: "Reels", href: `${WI}/reels` },
+      { label: "AI 3D reels", href: "/ai-wedding-reels" },
       { label: "Wedding websites", href: `${WI}/websites` },
       { label: "Create my own", href: `${WI}/create` },
       { label: "Wedding FAQ", href: `${WI}/faq` },

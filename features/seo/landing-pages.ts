@@ -207,7 +207,7 @@ const VIDEO_PAGE: LandingPageContent = {
   faqs: [
     {
       q: "Can I make a vertical video for Instagram Reels or WhatsApp Status?",
-      a: "Not yet. Videos are landscape (16:9) for now, which suits WhatsApp chats, YouTube, laptops and big screens.",
+      a: "This photo video is landscape (16:9), which suits WhatsApp chats, YouTube, laptops and big screens. For a vertical film, see our AI 3D wedding reels at /ai-wedding-reels: you add your names and dates to a ready-made film.",
     },
     {
       q: "Do I need to install anything?",

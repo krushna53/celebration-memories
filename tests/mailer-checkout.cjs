@@ -13,6 +13,7 @@ stubs.set('lib/email', { sendMailerPlanNotification: async (n) => void notices.p
 stubs.set('lib/supabase/admin', { supabaseAdmin: () => ({ from: () => ({ select: () => ({ eq: (_, id) => ({ maybeSingle: async () => ({ data: { email: `${id}@host.example` } }) }) }) }) }) });
 stubs.set('services/payment-alerts', { withPaymentAlert: async (alert, fulfil) => (alerts.push(alert), fulfil()) });
 stubs.set('services/consultations', { CONSULTATION_ORDER_PREFIX: 'consult_', reconcileConsultation: async () => 'paid' });
+stubs.set('services/ai-wedding-reels', { REEL_ORDER_PREFIX: 'aireel_', reconcileReelOrder: async () => 'paid' });
 stubs.set('services/plan-orders', { reconcilePlanOrder: async () => 'paid' });
 stubs.set('services/wedding-publication-orders', { weddingOrderPrefix: 'wedding_', reconcileWeddingPublication: async () => 'paid' });
 

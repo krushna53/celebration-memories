@@ -1,4 +1,5 @@
 import { LANDING_PAGES } from "@/features/seo/landing-pages";
+import { REELS, reelPriceLabel } from "@/lib/ai-wedding-reels";
 import { consultationPrice } from "@/lib/consultations";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 
@@ -40,6 +41,7 @@ export async function GET(): Promise<Response> {
 - [Homepage](${SITE_URL}/) — what the platform is and how it works
 ${LANDING_PAGES.map((page) => `- [${page.linkLabel}](${SITE_URL}/${page.slug}) — ${page.description}`).join("\n")}
 - [Wedding invitation designs](${SITE_URL}/weddings/designs) — the wedding design gallery
+- [AI 3D wedding reels](${SITE_URL}/ai-wedding-reels) — ${REELS.length} vertical wedding invitation films set around India, ${reelPriceLabel} each; couples edit the names, dates and venues and download an MP4
 - [Sample wedding websites](${SITE_URL}/wedding/webpages) — working samples with fictional couples
 - [Browse public events](${SITE_URL}/events) — live example event sites
 - [Pricing](${SITE_URL}/pricing) — plans for hosts

@@ -4,6 +4,7 @@ import { SITE_URL } from "@/lib/constants";
 import { listPublicEvents } from "@/services/events";
 import { listAllPublicListingSlugs, listPublicDirectoryPaths } from "@/services/marketplace-listings";
 import { LANDING_PAGES } from "@/features/seo/landing-pages";
+import { REELS, reelHref, reelsHref } from "@/lib/ai-wedding-reels";
 import { SHOWCASE_SITES } from "@/features/wedding-showcase/showcase-sites";
 import { weddingDesignsHref, weddingInvitationsHref } from "@/features/weddings/preview-catalog";
 
@@ -24,6 +25,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/wedding/webpages`, changeFrequency: "weekly", priority: 0.8 },
     ...SHOWCASE_SITES.map((site) => ({ url: `${SITE_URL}/wedding/webpages/${site.slug}`, changeFrequency: "monthly" as const, priority: 0.5 })),
     { url: `${SITE_URL}${weddingInvitationsHref}/websites/create`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}${reelsHref}`, changeFrequency: "monthly", priority: 0.9 },
+    ...REELS.map((reel) => ({ url: `${SITE_URL}${reelHref(reel.slug)}`, changeFrequency: "monthly" as const, priority: 0.6 })),
     { url: `${SITE_URL}/ai-invitation-image`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/events`, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/discover`, changeFrequency: "daily", priority: 0.8 },
