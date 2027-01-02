@@ -1,5 +1,6 @@
 import { verifyCashfreeWebhook } from "@/lib/cashfree";
 import { localOrderId } from "@/lib/event-plans";
+import { REEL_ORDER_PREFIX, reconcileReelOrder } from "@/services/ai-wedding-reels";
 import { CONSULTATION_ORDER_PREFIX, reconcileConsultation } from "@/services/consultations";
 import { MAILER_ORDER_PREFIX, reconcileMailerOrder } from "@/services/mailer/plan-orders";
 import { reconcilePlanOrder } from "@/services/plan-orders";
@@ -25,6 +26,10 @@ export async function POST(request: Request) {
   }
   if (typeof remoteId === "string" && remoteId.startsWith(CONSULTATION_ORDER_PREFIX)) {
    await reconcileConsultation(remoteId.slice(CONSULTATION_ORDER_PREFIX.length));
+   return NextResponse.json({received:true});
+  }
+  if (typeof remoteId === "string" && remoteId.startsWith(REEL_ORDER_PREFIX)) {
+   await reconcileReelOrder(remoteId.slice(REEL_ORDER_PREFIX.length));
    return NextResponse.json({received:true});
   }
   const id=typeof remoteId === "string" ? localOrderId(remoteId) : null;

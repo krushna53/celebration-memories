@@ -602,3 +602,17 @@ export async function sendConsultationEmail(input: {
     `,
   });
 }
+
+/** A paid AI wedding reel: the link is the customer's only way back to it (services/ai-wedding-reels.ts). */
+export async function sendReelOrderEmail(input: { to: string; name: string; reelTitle: string; orderUrl: string; editDays: number }): Promise<void> {
+  await sendEmail({
+    to: input.to,
+    subject: `Your wedding reel is ready to download — ${SITE_NAME}`,
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p>Thank you. Your payment came through for the <strong>${escapeHtml(input.reelTitle)}</strong> reel.</p>
+      <p><a href="${escapeHtml(input.orderUrl)}" style="display:inline-block;background:#272257;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;">Open your reel</a></p>
+      <p>Download it from there whenever you like. You can change the names, dates and venues for ${input.editDays} days. Keep this email, and share the video rather than this link: anyone with the link can edit your reel.</p>
+    `,
+  });
+}

@@ -1,6 +1,7 @@
 import { ADD_ONS, EVENT_PLAN_CARDS, ORGANISER_PLANS } from "@/features/pricing/plan-data";
 import { LANDING_PAGES } from "@/features/seo/landing-pages";
 import { ABOUT_SECTIONS, ALL_FAQS } from "@/features/seo/site-pages";
+import { REEL_EDIT_DAYS, reelPriceLabel, REELS, reelsHref } from "@/lib/ai-wedding-reels";
 import { CONSULTATION_PLANS, consultationPrice, type ConsultationPlanId } from "@/lib/consultations";
 import { FAQ_ENTRIES } from "@/lib/faq-content";
 import { MAILER_PLANS } from "@/lib/mailer/plans";
@@ -59,6 +60,7 @@ export function buildKnowledge(): Passage[] {
     ...MAILER_PASSAGES(),
     ...calls,
     { title: "How paying works", text: "Payments are made on Cashfree's secure payment page by UPI, card or net banking, in Indian rupees. EveryMoment never sees card or UPI details, and nobody from EveryMoment will ask for a card number, PIN or OTP in a chat. Krushna Web Works is the name on the bank statement." },
+    { title: "AI 3D wedding reels", text: `Ready-made vertical animated wedding films, ${reelPriceLabel} each, paid once. Places: ${REELS.map((r) => r.title).join(", ")}. The couple edits the names, functions, dates, times, venues and lines in English, Hindi or another language, with a free preview, then pays and downloads an MP4. Details can be changed for ${REEL_EDIT_DAYS} days. The animated couple is the same for everyone; it does not look like the customer. Choose one at ${reelsHref}.` },
     { title: "Refunds and cancelling", text: "A paid plan that hasn't been used can be refunded in full within 7 days. Once a site has been published and shared it generally can't be, but genuine errors and duplicate charges are refunded. An Event Mailer plan can be refunded within 7 days if no emails were sent. A consultation can be refunded or moved up to 24 hours before it starts. The full policy is at /refund-policy. A person has to handle refunds." },
     ...FAQ_ENTRIES.map((f): Passage => ({ title: `In the host dashboard: ${f.question}`, text: f.answer })),
     ...pages,

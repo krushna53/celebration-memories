@@ -516,6 +516,19 @@ connector. Both approval gates live in the database
 (`20261228130000_marketing_manager.sql`); never bypass `marketing_claim_post`.
 No paid video provider is connected yet. Details: `docs/marketing-manager.md`.
 
+### AI 3D wedding reels (added 2027-01-02)
+
+`/ai-wedding-reels`: ready-made animated wedding films (₹999 each) whose words
+the couple edits. The catalogue is `lib/ai-wedding-reels.ts`; clips, posters,
+music and fonts are in `public/ai-wedding-reels/` and carry no text.
+`features/ai-wedding-reels/draw-reel.ts` draws the words, petals and closing
+card on a canvas for both the preview (`reel-player.tsx`) and the MP4
+(`make-mp4.ts`, made in the customer's browser, so no render cost). Orders:
+`services/ai-wedding-reels.ts` + table `ai_reel_orders`, Cashfree prefix
+`aireel_`, page `/ai-wedding-reels/order/<token>`. To add a reel, add two clips
+(704×1280, 24 fps, 9 s or longer) and a catalogue entry. Tests:
+`tests/ai-wedding-reels.cjs`.
+
 ### Business / Marketplace directory
 
 A second, largely independent product living in the same codebase: a
